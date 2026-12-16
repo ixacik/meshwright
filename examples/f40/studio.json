@@ -1,0 +1,10 @@
+{
+  "position": [5.667, 1.993, 6.614],
+  "target": [0, 0.50, 0.32],
+  "projection": "perspective",
+  "fov": 33.58,
+  "width": 1536,
+  "crop": [0, 336, 1536, 864],
+  "light": [-0.5, 1.1, 0.8],
+  "exposure": 0.26
+}

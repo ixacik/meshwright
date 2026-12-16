@@ -1,0 +1,113 @@
+asset MacBookCompact:
+    # Compact A2485. Local axes X across, Z toward the user.
+    opening = 105deg
+    include "materials/electronics.mesh"
+    include "components/electronics.mesh"
+    segments = 48
+    triangle_budget = 160000
+    engraved = material("#A1A1A5",0.415,0.68,albedo_map="macbook/underside.png",height_map="macbook/underside.png",normal_scale=1.8)
+    retina = material("#060609",0.165,0.28,emissive_map="macbook/radiance.png",clearcoat=0.29,clearcoat_roughness=0.1)
+    keys = material("#FFFFFF",0.59,0.04,albedo_map="macbook/keycaps.png",emissive="#646565",emissive_map="macbook/backlight.png")
+
+    # Milled bottom and service seam
+    bottom = loft([[1.2mm,339.3mm,231.7mm,8mm],[1.2005mm,343.3mm,235.7mm,10mm],[1.24mm,345mm,237.4mm,10.8mm],[1.48mm,347.6mm,240mm,12.1mm],[2.05mm,350.6mm,243mm,13.6mm],[2.68mm,352.54mm,244.94mm,14.4mm],[3.1mm,353.38mm,245.78mm,14.75mm]]).material(engraved).uv("box",[2.79017857,4],[0.5,0.5])
+    gasket = loft([[3.08mm,353.22mm,245.62mm,14.72mm],[3.23mm,353.5mm,245.9mm,14.8mm]]).material(gap)
+    lower_case = loft([[3.21mm,353.54mm,245.94mm,14.82mm],[3.87mm,354.56mm,246.96mm,15.1mm],[4.68mm,355.32mm,247.72mm,15.37mm],[5.6mm,355.7mm,248.1mm,15.5mm]]).material(metal)
+
+    # Side rails slot into the body. Seven stations sculpt the front finger relief.
+    rear = arc([162.35mm,-108.55mm],15.5mm,-90,0,16)
+    front = arc([162.35mm,108.55mm],15.5mm,0,90,16)
+    fn lip(a) = path(front,[52mm,124.05mm],[49.4mm,124.05mm-0.08*a],
+        [47mm,124.05mm-0.43*a],[44mm,124.05mm-0.91*a],[41mm,124.05mm-a])
+    fn rim(y,a) = [y,mirror2(path(rear,[177.85mm,-105mm],[169.85mm,-105mm],
+        [169.85mm,-9mm],[177.85mm,-9mm],lip(a)),"x",join=true)]
+    unibody = profile_loft([rim(5.6mm,0),rim(8.7mm,0),rim(9mm,0.18mm),
+        rim(9.42mm,1.43mm),rim(10.02mm,2.7mm),rim(10.78mm,3.54mm),rim(11.45mm,3.93mm)],
+        smooth=false).material(metal).shading("machined")
+    top_outline = mirror2(path(rear,lip(4.1mm)),"x",join=true)
+    well = [[0,-47.6mm],[277.4mm,115.4mm,4.7mm],0,0.21mm]
+    pad = [[0,65.8mm],rounded_rect(160.7mm,99.2mm,6.35mm,steps=12),0,0.21mm]
+    deck = plate(top_outline,1.05mm,[well,pad],bevel=0.21mm)
+        .offset(y=11.45mm).material(metal).shading("machined")
+    mirror(x):
+        speaker = slab(15.8mm,112.6mm,1.8mm,0.07mm).material(metal)
+            .perforate(0.44mm,pitch=0.66mm,density=18000).offset(158.55mm,12.443mm,-47.6mm)
+        liner = box(5.03mm,5.85mm,96mm).material(shadow).offset(172.35mm,5.6mm,-57mm)
+        intake = slab(1.35mm,32mm,0.59mm,0.22mm).material(shadow)
+            .offset(177.15mm,4.09mm,11mm).rotate(z=-112deg).array(3,step=[0,0,33.5mm])
+        for z in [-103.55mm,103.55mm]:
+            foot = revolve([[7.97mm,0],[8.65mm,0.16mm],[9.26mm,0.8mm],[9.5mm,1.26mm]])
+                .material(seal_rubber).offset(157.35mm,0,z)
+            seat = cylinder(9.78mm,0.22mm).material(gap).offset(157.35mm,1.02mm,z)
+        for x,z in [[139mm,-109mm],[166.5mm,-44mm],[166.5mm,44mm],[139mm,109mm]]:
+            screw = pentalobe(nickel,gap).offset(x,1.034mm,z).detail()
+
+    # Each row samples the original full-resolution key atlas in physical coordinates.
+    pad_gap = loft([[0mm,160.62mm,99.13mm,6.31mm],[0.66mm,160.62mm,99.13mm,6.31mm]]).material(gap).offset(0mm,11.44mm,65.8mm)
+    trackpad = loft([[0mm,159.96mm,98.54mm,6.04mm],[0.24mm,159.96mm,98.54mm,6.04mm],[0.33mm,159.67mm,98.25mm,5.91mm],[0.335mm,159.32mm,97.9mm,5.72mm]]).material(satin).offset(0mm,12.09mm,65.8mm)
+        .fit_in(deck,1,gap=0.25mm)
+    keyboard = loft([[0mm,277.34mm,115.34mm,4.67mm],[0.24mm,277.34mm,115.34mm,4.67mm]]).material(shadow).offset(0mm,11.44mm,-47.6mm)
+    component key(x,z,w,d) = keycap_at(x,z,w,d,11.64mm,keys,-47.6mm,288mm,120mm)
+    for start,z,n in [[-99.75,-95.1,13],[-128.25,-76.1,13],[-99.75,-57.1,13],
+        [-95,-38.1,11],[-85.5,-19.1,10],[-128.25,-0.1,3],[71.25,-0.1,1]]:
+        for i in range(n):
+            keycap = key((start+19*i)*1mm,z*1mm,16.35mm,16.35mm)
+    for x,z,w in [[-123.5,-95.1,25.85],[123.5,-76.1,25.85],[-123.5,-57.1,25.85],
+        [-121.125,-38.1,30.6],[121.125,-38.1,30.6],[-116.375,-19.1,40.1],[116.375,-19.1,40.1],
+        [-68.875,-0.1,21.1],[-9.5,-0.1,92.35],[49.875,-0.1,21.1]]:
+        wide = key(x*1mm,z*1mm,w*1mm,16.35mm)
+    for x,z in [[90.25,4.45],[109.25,4.45],[128.25,4.45],[109.25,-4.65]]:
+        arrow = key(x*1mm,z*1mm,16.35mm,7.25mm)
+    sensor_seal = cylinder(6.43mm,0.09mm,0mm).material(gap).offset(128.25mm,12.68mm,-95.1mm)
+    touch_id_ring = ring(5.96mm,6.25mm,0.13mm,0.04mm).material(nickel).offset(128.25mm,12.68mm,-95.1mm)
+    touch_id = cylinder(5.96mm,0.14mm,0.05mm).material(ink).offset(128.25mm,12.66mm,-95.1mm)
+    caps_light = cylinder(0.57mm,0.08mm,0mm).material(shadow).offset(-133.325mm,12.67mm,-42.1mm).detail()
+    index_F = loft([[0mm,3.65mm,0.53mm,0.26mm],[0.23mm,3.65mm,0.53mm,0.26mm]]).material(ink).offset(-38mm,12.68mm,-32.37mm).detail()
+    index_J = loft([[0mm,3.65mm,0.53mm,0.26mm],[0.23mm,3.65mm,0.53mm,0.26mm]]).material(ink).offset(19mm,12.68mm,-32.37mm).detail()
+
+    # Port outlines and the rigid hardware behind them.
+    usb = [3.54mm,9.25mm,1.72mm]
+    hdmi = svg_path("M-227 -755L-252 -730 -252 730 -227 755 54 755 179 624 236 624 252 605 252 -605 236 -624 179 -624 54 -755Z",scale=0.01mm)
+    rail = [5.85mm,96mm,0]
+    left = plate(rail,3mm,[[[0,-37mm],[4.55mm,17.4mm,1.08mm],0,0.15mm],
+        [[0,-15.9mm],usb,0,0.15mm],[[0,0.7mm],usb,0,0.15mm],[[0,22.6mm],[4.08mm,4.08mm],0,0.15mm]])
+        .material(metal).offset(-174.85mm,8.525mm,-57mm).rotate(z=90deg).shading("machined")
+    right = plate(rail,3mm,[[[0,-35.7mm],hdmi,0,0.15mm],[[0,-13.6mm],usb,0,0.15mm],
+        [[0,15.1mm],[2.77mm,26.8mm,0.43mm],0,0.15mm]])
+        .material(metal).offset(174.85mm,8.525mm,-57mm).rotate(z=-90deg).shading("machined")
+    for side,z in [[-1,-72.9mm],[-1,-56.3mm],[1,-70.6mm]]:
+        port = usb_c(ink,nickel,gold).offset(side*174.84mm,8.525mm,z).rotate(z=-90deg*side)
+    magnet = loft([[0mm,4.49mm,17.35mm,1.07mm],[1.95mm,4.49mm,17.35mm,1.07mm]]).material(nickel).offset(-174.835mm,8.525mm,-94mm).rotate(z=90deg)
+    mag_isolator = loft([[0mm,2.52mm,12.95mm,1.19mm],[0.21mm,2.52mm,12.95mm,1.19mm]]).material(gap).offset(-176.76mm,8.525mm,-94mm).rotate(z=90deg)
+    pogo_pad = cylinder(0.695mm,0.155mm,0.04mm).material(gold).offset(-176.935mm,8.525mm,-98.86mm).rotate(z=90deg).detail().array(5,step=[0,0,2.43mm])
+    headphone_jack = ring(1.76mm,2.04mm,2.91mm,0.055mm).material(nickel).offset(-174.82mm,8.525mm,-34.4mm).rotate(z=90deg)
+    hdmi_blade = loft([[0mm,1.06mm,10.81mm,0.16mm],[2.28mm,1.06mm,10.81mm,0.16mm]]).material(ink).offset(174.82mm,8.615mm,-92.7mm).rotate(z=-90deg)
+    hdmi_contact = box(1.72mm,1.17mm,0.26mm).material(gold).offset(175.94mm,8.025mm,-97.2mm).detail().array(10,step=[0,0,1mm])
+    sd_gate = loft([[0mm,1.39mm,25.32mm,0.42mm],[0.67mm,1.39mm,25.32mm,0.42mm]]).material(gap).offset(174.83mm,8.165mm,-41.9mm).rotate(z=-90deg)
+    clutch = cylinder(3.43mm,297mm,0.21mm).material(gap).offset(-148.5mm,9.12mm,-121.15mm).rotate(z=-90deg)
+    hinge_0 = cylinder(3.54mm,21mm,0.23mm).material(metal).offset(-158.5mm,9.12mm,-121.15mm).rotate(z=-90deg)
+    hinge_2 = cylinder(3.54mm,21mm,0.23mm).material(metal).offset(137.5mm,9.12mm,-121.15mm).rotate(z=-90deg)
+
+    # Closed SVG contours in hundredths of a millimetre.
+    mark0 = svg_path("M-771 -1090Q-831 -1090 -975 -1071Q-1120 -1052 -1292 -963Q-1465 -875 -1607 -671Q-1598 -663 -1528 -612Q-1457 -562 -1370 -465Q-1283 -369 -1218 -220Q-1152 -72 -1152 132Q-1152 366 -1235 529Q-1318 692 -1428 792Q-1539 891 -1624 937Q-1710 984 -1715 986Q-1713 997 -1646 1179Q-1579 1362 -1427 1585Q-1294 1778 -1140 1941Q-986 2105 -771 2105Q-627 2105 -535 2062Q-442 2020 -344 1978Q-246 1936 -80 1936Q80 1936 188 1979Q295 2023 392 2066Q488 2110 619 2110Q818 2110 967 1952Q1117 1794 1275 1574Q1457 1313 1586 936Q1715 559 1715 175Q1715 -235 1560 -514Q1405 -793 1162 -936Q918 -1079 657 -1079Q518 -1079 396 -1034Q273 -989 166 -943Q58 -897 -29 -897Q-113 -897 -224 -945Q-336 -994 -475 -1042Q-614 -1090 -771 -1090Z",scale=0.01mm,steps=4)
+    mark1 = svg_path("M-622 -1435Q-516 -1307 -355 -1222Q-195 -1136 -50 -1136Q-20 -1136 7 -1141Q10 -1150 12 -1171Q15 -1193 15 -1218Q15 -1381 -56 -1535Q-127 -1688 -216 -1789Q-331 -1925 -505 -2015Q-679 -2105 -837 -2110Q-845 -2075 -845 -2026Q-845 -1862 -782 -1709Q-720 -1555 -622 -1435Z",scale=0.01mm,steps=4)
+
+    pixels = rounded_rect(345.6mm,223.4mm,[9.72mm,0.38mm,0.38mm,9.72mm],steps=[14,3,3,14])
+    cutout = mirror2(path(arc([-18.6mm,1.55mm],1.55mm,-90,0,6),
+        arc([-14.69mm,6.45mm],2.36mm,180,90,8)),"x",join=true)
+    component panel_lid():
+        cover = loft([[0mm,348mm,240.4mm,11.8mm],[0.002mm,349.1mm,241.5mm,12.3mm],[0.06mm,350.4mm,242.8mm,12.8mm],[0.29mm,352.6mm,245mm,13.85mm],[0.91mm,354.65mm,247.05mm,15.03mm],[1.68mm,355.53mm,247.93mm,15.4mm],[2.32mm,355.7mm,248.1mm,15.5mm],[3.16mm,355.7mm,248.1mm,15.5mm],[3.31mm,355.37mm,247.77mm,15.35mm]]).material(metal)
+        bumper = loft([[0mm,354.43mm,246.82mm,14.92mm],[0.94mm,354.43mm,246.82mm,14.92mm]]).material(seal_rubber).offset(0mm,3.28mm,0mm).attach(cover.origin)
+        glass = loft([[0mm,352.41mm,244.62mm,13.86mm],[0.42mm,352.41mm,244.62mm,13.86mm]]).material(bezel).offset(0mm,3.91mm,0mm).attach(cover.origin)
+        camera_seat = cylinder(2.24mm,0.07mm,0mm).material(shadow).offset(0mm,4.42mm,-114.34mm).attach(cover.origin).detail()
+        lens = cylinder(1.53mm,0.07mm,0mm).material(optic).offset(0mm,4.47mm,-114.34mm).attach(cover.origin).detail()
+        aperture = cylinder(0.92mm,0.07mm,0mm).material(bezel).offset(0mm,4.52mm,-114.34mm).attach(cover.origin).detail()
+        camera_glint = cylinder(0.3mm,0.04mm,0mm).material(optic).offset(0.42mm,4.57mm,-114.82mm).attach(cover.origin).detail()
+        chin = loft([[0mm,315mm,8.91mm,1mm],[0.13mm,315mm,8.91mm,1mm]]).material(bezel).offset(0mm,4.31mm,116.8mm).attach(cover.origin)
+        display = plate(pixels,0.075mm).attach(cover.origin).offset(0,4.313mm,-6.93mm).material(retina).uv("fit")
+        notch = plate(cutout,0.085mm).attach(cover.origin).offset(0,4.36mm,-118.66mm).material(bezel)
+        for contour in [mark0,mark1]:
+            logo = plate(contour,0.115mm).attach(cover.origin).offset(y=-0.076mm).material(mirror)
+    lid = panel_lid().pivot([0,5.217549mm,118.650247mm]).rotate(x=180deg-opening)
+        .offset(0,12.202451mm,-118.650247mm).hinge("x",opening,0deg,duration=1.5,samples=65)
+    check(deck.left,deck.right,distance=355.7mm)

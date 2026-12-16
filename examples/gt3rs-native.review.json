@@ -1,0 +1,756 @@
+{
+  "smooth": [
+    {
+      "edges": [
+        "upper_shell.rear",
+        "tail_deck.front"
+      ],
+      "max_angle": 1.0
+    },
+    {
+      "edges": [
+        "backlight.front",
+        "roof.rear"
+      ],
+      "max_angle": 1.0
+    },
+    {
+      "edges": [
+        "backlight.rear",
+        "shroud.front"
+      ],
+      "max_angle": 1.0
+    },
+    {
+      "edges": [
+        "collar_0.left",
+        "collar_1.left"
+      ],
+      "max_angle": 1.0
+    },
+    {
+      "edges": [
+        "collar_0.right",
+        "collar_1.right"
+      ],
+      "max_angle": 1.0
+    },
+    {
+      "edges": [
+        "windshield.rear",
+        "roof.front"
+      ],
+      "max_angle": 1.0
+    }
+  ],
+  "rails": [
+    {
+      "edge": "glazing_0.left",
+      "axes": [
+        "z",
+        "y"
+      ]
+    },
+    {
+      "edge": "glazing_1.left",
+      "axes": [
+        "z",
+        "y"
+      ]
+    },
+    {
+      "edge": "outline_0.left",
+      "axes": [
+        "z",
+        "y"
+      ]
+    },
+    {
+      "edge": "outline_1.left",
+      "axes": [
+        "z",
+        "y"
+      ]
+    },
+    {
+      "edge": "glazing_0.right",
+      "axes": [
+        "z",
+        "y"
+      ]
+    },
+    {
+      "edge": "glazing_1.right",
+      "axes": [
+        "z",
+        "y"
+      ]
+    },
+    {
+      "edge": "outline_0.right",
+      "axes": [
+        "z",
+        "y"
+      ]
+    },
+    {
+      "edge": "outline_1.right",
+      "axes": [
+        "z",
+        "y"
+      ]
+    }
+  ],
+  "zones": [
+    {
+      "name": "Driver side lens",
+      "view": {
+        "projection": "orthographic",
+        "position": [
+          2.8,
+          0.78,
+          3.8
+        ],
+        "target": [
+          0.665,
+          0.485,
+          1.86
+        ],
+        "width": 824,
+        "span": 1.08,
+        "crop": [
+          402,
+          284,
+          14,
+          14
+        ],
+        "studio_radius": 5
+      },
+      "allow": [
+        "cover_0"
+      ],
+      "through_glass": false
+    },
+    {
+      "name": "Behind the lamp",
+      "view": {
+        "projection": "orthographic",
+        "position": [
+          2.8,
+          0.78,
+          3.8
+        ],
+        "target": [
+          0.665,
+          0.485,
+          1.86
+        ],
+        "width": 824,
+        "span": 1.08,
+        "crop": [
+          402,
+          284,
+          14,
+          14
+        ],
+        "studio_radius": 5
+      },
+      "allow": [
+        "barrel_0",
+        "optic_0",
+        "bezel*",
+        "shadow_ring_0",
+        "bucket_0",
+        "socket_0",
+        "light_ring_0"
+      ],
+      "through_glass": true
+    },
+    {
+      "name": "Wheelhouse relief",
+      "view": {
+        "projection": "orthographic",
+        "position": [
+          2.3,
+          1.97,
+          1.92
+        ],
+        "target": [
+          0.8,
+          0.82,
+          1.25
+        ],
+        "width": 720,
+        "span": 0.62,
+        "crop": [
+          363,
+          350,
+          24,
+          24
+        ],
+        "studio_radius": 5
+      },
+      "allow": [
+        "port_wheel_vent*"
+      ],
+      "through_glass": false
+    },
+    {
+      "name": "Hood extraction ramp",
+      "view": {
+        "projection": "orthographic",
+        "position": [
+          0.6,
+          2.4,
+          2.9
+        ],
+        "target": [
+          0,
+          0.68,
+          1.63
+        ],
+        "width": 820,
+        "span": 1.27,
+        "crop": [
+          214,
+          348,
+          26,
+          26
+        ],
+        "studio_radius": 5
+      },
+      "allow": [
+        "duct_0",
+        "duct_1",
+        "port_extractor*",
+        "star_extractor*"
+      ],
+      "through_glass": false
+    }
+  ],
+  "no_self_intersections": [
+    "upper_shell",
+    "aero_0_0",
+    "aero_0_1",
+    "aero_0_2",
+    "aero_1_0",
+    "aero_1_1",
+    "aero_1_2",
+    "wing_plane",
+    "wing_flap",
+    "signature",
+    "garnish",
+    "splitter",
+    "venturi",
+    "guide_0_0",
+    "guide_0_1",
+    "guide_1_0",
+    "guide_1_1"
+  ],
+  "separate": [
+    [
+      "barrel_0",
+      "cover_0"
+    ],
+    [
+      "optic_0",
+      "cover_0"
+    ],
+    [
+      "bezel_front_0",
+      "cover_0"
+    ],
+    [
+      "bezel_mid_0",
+      "cover_0"
+    ],
+    [
+      "barrel_1",
+      "cover_1"
+    ],
+    [
+      "optic_1",
+      "cover_1"
+    ],
+    [
+      "bezel_front_1",
+      "cover_1"
+    ],
+    [
+      "bezel_mid_1",
+      "cover_1"
+    ],
+    [
+      "brace_0_wall",
+      "wing_plane"
+    ],
+    [
+      "brace_0_wall",
+      "wing_flap"
+    ],
+    [
+      "brace_0_wall",
+      "upper_shell"
+    ],
+    [
+      "brace_0_wall",
+      "tail_deck"
+    ],
+    [
+      "brace_0_wall",
+      "engine_screen"
+    ],
+    [
+      "brace_0_wall",
+      "backlight"
+    ],
+    [
+      "brace_0_wall",
+      "slat_0_7"
+    ],
+    [
+      "brace_0_wall",
+      "slat_0_8"
+    ],
+    [
+      "pylon_0_wall",
+      "wing_plane"
+    ],
+    [
+      "pylon_0_wall",
+      "wing_flap"
+    ],
+    [
+      "pylon_0_wall",
+      "upper_shell"
+    ],
+    [
+      "pylon_0_wall",
+      "tail_deck"
+    ],
+    [
+      "pylon_0_wall",
+      "engine_screen"
+    ],
+    [
+      "pylon_0_wall",
+      "backlight"
+    ],
+    [
+      "pylon_0_wall",
+      "slat_0_7"
+    ],
+    [
+      "pylon_0_wall",
+      "slat_0_8"
+    ],
+    [
+      "aft_mount_0_wall",
+      "wing_plane"
+    ],
+    [
+      "aft_mount_0_wall",
+      "wing_flap"
+    ],
+    [
+      "aft_mount_0_wall",
+      "upper_shell"
+    ],
+    [
+      "aft_mount_0_wall",
+      "tail_deck"
+    ],
+    [
+      "aft_mount_0_wall",
+      "backlight"
+    ],
+    [
+      "aft_mount_0_wall",
+      "slat_0_7"
+    ],
+    [
+      "aft_mount_0_wall",
+      "slat_0_8"
+    ],
+    [
+      "forward_mount_0_wall",
+      "wing_plane"
+    ],
+    [
+      "forward_mount_0_wall",
+      "wing_flap"
+    ],
+    [
+      "forward_mount_0_wall",
+      "upper_shell"
+    ],
+    [
+      "forward_mount_0_wall",
+      "tail_deck"
+    ],
+    [
+      "forward_mount_0_wall",
+      "backlight"
+    ],
+    [
+      "forward_mount_0_wall",
+      "slat_0_7"
+    ],
+    [
+      "forward_mount_0_wall",
+      "slat_0_8"
+    ],
+    [
+      "wing_cradle_0_wall",
+      "wing_flap"
+    ],
+    [
+      "wing_inset_0_wall",
+      "wing_plane"
+    ],
+    [
+      "wing_inset_0_wall",
+      "wing_flap"
+    ],
+    [
+      "brace_1_wall",
+      "wing_plane"
+    ],
+    [
+      "brace_1_wall",
+      "wing_flap"
+    ],
+    [
+      "brace_1_wall",
+      "upper_shell"
+    ],
+    [
+      "brace_1_wall",
+      "tail_deck"
+    ],
+    [
+      "brace_1_wall",
+      "engine_screen"
+    ],
+    [
+      "brace_1_wall",
+      "backlight"
+    ],
+    [
+      "brace_1_wall",
+      "slat_1_7"
+    ],
+    [
+      "brace_1_wall",
+      "slat_1_8"
+    ],
+    [
+      "pylon_1_wall",
+      "wing_plane"
+    ],
+    [
+      "pylon_1_wall",
+      "wing_flap"
+    ],
+    [
+      "pylon_1_wall",
+      "upper_shell"
+    ],
+    [
+      "pylon_1_wall",
+      "tail_deck"
+    ],
+    [
+      "pylon_1_wall",
+      "engine_screen"
+    ],
+    [
+      "pylon_1_wall",
+      "backlight"
+    ],
+    [
+      "pylon_1_wall",
+      "slat_1_7"
+    ],
+    [
+      "pylon_1_wall",
+      "slat_1_8"
+    ],
+    [
+      "aft_mount_1_wall",
+      "wing_plane"
+    ],
+    [
+      "aft_mount_1_wall",
+      "wing_flap"
+    ],
+    [
+      "aft_mount_1_wall",
+      "upper_shell"
+    ],
+    [
+      "aft_mount_1_wall",
+      "tail_deck"
+    ],
+    [
+      "aft_mount_1_wall",
+      "backlight"
+    ],
+    [
+      "aft_mount_1_wall",
+      "slat_1_7"
+    ],
+    [
+      "aft_mount_1_wall",
+      "slat_1_8"
+    ],
+    [
+      "forward_mount_1_wall",
+      "wing_plane"
+    ],
+    [
+      "forward_mount_1_wall",
+      "wing_flap"
+    ],
+    [
+      "forward_mount_1_wall",
+      "upper_shell"
+    ],
+    [
+      "forward_mount_1_wall",
+      "tail_deck"
+    ],
+    [
+      "forward_mount_1_wall",
+      "backlight"
+    ],
+    [
+      "forward_mount_1_wall",
+      "slat_1_7"
+    ],
+    [
+      "forward_mount_1_wall",
+      "slat_1_8"
+    ],
+    [
+      "wing_cradle_1_wall",
+      "wing_flap"
+    ],
+    [
+      "wing_inset_1_wall",
+      "wing_plane"
+    ],
+    [
+      "wing_inset_1_wall",
+      "wing_flap"
+    ],
+    [
+      "wing_plane",
+      "wing_flap"
+    ]
+  ],
+  "guides": {
+    "upper_shell": "rs992/coach.mesh, fair_network and shoulder_width",
+    "cover_0": "rs992/optics.mesh, lamp_station",
+    "glazing_0": "rs992/glazing.mesh, daylight_top"
+  },
+  "contact": [
+    [
+      "aft_mount_0_wall",
+      "engine_screen"
+    ],
+    [
+      "forward_mount_0_wall",
+      "engine_screen"
+    ],
+    [
+      "pylon_0_wall",
+      "brace_0_wall"
+    ],
+    [
+      "brace_0_wall",
+      "aft_mount_0_wall"
+    ],
+    [
+      "pylon_0_wall",
+      "forward_mount_0_wall"
+    ],
+    [
+      "pylon_0_wall",
+      "wing_cradle_0_wall"
+    ],
+    [
+      "wing_end_0_wall",
+      "wing_inset_0_wall"
+    ],
+    [
+      "wing_end_0_wall",
+      "wing_plane"
+    ],
+    [
+      "wing_end_0_wall",
+      "wing_flap"
+    ],
+    [
+      "wing_cradle_0_wall",
+      "wing_plane"
+    ],
+    [
+      "hinge_0_wall",
+      "wing_plane"
+    ],
+    [
+      "hinge_0_wall",
+      "wing_flap"
+    ],
+    [
+      "aft_mount_1_wall",
+      "engine_screen"
+    ],
+    [
+      "forward_mount_1_wall",
+      "engine_screen"
+    ],
+    [
+      "pylon_1_wall",
+      "brace_1_wall"
+    ],
+    [
+      "brace_1_wall",
+      "aft_mount_1_wall"
+    ],
+    [
+      "pylon_1_wall",
+      "forward_mount_1_wall"
+    ],
+    [
+      "pylon_1_wall",
+      "wing_cradle_1_wall"
+    ],
+    [
+      "wing_end_1_wall",
+      "wing_inset_1_wall"
+    ],
+    [
+      "wing_end_1_wall",
+      "wing_plane"
+    ],
+    [
+      "wing_end_1_wall",
+      "wing_flap"
+    ],
+    [
+      "wing_cradle_1_wall",
+      "wing_plane"
+    ],
+    [
+      "hinge_1_wall",
+      "wing_plane"
+    ],
+    [
+      "hinge_1_wall",
+      "wing_flap"
+    ],
+    [
+      "aero_0_0",
+      "apron_0_0"
+    ],
+    [
+      "apron_0_0",
+      "splitter"
+    ],
+    [
+      "aero_0_1",
+      "apron_0_1"
+    ],
+    [
+      "apron_0_1",
+      "skirt_0"
+    ],
+    [
+      "aero_0_2",
+      "apron_0_2"
+    ],
+    [
+      "apron_0_2",
+      "venturi"
+    ],
+    [
+      "aero_1_0",
+      "apron_1_0"
+    ],
+    [
+      "apron_1_0",
+      "splitter"
+    ],
+    [
+      "aero_1_1",
+      "apron_1_1"
+    ],
+    [
+      "apron_1_1",
+      "skirt_1"
+    ],
+    [
+      "aero_1_2",
+      "apron_1_2"
+    ],
+    [
+      "apron_1_2",
+      "venturi"
+    ],
+    [
+      "guide_0_0",
+      "port_extractor_rim"
+    ],
+    [
+      "guide_0_1",
+      "port_extractor_rim"
+    ],
+    [
+      "guide_1_0",
+      "star_extractor_rim"
+    ],
+    [
+      "guide_1_1",
+      "star_extractor_rim"
+    ]
+  ],
+  "clearance_groups": [
+    {
+      "name": "Wheel aero to body and tyres",
+      "parts": [
+        "aero_*",
+        "apron_*"
+      ],
+      "against": [
+        "*haunch*",
+        "upper_shell",
+        "tail_deck",
+        "*_tire",
+        "*_tread",
+        "*repeater*"
+      ]
+    },
+    {
+      "name": "Rear lamps to deck",
+      "parts": [
+        "reflector_*",
+        "signature",
+        "ruby_strip"
+      ],
+      "against": [
+        "tail_deck"
+      ]
+    },
+    {
+      "name": "Vent lips",
+      "parts": [
+        "guide_*"
+      ],
+      "against": [
+        "upper_shell"
+      ]
+    }
+  ]
+}

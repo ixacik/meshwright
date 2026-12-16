@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Meshwright saved camera",
+  "type": "object",
+  "required": ["position","target"],
+  "additionalProperties": false,
+  "properties": {
+    "position": {"$ref":"#/$defs/xyz"},
+    "target": {"$ref":"#/$defs/xyz"},
+    "up": {"$ref":"#/$defs/xyz","default":[0,1,0]},
+    "projection": {"enum":["perspective","orthographic"],"default":"perspective"},
+    "fov": {"type":"number","minimum":1,"maximum":170,"default":45},
+    "span": {"type":"number","exclusiveMinimum":0,"default":1},
+    "width": {"type":"integer","minimum":64,"maximum":1536,"default":900},
+    "light": {"$ref":"#/$defs/xyz","default":[-0.65,1.3,0.8]},
+    "exposure": {"type":"number","minimum":-16,"maximum":16,"default":0},
+    "studio_radius": {"type":"number","exclusiveMinimum":0},
+    "crop": {
+      "type":"array","minItems":4,"maxItems":4,
+      "prefixItems":[{"type":"integer","minimum":0},{"type":"integer","minimum":0}],
+      "items":{"type":"integer","minimum":1}
+    },
+    "fit_fov":{"type":"boolean","default":false},
+    "landmarks":{
+      "type":"array","maxItems":4096,
+      "items":{
+        "type":"object","additionalProperties":false,
+        "required":["name","pixel"],
+        "oneOf":[{"required":["world"]},{"required":["anchor"]}],
+        "properties":{
+          "name":{"type":"string","minLength":1},
+          "pixel":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}},
+          "world":{"$ref":"#/$defs/xyz"},
+          "anchor":{"type":"string"}
+        }
+      }
+    }
+  },
+  "$defs":{"xyz":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}}}
+}

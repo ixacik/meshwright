@@ -1,0 +1,12 @@
+# Screen and ribs use the same roof law, including its lateral curvature.
+fn rib_pt(x,s,u,d) = xyz(x,crown(s,x)+7+smoothstep(0.5,1,u)*(8+13*pow(x/587,2))+d,s)
+fn screen(t,u,d) = rib_pt(587*t,3893+357*u-81*t*t,u,d)
+fn grille(u,v) = screen(2*u-1,v,0)
+fn rib(v,u,t) = screen(t+0.017*sin(180*v-90),u,2+smoothstep(0,0.10,u)*smoothstep(0,0.11,1-u)*(14+6*sin(180*u))-4*(1-cos(180*v-90)))
+fn stop_pt(u,v) = screen(0.016*u-0.008,0.14+0.72*v,19+6*sin(180*(0.14+0.72*v)))
+engine_screen = skin(grid_sample(grille,58,25),[0,-29,0],ink)
+mirror(x):
+    for i in range(1,11):
+        slat = skin(grid_sample(rib,6,33,i/11),[0,-22,0],meshblack)
+stop_bar = skin(grid_sample(rib,6,33,0),[0,-22,0],ruby)
+brake_light = panel(grid_sample(stop_pt,1,23),[0,-4mm,0]).material(redled)

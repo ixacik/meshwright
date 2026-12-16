@@ -1,0 +1,79 @@
+pbt = material("#f5efe5",0.48,grain=0.056,tile=[11mm,11mm],normal_scale=0.12)
+pcb = material("#232225",0.31,0.26)
+ruby = material("#922121",0.48)
+tin = material("#cab495",0.34,0.74)
+reader = material("#565559",0.41)
+component choc(depth):
+    socket = box(13.8mm,3.8mm,13.8mm,0.7mm).material(ink)
+    cross = box(8mm,2mm,5mm,0.4mm).offset(y=3mm).material(ruby)
+    key = box(17.25mm,4.35mm,depth,1.1mm).dish(0.52mm)
+        .offset(y=4.2mm).material(pbt)
+crkbd = svg_path("M 3 -23 Q 3 -27 7 -27 L 40 -27 L 55 -32 L 94 -31 L 104 -26 L 130 -26 Q 134 -26 134 -22 L 134 26 Q 134 30 130 30 L 83 30 L 74 43 Q 73 45 70 45 L 41 48 L 24 57 Q 20 59 18 55 L 4 31 Q 3 29 3 26 Z",scale=1mm,steps=6)
+component corne():
+    mirror(x):
+        tray = plate(crkbd,9mm,bevel=0.5mm,auto_bevel=true).material(ink)
+        board = plate(offset2(crkbd,-1.7mm),1mm).offset(y=9mm).material(shadow)
+        for i,k in enumerate([0,-2.5,-5,-3,1,1]):
+            bank = choc(16.35mm).offset(32mm+i*18mm,10mm,k*1mm-17mm).array(3,[0,0,17mm])
+        space = choc(25mm).offset(21mm,10mm,39mm).rotate(y=30)
+        lower = choc(16.35mm).offset(42.4mm,10mm,34.9mm).rotate(y=14)
+        raise = choc(16.35mm).offset(61.6mm,10mm,31.9mm)
+        nano = box(17.6mm,1.8mm,34mm,0.5mm).offset(13.1mm,11.8mm,-6mm).material(pcb)
+        pin = cylinder(0.61mm,3.95mm,0.17mm,sides=10).offset(5.5mm,10mm,-20mm).material(tin).grid(2,12,[15.3mm,0,2.54mm])
+        usb = box(9mm,3.4mm,7mm,0.65mm).offset(13mm,13.6mm,-22mm).material(nickel)
+        barrel = box(10mm,5.2mm,10mm,0.9mm).offset(13mm,10mm,-30mm).material(seal_rubber)
+        switch = box(7mm,3mm,4mm,0.4mm).offset(12mm,10mm,17mm).material(ink)
+        reset = box(2mm,2.4mm,3mm,0.35mm).offset(6mm,10mm,21mm).material(satin)
+        battery = sweep([[5mm,11mm,13mm],[6mm,11mm,17mm],[12mm,11mm,20mm]],0.48mm,2mm).material(ruby)
+    niceview = box(13.6mm,1.4mm,32mm,0.3mm).offset(-13mm,14.4mm,-5mm).material(reader)
+        .label("LAYER 0",size=2mm,at=[0.5,0.9],density=21000)
+        .label("1   2",size=2.3mm,at=[0.5,0.56]).label("3",size=2.1mm,at=[0.5,0.65])
+        .label("4   5",size=2.3mm,at=[0.5,0.74]).label("USB",size=1.7mm,at=[0.5,0.18])
+    graph = sweep([[-18mm,15.82mm,-7mm],[-16mm,15.82mm,-12mm],[-12mm,15.82mm,-8mm],[-8mm,15.82mm,-12mm]],0.13mm,0.46mm).material(satin)
+    chip = box(6mm,0.8mm,7mm,0.12mm).offset(13mm,13.6mm,-7mm).material(ink)
+    testpad = cylinder(0.55mm,0.2mm).offset(13mm,13.6mm,5mm).material(gold).array(3,[2.3mm,0,0])
+    cordL = sweep([[-13mm,12mm,-34mm],[-14mm,7mm,-48mm],[19mm,1mm,-69mm],[19mm,-1mm,-116mm],[7mm,-1mm,-197mm],[13mm,-1mm,-275mm],[13mm,-9mm,-309mm],[13mm,-130mm,-322mm]],1.8mm,11mm).material(ink)
+    cordR = sweep([[13mm,12mm,-34mm],[13mm,3mm,-47mm],[-6mm,-1mm,-69mm],[1mm,-1mm,-117mm],[24mm,-1mm,-213mm],[34mm,-1mm,-310mm],[38mm,-127mm,-324mm]],1.6mm,9mm).material(seal_rubber)
+keyboard = corne().offset(-39mm,744mm,-60mm)
+# The M6 body is lofted from asymmetric cross sections from nose to heel.
+mousecoat = material("#25252a",0.48,grain=0.07,tile=[17mm,17mm],normal_scale=0.21)
+fn arch(z,w,h,o) = [z*1mm,transform2(spline2([[-0.76,0],[-1,-0.23],[-0.97,-0.76],[-0.65,-0.96],[-0.28,-1],[0.12,-0.965],[0.81,-0.77],[1,-0.51],[0.92,-0.12],[0.65,0]],closed=true,steps=6),scale=[w*1mm,h*1mm],offset=[o*1mm,-2mm])]
+component keychron():
+    belly = profile_loft([arch(-61,15,12,1),arch(-59,25,17,1),arch(-52,30,22,0),arch(-30,29,30,1),
+        arch(-10,28,40,2),arch(8,30,47,1),arch(20,32,48,0),arch(34,33,45,-1),
+        arch(50,29,33,-1),arch(59,19,17,-2),arch(61.5,10,7,-2)]).rotate(x=90).material(mousecoat)
+    glide = box(55mm,3mm,110mm).fillet(plan=27mm,top=0.8mm,bottom=0.9mm).material(ink)
+    thumb = profile_loft([[0.7mm,rounded_rect(33mm,83mm,16mm,center=[-24mm,6mm])],
+        [4mm,rounded_rect(35mm,86mm,17mm,center=[-25mm,6mm])],
+        [8mm,rounded_rect(31mm,81mm,15mm,center=[-24mm,6mm])],
+        [16mm,rounded_rect(24mm,71mm,11mm,center=[-20mm,8mm])],
+        [25mm,rounded_rect(18mm,59mm,8mm,center=[-19mm,10mm])]]).material(mousecoat)
+    for s in [-1,1]:
+        button = profile_loft([arch(-61,8,4,0),arch(-59,12,5,0),arch(-52,13,6,0),arch(-35,12.7,6,0),arch(-20,12,6,0),arch(-17,10,4,0)])
+            .offset(s*15.3mm,39.4mm-s*2.2mm,0).rotate(x=67,z=-5).material(graphite)
+    track = box(9mm,3mm,26mm,1.4mm).offset(0,31mm,-35mm).rotate(x=-24).material(shadow)
+    wheel = cylinder(10.3mm,7.8mm,0.7mm,sides=80).rotate(z=-90).offset(-4mm,29mm,-33mm).material(aluminium)
+    hub = cylinder(8.7mm,8.2mm,0.5mm).rotate(z=-90).offset(-4.2mm,29mm,-33mm).material(nickel)
+    for i in range(40):
+        rib = box(0.42mm,6mm,0.35mm,0.1mm).attach(wheel.origin).offset(y=0.9mm).radial(1,10.26mm,i*9).material(satin)
+    dpi = box(5.5mm,5mm,8mm,1.3mm).offset(-1mm,38.5mm,-14mm).rotate(x=-23).material(ink)
+    sidewheel = cylinder(5mm,16mm,0.5mm,sides=52).rotate(x=90).offset(-25mm,31mm,-14mm).material(satin)
+    for j in range(26):
+        grip = box(0.39mm,14mm,0.3mm,0.1mm).attach(sidewheel.origin).offset(y=1mm).radial(1,5mm,j*13.846).material(nickel)
+    for z in [-10mm,2mm]:
+        nav = box(5mm,3mm,11mm,1.2mm).offset(-27mm,22mm,z).material(ink)
+m6 = keychron().offset(313mm,744mm,85mm).rotate(y=13)
+
+component samsung_remote():
+    handset = box(38mm,12mm,159mm).fillet(plan=8mm,top=3mm,bottom=5mm).material(ink)
+    dial = ring(10mm,15mm,1.8mm,0.6mm).offset(0,11.9mm,-27mm).material(graphite)
+    confirm = cylinder(9.2mm,1.6mm,0.5mm).offset(0,12mm,-27mm).material(ink)
+    power = cylinder(3.4mm,1mm,0.4mm).offset(-11mm,12mm,-69mm).material(ruby)
+    for i in range(3):
+        option = cylinder(4mm,1.4mm,0.45mm).offset(i*11mm-11mm,12mm,-55mm).material(graphite)
+        menu = cylinder(4mm,1.4mm,0.45mm).offset(i*11mm-11mm,12mm,-2mm).material(graphite)
+    for s in [-1,1]:
+        rocker = box(12mm,3mm,4mm,1mm).offset(s*9mm,12mm,12mm).material(nickel)
+        shortcut = box(15mm,1.5mm,7mm,0.7mm).offset(s*9mm,12mm,29mm).material(graphite).array(2,[0,0,10mm])
+    print = box(24mm,0.15mm,8mm).offset(0,12mm,65mm).material(ink).label("SAMSUNG",size=2.5mm,color="#989797")
+remote = samsung_remote().offset(486mm,744mm,154mm).rotate(y=3)

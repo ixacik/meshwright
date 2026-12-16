@@ -1,0 +1,66 @@
+asset Alloy:
+    include "materials/factory.mesh"
+    segments = 72
+    triangle_budget = 220000
+    titanium = material("#C9A882", 0.33, 0.83)
+    graphite = material("#393D46", 0.35, 0.71, finish="brushed", grain=0.07)
+    machined = material("#EFE1CE", 0.22, 0.93, finish="brushed", normal_scale=0.22)
+    enamel_dark = material("#10141C", 0.19, 0.25)
+
+    # The barrel axis points out of the page in front view. All dimensions below
+    # are in its local frame, measured from the inboard bead toward the face.
+    barrel = ring(225mm,240mm,196mm,3mm).rotate(x=90deg).material(graphite).uv("wrap",[6,1])
+    rear_lip = ring(224mm,250mm,14mm,4mm).attach(barrel.origin).material(graphite)
+    bead = ring(238mm,243mm,9mm,2mm).attach(barrel.origin).offset(y=39mm).material(graphite)
+    shoulder = ring(238mm,244mm,27mm,2.5mm).attach(barrel.origin).offset(y=171mm).material(graphite)
+
+    # The five roots fork and twist in opposite directions as they rise.
+    # Sections are [station, [width, thickness, optional corner radius]].
+    hub = revolve([[61mm,109mm],[67mm,114mm],[73mm,136mm],[79mm,153mm],
+                   [76mm,167mm],[70mm,174mm]])
+        .attach(barrel.origin).material(titanium)
+    rim = ring(215mm,240mm,29mm,6mm).attach(barrel.origin).offset(y=181mm).material(titanium)
+    leading = profile_sweep([
+            [0,148mm,0],[37mm,163mm,1mm],[80mm,186mm,-6mm],
+            [122mm,200mm,-25mm],[159mm,190mm,-46mm]], [
+            [0,[42mm,46mm,11mm]], [0.26,[32mm,37mm,8mm]],
+            [0.61,[23mm,29mm,6mm]], [0.87,[24mm,23mm,6mm]], [1,[39mm,24mm,7mm]]],
+            twist=24deg, up=[0,0,1])
+        .attach(barrel.origin).radial(5,55mm,18deg).material(titanium)
+    trailing = profile_sweep([
+            [0,148mm,0],[38mm,162mm,12mm],[77mm,182mm,35mm],
+            [111mm,194mm,62mm],[142mm,190mm,94mm]], [
+            [0,[39mm,44mm,10mm]], [0.3,[26mm,34mm,7mm]],
+            [0.6,[19mm,25mm]], [0.85,[20mm,22mm,7mm]], [1,[33mm,23mm,7mm]]],
+            twist=-33deg, up=[0,0,1])
+        .attach(barrel.origin).radial(5,55mm,18deg).material(titanium)
+    casting = blend([hub,leading,trailing,rim],radius=18mm,resolution=216).material(titanium)
+
+    # Rolled edge, diamond cut rim and a single valve in the gap between forks.
+    lip = ring(235mm,250mm,24mm,4mm).attach(barrel.origin).offset(y=192mm)
+        .material(graphite).uv("wrap",[7,1])
+    rim_face = ring(237mm,247mm,3mm,1mm).attach(lip.top).offset(y=-1mm)
+        .material(machined).uv("wrap",[8,1])
+    score = ring(238mm,239mm,1mm).attach(rim_face.top).offset(y=-0.5mm)
+        .material(graphite).detail()
+    valve_seat = cylinder(7mm,6mm,1mm).attach(barrel.origin).offset(y=207mm)
+        .radial(1,224mm,49deg).material(black)
+    valve = cylinder(4mm,12mm,0.8mm).attach(valve_seat[0].top).material(steel)
+    valve_cap = cylinder(5mm,9mm,1mm,sides=12).attach(valve.top).material(graphite).detail()
+
+    # Five countersunk seats and the removable center cap.
+    pitch = 55mm
+    sockets = cylinder(14mm,10mm,1.3mm).attach(barrel.origin).offset(y=170mm)
+        .radial(5,pitch,49deg).material(enamel_dark)
+    washers = ring(8mm,12.5mm,2mm,0.6mm).attach(barrel.origin).offset(y=179mm)
+        .radial(5,pitch,49deg).material(graphite).detail()
+    nuts = hex_head(9.8mm,9mm).attach(barrel.origin).offset(y=179.5mm).radial(5,pitch,49deg)
+    seal = cylinder(35mm,12mm,1mm).attach(barrel.origin).offset(y=170mm).material(graphite)
+    bezel = ring(29mm,33mm,4mm,1.2mm).attach(seal.top).offset(y=-2mm).material(machined)
+    cap = cylinder(29.5mm,4mm,1.5mm).attach(seal.top).offset(y=-1mm).material(enamel_dark)
+    component slash(x,h) = box(5mm,1.4mm,h,0.5mm).attach(cap.top)
+        .offset(x,-0.4mm,0).rotate(y=-29deg).material(machined).detail()
+    mark_a = slash(-10mm,18mm)
+    mark_b = slash(0,30mm)
+    mark_c = slash(10mm,18mm)
+    check(cap.top,barrel.origin,185mm)

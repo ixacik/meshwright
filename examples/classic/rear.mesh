@@ -1,0 +1,46 @@
+registry = material("#ffffff",0.58,albedo_map="registry.png")
+steel_pin = material("#b9b5a2",0.36,0.7)
+void_abs = material("#2b2924",0.83)
+component din():
+    socket = cylinder(5.8mm,2mm).material(shadow)
+    rim = ring(4.79mm,5.25mm,1.9mm,0.15mm).offset(y=0.6mm).material(nickel)
+    core = cylinder(3.92mm,1.63mm).offset(y=0.6mm).material(ink)
+    for u,v in [[-2,-1.7],[0,-1.7],[2,-1.7],[-2.5,0],[2.5,0],[-1.95,1.75],[0,1.75],[1.95,1.75]]:
+        pin = cylinder(0.52mm,0.22mm,sides=12).material(shadow).offset(u*1mm,2.1mm,v*1mm)
+component db(n):
+    w = n*2.7mm+3.4mm
+    flange = box(w+10.7mm,1.3mm,12.7mm,0.48mm).material(satin)
+    border = plate([[-w/2,-5.22mm],[w/2,-5.22mm],[w/2-1.6mm,5.22mm],[-w/2+1.6mm,5.22mm]],3.5mm,bevel=0.38mm).material(nickel).offset(y=1.2mm)
+    core = plate([[-w/2+0.9mm,-4.47mm],[w/2-0.9mm,-4.47mm],[w/2-2.3mm,4.47mm],[-w/2+2.3mm,4.47mm]],3.4mm,bevel=0.2mm).material(gap).offset(y=1.4mm)
+    for side in [-1,1]:
+        nut = cylinder(2.64mm,3.8mm,0.16mm,sides=6).offset(side*(w/2+2.4mm),1mm,0).material(steel_pin)
+        thread = cylinder(1.13mm,0.23mm,sides=12).offset(side*(w/2+2.4mm),4.6mm,0).material(gap)
+    for row in [0,1]:
+        for i in range(n-row):
+            contact = ring(0.44mm,0.71mm,0.25mm).offset((i-(n-row-1)/2)*2.7mm,4.59mm,(row-0.5)*2.9mm).material(gold).detail()
+component connectors():
+    bank = box(215mm,1.8mm,19mm,0.72mm).offset(y=-1.8mm).material(base_abs)
+    bus = din().offset(x=-94mm)
+    printer = din().offset(x=55mm)
+    modem = din().offset(x=74mm)
+    audio = ring(1.86mm,3.79mm,2.3mm,0.16mm).material(ink).offset(x=94mm)
+    bore = cylinder(1.86mm,1mm).material(shadow).offset(x=94mm)
+    disk = db(10).offset(x=-52mm)
+    scsi = db(13).offset(x=4mm)
+component rear_detail():
+    label = box(125mm,0.42mm,80mm,0.15mm).material(registry).uv("top").offset(0,-0.41mm,42mm)
+    fan = box(74mm,1.3mm,73mm,0.5mm).material(void_abs).offset(y=-6.1mm,z=-49mm)
+    for i in range(10):
+        louver = box(74.5mm,5.4mm,4.5mm,0.52mm).material(platinum).offset(0,-5.42mm,-81.4mm+i*7.2mm)
+    rib = box(2mm,4.8mm,71mm,0.3mm).offset(0,-5.4mm,-49mm).material(base_abs)
+    fuse = box(32mm,4mm,49mm,1mm).material(ink).offset(-81mm,-5.8mm,-40mm)
+    inlet = plate([26mm,18.8mm,1.1mm],3.4mm,[[[0,0],[[-11mm,-4mm],[-7mm,-8mm],[7mm,-8mm],[11mm,-4mm],[11mm,8mm],[-11mm,8mm]],0,0.4mm]],0.36mm)
+        .material(seal_rubber).offset(-81mm,-1.81mm,-30mm)
+    for x,z in [[0,-3],[-7,2],[7,2]]:
+        blade = box(1.76mm,3mm,3.6mm,0.24mm).material(nickel).offset((-81+x)*1mm,-1.86mm,(-30+z)*1mm)
+    switch = box(19mm,6mm,13mm,0.84mm).material(seal_rubber).offset(-81mm,-2.36mm,-54mm).rotate(z=9deg)
+        .label("I     O",size=4mm,color="#e1dfd4")
+    for x in [-101mm,101mm]:
+        screw = cylinder(3.86mm,0.45mm,0.12mm).material(slot_abs).offset(x,-0.25mm,105mm)
+        screwhead = cylinder(2.87mm,0.65mm,0.18mm).material(nickel).offset(x,-0.3mm,105mm)
+        recess = cylinder(1.75mm,0.25mm,sides=6).material(shadow).offset(x,0.17mm,105mm)

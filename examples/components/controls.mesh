@@ -1,0 +1,20 @@
+# Shared product controls. Dimensions are local lengths, with +Y out of the panel.
+# Place the entire key on a curve with .follow(path,z=station).
+component sculpted_key(w,d,h,sag,atlas,cell,stem_material):
+    crown = profile_loft([[0,rounded_rect(w,d,1.25mm,steps=4)],
+        [0.65*h,rounded_rect(w-1.6mm,d-1.6mm,1.35mm,steps=4)],
+        [0.94*h,rounded_rect(w-3mm,d-3mm,1.5mm,steps=4)],
+        [h,rounded_rect(w-3.8mm,d-3.8mm,1.6mm,steps=4)]],smooth=false)
+        .dish(depth=sag,skirt=h*0.65).material(atlas).uv("top",cell[0],cell[1])
+    stem = box(5mm,3mm,5mm,0.2mm).material(stem_material).offset(y=-3mm)
+
+# Align the body to host.ink(...). Decoration extends beyond the body.
+component panel_mark(unit,paint):
+    body = box(4*unit,0.25*unit,4*unit,0.12*unit).material(paint)
+    accent = box(1.5*unit,0.25*unit,0.48*unit,0.1*unit)
+        .material(paint).offset(x=0.8*unit,z=-2.6*unit)
+
+# Seat the flange at host.floor("bay"). Use the socket top as the access datum.
+component panel_socket(w,d,h,r,metal,insulator):
+    flange = box(w,h,d,r).material(metal)
+    socket = cylinder(0.35*d,h/3).material(insulator).attach(flange.top)

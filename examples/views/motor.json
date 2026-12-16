@@ -1,0 +1,89 @@
+{
+  "position": [
+    0.63,
+    0.48,
+    0.82
+  ],
+  "target": [
+    0.025,
+    0.18,
+    0
+  ],
+  "projection": "perspective",
+  "width": 640,
+  "fov": 36,
+  "landmarks": [
+    {
+      "name": "bearing",
+      "anchor": "bearing.top",
+      "pixel": [
+        485.1,
+        365.6
+      ]
+    },
+    {
+      "name": "bolts[3]",
+      "anchor": "bolts[3].top",
+      "pixel": [
+        479.1,
+        249.5
+      ]
+    },
+    {
+      "name": "boot",
+      "anchor": "boot.top",
+      "pixel": [
+        223.3,
+        181.2
+      ]
+    },
+    {
+      "name": "collar",
+      "anchor": "collar.top",
+      "pixel": [
+        161.5,
+        183.6
+      ]
+    },
+    {
+      "name": "fan",
+      "anchor": "fan.top",
+      "pixel": [
+        143.6,
+        299.8
+      ]
+    },
+    {
+      "name": "lid",
+      "anchor": "lid.top",
+      "pixel": [
+        298.4,
+        137.1
+      ]
+    },
+    {
+      "name": "nameplate",
+      "anchor": "nameplate.top",
+      "pixel": [
+        264.7,
+        198.0
+      ]
+    },
+    {
+      "name": "shaft",
+      "anchor": "shaft.top",
+      "pixel": [
+        587.9,
+        385.4
+      ]
+    },
+    {
+      "name": "studs[0]",
+      "anchor": "studs[0].top",
+      "pixel": [
+        439.4,
+        422.1
+      ]
+    }
+  ]
+}

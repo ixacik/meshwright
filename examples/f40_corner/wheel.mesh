@@ -1,0 +1,94 @@
+# The wheel's local +Y faces outboard. Everything positions off the barrel
+# datum. The wheel stays in place when the clamshell is reshaped.
+rim_alloy = material("#D7D6D1",0.26,0.61,clearcoat=0.47,clearcoat_roughness=0.2)
+cast_iron = material("#3B3D42",0.5,0.74,finish="cast",grain=0.16)
+compound = material(albedo_map="../f40/FrontTyre.png",height_map="../f40/FrontTyre.png",normal_scale=2,roughness=0.67)
+barrel = ring(201mm,220mm,221mm,2mm).rotate(z=-90deg).offset(686.5mm,314mm,1225mm).material(brake_iron)
+tyre = ring(216mm,307.5mm,245mm,29mm).attach(barrel.origin).offset(y=-12mm).uv("fit").material(compound)
+# Four independent raised ribs leave three real channels. Six millimetres
+# of relief is retained through the far LOD. Micro-sipes come from the map.
+component rib(h,w,t) = ring(303mm,314mm,w,3mm).attach(barrel.origin).offset(y=h)
+    .material(tyre_tread).uv("wrap",[16,2*(w+11mm)/240mm],[t,0],90deg)
+inboard = rib(20mm,42mm,0.262)
+inner = rib(69mm,38mm,0.465)
+outer = rib(114mm,38mm,0.653)
+outboard = rib(159mm,42mm,0.841)
+bead = ring(223mm,227mm,4mm,1mm).attach(barrel.origin).offset(y=227mm).material(tyre_rubber)
+rolled_lip = ring(211mm,227mm,14mm,3mm).attach(barrel.origin).offset(y=213mm).material(polished_aluminium)
+lip_step = ring(202mm,213mm,21mm,2mm).attach(barrel.origin).offset(y=199mm).material(polished_aluminium)
+lip_score = ring(211mm,212mm,3mm).attach(barrel.origin).offset(y=219mm).material(brake_iron)
+
+# Five flat-faced spokes. The flange, roots and hub shoulder share one
+# machining plane at 205 mm. The turned centre-lock washer sits above it.
+wheel_face = 205mm
+web_depth = 26mm
+boss = revolve([[52mm,161mm],[61mm,166mm],[61mm,wheel_face]])
+    .attach(barrel.origin).material(rim_alloy)
+# The last four widths turn the blade into the flange. Use a hard union
+# so coplanar faces stay flat. The profile supplies the 4 mm edge rounds.
+spoke = profile_sweep([[0,0,0],[140mm,0,0]],
+    [[0,[82mm,web_depth,4mm]],[0.033,[71mm,web_depth,4mm]],[0.075,[64mm,web_depth,4mm]],
+     [0.26,[52mm,web_depth,4mm]],[0.76,[36mm,web_depth,4mm]],[0.85,[36mm,web_depth,4mm]],
+     [0.89,[39mm,web_depth,4mm]],[0.921,[47mm,web_depth,4mm]],
+     [0.94,[63mm,web_depth,4mm]],[1,[76mm,web_depth,4mm]]],up=[0,0,1])
+    .attach(barrel.origin).offset(y=wheel_face-web_depth/2).radial(5,44mm,180deg).material(rim_alloy)
+flange = ring(177mm,205mm,20mm,3mm).attach(barrel.origin).offset(y=wheel_face-20mm).material(rim_alloy)
+casting = blend([boss,spoke,flange],radius=0,resolution=184).material(rim_alloy)
+washer = revolve([[53mm,wheel_face-2mm],[53mm,wheel_face+2mm],[52mm,wheel_face+4mm],
+                  [50mm,211mm],[50mm,221mm],[48mm,223mm]])
+    .attach(barrel.origin).material(polished_aluminium)
+seats = cylinder(5.5mm,3mm,sides=12).attach(barrel.origin).offset(y=203mm)
+    .radial(30,192mm,6deg).material(cast_iron).detail()
+bolts = cylinder(4.2mm,4mm,sides=8).attach(barrel.origin).offset(y=205mm)
+    .radial(30,192mm,6deg).material(polished_aluminium).detail()
+stem = cylinder(4mm,23mm,sides=16).attach(barrel.origin).offset(y=204mm)
+    .radial(1,192mm,84deg).material(seal_rubber).detail()
+cap = cylinder(5mm,7mm,sides=12).attach(stem[0].top).material(grained_plastic).detail()
+socket = cylinder(43mm,4mm,1mm).attach(washer.top).material(cast_iron)
+lock = cylinder(38mm,23mm,2mm,sides=6).attach(socket.top).material(polished_aluminium)
+keeper = ring(23mm,28mm,4mm,1mm).attach(lock.top).material(brake_iron)
+endcap = cylinder(24mm,5mm,2mm).attach(lock.top).material(polished_aluminium)
+dust_seal = cylinder(16mm,1mm).attach(endcap.top).material(grained_plastic)
+
+# Two discs face a vented core. Slotted cooling paths remain visible
+# around the circumference and the bell has its own fasteners.
+component rotor(y) = ring(80mm,165mm,8mm,1mm).attach(barrel.origin).offset(y=y).material(brake_iron)
+rotor_inner = rotor(91mm)
+rotor_outer = rotor(112mm)
+vanes = extrude([[-37mm,-1mm],[36mm,-12mm],[37mm,-8mm],[-37mm,3mm]],14mm)
+    .attach(barrel.origin).offset(y=98.5mm).radial(40,123mm).material(cast_iron)
+bell = revolve([[90mm,115mm],[95mm,117mm],[94mm,123mm],[78mm,124mm],[71mm,129mm],[64mm,149mm],[54mm,152mm]])
+    .attach(barrel.origin).material(cast_iron)
+bell_bolts = cylinder(5mm,4mm,sides=6).attach(barrel.origin).offset(y=123mm)
+    .radial(10,86mm).material(polished_aluminium)
+hub = cylinder(45mm,146mm,4mm).attach(barrel.origin).offset(y=24mm).material(brake_iron)
+axle_stub = cylinder(29mm,137mm,3mm).attach(barrel.origin).offset(y=-101mm).material(cast_iron)
+
+# Split caliper wraps around the disc edge. The pads end on the swept track.
+jaw = [[-79mm,-149mm],[-54mm,-166mm],[-23mm,-173mm],[23mm,-173mm],[54mm,-166mm],
+       [79mm,-149mm],[84mm,-130mm],[70mm,-102mm],[51mm,-98mm],[24mm,-105mm],
+       [0,-108mm],[-24mm,-105mm],[-51mm,-98mm],[-70mm,-102mm],[-84mm,-130mm]]
+inset = [[-72mm,-145mm],[-50mm,-159mm],[-22mm,-166mm],[22mm,-166mm],[50mm,-159mm],
+         [72mm,-145mm],[77mm,-130mm],[65mm,-109mm],[51mm,-105mm],[24mm,-112mm],
+         [0,-115mm],[-24mm,-112mm],[-51mm,-105mm],[-65mm,-109mm],[-77mm,-130mm]]
+component cheek(y) = profile_loft([[0,inset],[5mm,jaw],[20mm,jaw],[25mm,inset]],smooth=false)
+    .attach(barrel.origin).offset(y=y).material(cast_iron)
+caliper_front = cheek(124mm)
+caliper_back = cheek(62mm)
+component pad(y) = extrude([[-54mm,-144mm],[0,-154mm],[54mm,-144mm],[43mm,-108mm],[-43mm,-108mm]],4mm)
+    .attach(barrel.origin).offset(y=y).material(grained_plastic)
+outer_pad = pad(120mm)
+inner_pad = pad(87mm)
+component bridge_rib(s) = profile_sweep([[s*43mm,73mm,-149mm],[s*43mm,80mm,-169mm],
+        [s*43mm,106mm,-174mm],[s*43mm,132mm,-169mm],[s*43mm,140mm,-149mm]],
+        [[0,[27mm,12mm,4mm]],[1,[27mm,12mm,4mm]]],up=[1,0,0])
+    .attach(barrel.origin).material(cast_iron)
+bridge_a = bridge_rib(-1)
+bridge_b = bridge_rib(1)
+component piston(x) = revolve([[22mm,0],[23mm,3mm],[21mm,8mm],[17mm,10mm]])
+    .attach(barrel.origin).offset(x,147mm,-137mm).material(cast_iron)
+piston_a = piston(-33mm)
+piston_b = piston(33mm)
+balance = sweep([[-61mm,148mm,-127mm],[-61mm,155mm,-130mm],[-31mm,155mm,-121mm],[0,155mm,-116mm],[31mm,155mm,-121mm],
+                 [61mm,155mm,-130mm],[61mm,148mm,-127mm]],2mm,bend=3mm)
+    .attach(barrel.origin).material(brushed_aluminium).detail()

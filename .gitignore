@@ -1,0 +1,35 @@
+# Rust builds, live viewer state and exported models
+/target
+/out
+*.glb
+*.blend
+*.blend[0-9]*
+
+# Local room textures and screen renders. Keep the cutaway mask.
+/examples/living/*.png
+/examples/setup/*.png
+!/examples/setup/cutaway.png
+
+# Generated textures and expanded models. Keep native sources and test fixtures.
+/examples/hand/*.png
+/examples/liberty/*.png
+/examples/materials/patina/*.png
+/examples/scottish_fold/*.png
+/examples/ScottishFold.mesh
+/examples/statue-of-liberty.mesh
+/examples/gt3rs.mesh
+/examples/rs992/build.tmp
+
+# Local tooling
+.DS_Store
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+.venv/
+node_modules/
+
+# Local environment settings
+.env
+.env.*
+!.env.example

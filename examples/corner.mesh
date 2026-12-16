@@ -1,0 +1,40 @@
+asset Corner:
+    # Change just these two controls. The outer shoulder and tip are on the right.
+    shoulder = 350mm
+    tip = [0.89,0.735]
+
+    segments = 64
+    triangle_budget = 52000
+    paint = material("#285466",0.26,0.64,clearcoat=1,clearcoat_roughness=0.105)
+    rubber = material("#12161B",0.68)
+    graphite = material("#242C37",0.32,0.54)
+    bezel = material("#A3B5C4",0.22,0.89)
+    pupil = material("#18384C",0.14,0.55,clearcoat=1)
+    lens = material("#F7FCFF",0.075,transmission=1,ior=1.5,thickness=3mm,
+                    tint="#AECFEB",attenuation_distance=52mm)
+    signature = [[0.106,0.59],[0.12,0.68],[0.22,0.72],[0.46,0.73],[0.73,0.79],[0.84,0.81]]
+    optics = material("#10141C",0.28,0.62,size=[630mm,214mm],density=1650,padding=4)
+        .mask("flutes",rect=[[0.06,0.05],[0.31,0.95]],repeat=[68,1],
+              roughness=0.44,color="#2B3541",height=0.32mm,feather=0.9mm)
+        .mask("guide",path=signature,width=17mm,color="#788E9D",roughness=0.18)
+        .mask("daylight",path=signature,width=9mm,color="#E0F6FF",emissive="#CEEDFF",height=0.3mm)
+        .mask("turn",path=[[0.57,0.33],[0.68,0.44],[0.81,0.62]],width=5mm,emissive="#EB740E")
+
+    lower = [[-420mm,-219mm,12mm],[-194mm,-224mm,2mm],[26mm,-218mm,-46mm],
+             [208mm,-198mm,-151mm],[shoulder-35mm,-163mm,-345mm]]
+    waist = [[-424mm,0,45mm],[-190mm,0,32mm],[40mm,0,-13mm],
+             [236mm,13mm,-130mm],[shoulder,28mm,-328mm]]
+    upper = [[-396mm,205mm,-14mm],[-165mm,205mm,-27mm],[36mm,205mm,-76mm],
+             [214mm,215mm,-182mm],[shoulder-25mm,220mm,-351mm]]
+    outline = [[0.145,0.38],[0.18,0.31],[0.29,0.275],[0.49,0.30],[0.66,0.41],
+               [0.82,0.55],tip,[0.80,0.81],[0.645,0.77],
+               [0.41,0.704],[0.219,0.65],[0.156,0.596],[0.13,0.49]]
+    fascia = patch([lower,waist,upper],[0,0,-6mm],resolution=[96,48],normal_offset=true)
+        .region("lamp",outline,smooth=true,tolerance=0.25mm,depth=65mm,lip=7mm,edge_radius=2mm,gasket=4mm,
+                clearance=1mm,thickness=3mm,rim=graphite,wall=graphite,
+                seal=rubber,cover=lens,floor=optics)
+        .split([0.615,0.615],"fender",width=3mm).material(paint)
+    # Both rigid pieces track the same point on the curved inner skin.
+    focus = [0.295,0.405]
+    projector = ring(30mm,42mm,29mm,4mm).material(bezel).behind(lamp_cover,focus,14mm,bake=true).detail()
+    optic = ellipsoid([29mm,12mm,29mm]).material(pupil).behind(lamp_cover,focus,12mm,bake=true).detail()

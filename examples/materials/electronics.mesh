@@ -1,0 +1,13 @@
+# Portable finishes for aluminium enclosures, trim and sockets.
+metal = material("#A1A1A5",0.415,0.68,grain=0.055,normal_scale=0.18,tile=[31mm,31mm],seed=16)
+satin = material("#97979C",0.47,0.49,grain=0.034,normal_scale=0.11,tile=[25mm,25mm])
+gap = material("#101014",0.72)
+shadow = material("#070708",0.8)
+mirror = material("#34343A",0.085,0.95,clearcoat=1,clearcoat_roughness=0.08)
+bezel = material("#060609",0.165,0.28,clearcoat=0.29,clearcoat_roughness=0.1)
+optic = material("#1B2442",0.08,0.42,clearcoat=1)
+ink = material("#202022",0.49)
+nickel = material("#7D8185",0.31,0.9)
+gold = material("#ECC476",0.28,0.88)
+seal_rubber = material("#17181A",0.58,finish="molded",grain=0.08,normal_scale=0.21,resolution=256,tile=[35mm,35mm],
+    source="Meshwright automotive library",version="1")

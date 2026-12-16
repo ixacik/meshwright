@@ -1,0 +1,39 @@
+# The original F40 study supplies the Fresnel graphics. They sit inside
+# a rigid pair of reflector carriers behind the curved clear sheet.
+fresnel = material(albedo_map="../f40/Hella.png",height_map="../f40/Hella.png",
+                   roughness=0.28,metallic=0.4,normal_scale=0.67,clearcoat=0.76)
+indicator = material(albedo_map="../f40/Signal.png",height_map="../f40/Signal.png",
+                     roughness=0.25,metallic=0.31,normal_scale=0.62,clearcoat=0.8)
+beam = [0.30,0.50]
+signal = [0.73,0.50]
+beam_cup = loft([[0,86mm,69mm,20mm],[31mm,127mm,99mm,16mm],[35mm,127mm,99mm,14mm]])
+    .behind(lamp_cover,beam,22mm,bake=true).detail().material(reflector_chrome)
+beam_lens = loft([[0,119mm,93mm,13mm],[11mm,119mm,93mm,12mm],[15mm,114mm,88mm,11mm]])
+    .behind(lamp_cover,beam,11mm,bake=true).detail().material(fresnel).uv("fit")
+indicator_cup = loft([[0,54mm,64mm,17mm],[33mm,72mm,88mm,12mm],[37mm,72mm,88mm,11mm]])
+    .behind(lamp_cover,signal,22mm,bake=true).detail().material(reflector_chrome)
+indicator_lens = loft([[0,68mm,82mm,10mm],[11mm,68mm,82mm,9mm],[15mm,64mm,78mm,8mm]])
+    .behind(lamp_cover,signal,11mm,bake=true).detail().material(indicator).uv("fit")
+
+# A submerged ramp and a dark throat replace a flat black cutout.
+ramp = patch([[[-19mm,28mm,95mm],[0,29mm,95mm],[19mm,28mm,95mm]],
+              [[-34mm,14mm,27mm],[0,15mm,27mm],[34mm,14mm,27mm]],
+              [[-58mm,3mm,-32mm],[0,5mm,-32mm],[58mm,3mm,-32mm]],
+              [[-82mm,0,-72mm],[0,1mm,-72mm],[82mm,0,-72mm]]],
+              [0,-5mm,0],resolution=[16,24]).attach(naca_floor.surface(0.5,0.5)).material(recess)
+# Air exits between angled blades. The short leading blade follows the
+# deeper front edge and stays below the skin.
+component blade_at(v) = patch([[[-182mm,1mm,23mm],[0,-3mm,23mm],[173mm,2mm,23mm]],
+                               [[-182mm,24mm,2mm],[0,20mm,2mm],[173mm,25mm,2mm]],
+                               [[-182mm,41mm,-16mm],[0,39mm,-16mm],[173mm,41mm,-16mm]]],
+                               [0,-4mm,-3mm],resolution=[14,8])
+    .attach(radiator_floor.surface(0.5,v)).material(grained_plastic)
+fin1 = blade_at(0.15)
+fin2 = blade_at(0.32)
+fin3 = blade_at(0.49)
+fin4 = blade_at(0.66)
+fin5 = blade_at(0.83)
+beam_seat = cylinder(29mm,30mm,2mm).attach(lamp_floor.surface(0.30,0.50)).offset(y=-1mm)
+    .material(grained_plastic).detail()
+signal_seat = cylinder(22mm,30mm,2mm).attach(lamp_floor.surface(0.73,0.50)).offset(y=-1mm)
+    .material(grained_plastic).detail()

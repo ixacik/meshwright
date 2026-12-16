@@ -1,0 +1,7 @@
+asset Fold:
+    paint = material()
+    # The last vertex reverses the second cell. Restore its X coordinate to 1.
+    skin = panel([
+        [[-1,0,1],[0,0,1],[1,0,1]],
+        [[-1,0,0],[0,0,0],[-0.2,0,0]]
+    ], [0,-5mm,0]).offset(x=2).material(paint)

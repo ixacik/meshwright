@@ -1,0 +1,50 @@
+butter = material("#eead26",0.26,clearcoat=0.88,clearcoat_roughness=0.13)
+cream = material("#f6e6c6",0.32,clearcoat=0.3)
+maple = material("#daa160",0.32,finish="maple",tile=[0.35,0.12],clearcoat=0.5)
+rose = material("#392019",0.54,finish="walnut",tile=[45mm,319mm],orientation=90)
+chrome = material("#d4d3cf",0.16,0.92)
+bodyline = svg_path("M 0 0 C -141 0 -190 88 -142 184 C -115 248 -93 254 -120 348 C -161 487 -91 522 -76 442 C -69 397 -52 379 -28 381 L 29 381 C 35 314 89 326 95 384 C 103 431 161 410 127 323 C 94 242 132 219 152 160 C 190 44 108 0 0 0 Z",scale=1mm,steps=14)
+guardline = svg_path("M -21 142 L -65 142 Q -101 146 -81 217 C -61 273 -97 332 -95 413 Q -88 452 -82 416 Q -76 366 -27 363 L 26 363 Q 63 306 95 366 Q 113 402 108 364 C 70 242 126 222 126 121 Q 124 98 99 114 Q 68 142 30 142 Z",scale=1mm,steps=9)
+headline = svg_path("M -21 0 L 21 0 C 22 17 42 17 54 28 L 54 97 Q 55 113 69 121 C 113 154 52 207 31 159 L -19 40 Z",scale=1mm,steps=9)
+component squier():
+    body = plate(bodyline,45mm,plane="xy",bevel=7mm,auto_bevel=true).material(butter)
+    pickguard = plate(guardline,2.2mm,plane="xy",bevel=0.42mm,auto_bevel=true).offset(z=45mm).material(cream)
+    neck = profile_loft([[331mm,rounded_rect(55mm,26mm,10mm)],[415mm,rounded_rect(54mm,22mm,10mm)],
+        [768mm,rounded_rect(43mm,21mm,10mm)],[815mm,rounded_rect(42mm,23mm,9mm)]]).offset(z=33mm).material(maple)
+    board = loft([[337mm,56mm,6mm,2mm],[813mm,42mm,6mm,2mm]]).offset(z=47mm).material(rose)
+    nut = box(43mm,3mm,3mm,0.7mm).offset(0,811mm,49mm).material(cream)
+    head = plate(headline,17mm,plane="xy",bevel=1.6mm,auto_bevel=true).offset(0,812mm,23mm).material(maple)
+    script = box(65mm,0.2mm,17mm).rotate(x=90,y=90).offset(35mm,875mm,40mm).material(maple)
+        .label("Squier",size=15mm,color="#241b17",density=12000)
+    for i in range(6):
+        tuner = cylinder(5mm,24mm,0.7mm).rotate(x=90).offset(-8mm+8.6mm*i,841mm+22mm*i,21mm).material(chrome)
+        ear = ellipsoid([8mm,9mm,3.8mm]).offset(-24mm+8.6mm*i,832mm+22mm*i,23mm).material(chrome)
+        shaft = cylinder(2.2mm,17mm).rotate(z=-90).offset(-24mm+8.6mm*i,841mm+22mm*i,23mm).material(nickel)
+        saddle = box(9mm,24mm,6mm,1mm).offset(-26mm+i*10.4mm,141mm,49mm).material(chrome)
+        string = sweep([[-26mm+i*10.4mm,151mm,56mm],[-17mm+6.8mm*i,813mm,53mm],[-8mm+8.6mm*i,841mm+22mm*i,45mm]],0.49mm-i*0.058mm,4mm).material(chrome)
+    for h in [776,742,710,679,650,623,597,573,550,528,508,489,471,454,438,423,408,395,382,370,358]:
+        fret = cylinder(0.82mm,66mm-h*0.03mm).rotate(z=-90).offset(-33mm+h*0.015mm,h*1mm,50mm).material(nickel)
+    for dot in [726,637,561,497,446,402,364]:
+        marker = cylinder(2.9mm,0.55mm).rotate(x=90).offset(0,dot*1mm,49.8mm).material(cream)
+    for j in [-1,1]:
+        double = cylinder(2.8mm,0.5mm).rotate(x=90).offset(j*11mm,480mm,49.9mm).material(cream)
+    for h in [191mm,253mm,316mm]:
+        pickup = box(70mm,16mm,5mm,2mm).offset(0,h-8mm,49mm).material(porcelain)
+        slug = cylinder(2.5mm,1mm).rotate(x=90).offset(-25mm,h,51.4mm).material(nickel).array(6,[10mm,0,0])
+        for s in [-1,1]:
+            bolt = cylinder(2mm,1mm).rotate(x=90).offset(s*39mm,h,47mm).material(nickel)
+    bridge = box(78mm,35mm,5mm,1mm).offset(0,135mm,47mm).material(nickel)
+    for x,y in [[55,184],[83,160],[107,135]]:
+        tone = cylinder(12mm,3mm,0.7mm).rotate(x=90).offset(x*1mm,y*1mm,47mm).material(cream)
+        knob = cylinder(8mm,11mm,1mm).rotate(x=90).offset(x*1mm,y*1mm,50mm).material(porcelain)
+    for x,y in [[107,117],[114,181],[98,227],[92,293],[-79,177],[-69,260],[-87,365],[34,337]]:
+        screw = cylinder(2.1mm,1.2mm,0.45mm).rotate(x=90).offset(x*1mm,y*1mm,47mm).material(nickel)
+    jack = plate([32mm,65mm,15mm],4mm,plane="xy",bevel=0.8mm).rotate(z=38).offset(70mm,78mm,45mm).material(chrome)
+    plug = ring(4mm,8mm,8mm,1mm).rotate(x=90).offset(70mm,78mm,47mm).material(nickel)
+    toggle = sweep([[85mm,226mm,47mm],[81mm,232mm,67mm]],1.5mm).material(chrome)
+    cap = ellipsoid([4mm,5mm,5mm]).offset(81mm,227mm,67mm).material(cream)
+guitar = squier().rotate(x=-10,y=9,z=-6).offset(-951mm,69mm,121mm)
+for s in [-1,1]:
+    stand = sweep([[-951mm+s*179mm,10mm,238mm],[-951mm+s*132mm,10mm,-144mm],[-931mm+s*25mm,392mm,55mm]],10mm,34mm).material(ink)
+    cradle = sweep([[-951mm+s*78mm,76mm,9mm],[-951mm+s*78mm,74mm,204mm],[-951mm+s*78mm,105mm,215mm]],11mm,17mm).material(seal_rubber)
+    support = sweep([[-951mm+s*158mm,13mm,71mm],[-951mm+s*78mm,74mm,88mm]],9mm).material(ink)

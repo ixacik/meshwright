@@ -1,0 +1,86 @@
+asset Bonnet:
+    segments = 72
+    triangle_budget = 110000
+    lagoon = material("#235F73", 0.21, 0.62, finish="metallic_flake", normal_scale=0.06, grain=0.04)
+    carbon = material("#090D11", 0.65, 0.12, finish="carbon_fiber", normal_scale=0.4)
+    blade = material("#333943", 0.38, 0.41, finish="carbon_fiber", normal_scale=0.36)
+
+    # Six transverse sections from the rounded nose to the cowl.
+    # X measures across the car, front is +Z. All landmarks are in mm.
+    cage = [
+        [[-530mm,43mm,478mm],[-350mm,15mm,615mm],[-180mm,4mm,665mm],[0,2mm,688mm],
+         [180mm,4mm,665mm],[350mm,15mm,615mm],[530mm,43mm,478mm]],
+        [[-609mm,113mm,272mm],[-425mm,104mm,381mm],[-214mm,89mm,409mm],[0,104mm,418mm],
+         [214mm,89mm,409mm],[425mm,104mm,381mm],[609mm,113mm,272mm]],
+        [[-686mm,178mm,102mm],[-466mm,181mm,126mm],[-234mm,148mm,141mm],[0,174mm,148mm],
+         [234mm,148mm,141mm],[466mm,181mm,126mm],[686mm,178mm,102mm]],
+        [[-721mm,218mm,-118mm],[-484mm,238mm,-131mm],[-242mm,198mm,-126mm],[0,222mm,-122mm],
+         [242mm,198mm,-126mm],[484mm,238mm,-131mm],[721mm,218mm,-118mm]],
+        [[-760mm,248mm,-388mm],[-504mm,267mm,-396mm],[-252mm,242mm,-397mm],[0,254mm,-398mm],
+         [252mm,242mm,-397mm],[504mm,267mm,-396mm],[760mm,248mm,-388mm]],
+        [[-800mm,256mm,-711mm],[-528mm,274mm,-694mm],[-264mm,275mm,-655mm],[0,277mm,-641mm],
+         [264mm,275mm,-655mm],[528mm,274mm,-694mm],[800mm,256mm,-711mm]]]
+    shoulder = [[0.302,0.01],[0.165,0.29],[0.112,0.68],[0.069,0.99]]
+    channel = [[0.35,0.07],[0.223,0.32],[0.181,0.65],[0.14,0.93]]
+    skin = patch(cage, [0,-9mm,0], symmetry=true, resolution=[160,144])
+        .inflate([0.5,0.46],[0.12,0.46],18mm,falloff=1)
+        .ridge(shoulder,[0,31mm,42mm,0],[0.06,0.092,0.092,0.06],0.3,mirror=true)
+        .groove(channel,[0,12mm,18mm,0],0.086,sharpness=0.15,mirror=true)
+        .ridge([[0.5,0.03],[0.5,0.44],[0.5,0.88]],[0,11mm,0],0.064,sharpness=0.5)
+        .opening([0.325,0.49],[0.15,0.36],depth=39mm,transition=0.058,radius=0.03,lip_radius=3mm,taper=0.27,mirror=true)
+        .material(lagoon).uv("wrap",[11,10])
+
+    # Trays sit below the cut edges. A pair of five-vane cassettes can be
+    # removed independently to inspect the two holes in the bare skin.
+    component tray(side) = panel([
+        [[side*136mm,49mm,280mm],[side*342mm,49mm,280mm]],
+        [[side*120mm,153mm,-240mm],[side*392mm,153mm,-240mm]]], [0,-5mm,0]).material(carbon).uv("surface",[8,8])
+    tray_l = tray(-1)
+    tray_r = tray(1)
+
+    component end_wall(side,z,a,b,h) = panel([
+        [[side*a,0,0],[side*b,0,0]],[[side*a,h,0],[side*b,h,0]]], [0,0,5mm])
+        .offset(0,104mm-z/5,z).material(carbon).uv("surface",[8,8])
+    front_l = end_wall(-1,275mm,136mm,340mm,28mm)
+    front_r = end_wall(1,275mm,136mm,340mm,28mm)
+    rear_l = end_wall(-1,-240mm,120mm,392mm,23mm)
+    rear_r = end_wall(1,-240mm,120mm,392mm,23mm)
+    component rail(side,a,b,lift) = panel([
+        [[side*a,48mm,280mm],[side*b,152mm,-240mm]],
+        [[side*a,82mm+lift,280mm],[side*b,184mm+lift,-240mm]]], [side*5mm,0,0]).material(carbon).uv("surface",[8,8])
+    in_l = rail(-1,136mm,120mm,6mm)
+    in_r = rail(1,136mm,120mm,6mm)
+    out_l = rail(-1,337mm,387mm,0)
+    out_r = rail(1,337mm,387mm,0)
+
+    # Blade roots meet the sloped tray. Their raised ends tuck under each lip.
+    component vane(x,z,w) = patch([
+        [[-w, -6mm,35mm],[0,-9mm,40mm],[w,-6mm,35mm]],
+        [[-w,18mm,9mm],[0,24mm,15mm],[w,18mm,9mm]],
+        [[-w,28mm,-22mm],[0,41mm,-19mm],[w,28mm,-22mm]]],
+        [0,-5mm,0],resolution=[12,8]).offset(x,105mm-z/5,z).material(blade).uv("surface",[9,9])
+    l1 = vane(-242mm,205mm,95mm)
+    r1 = vane(242mm,205mm,95mm)
+    l2 = vane(-247mm,113mm,102mm)
+    r2 = vane(247mm,113mm,102mm)
+    l3 = vane(-250mm,21mm,110mm)
+    r3 = vane(250mm,21mm,110mm)
+    l4 = vane(-253mm,-71mm,117mm)
+    r4 = vane(253mm,-71mm,117mm)
+    l5 = vane(-256mm,-163mm,125mm)
+    r5 = vane(256mm,-163mm,125mm)
+    check(l3.origin,r3.origin,500mm)
+
+    # The cast badge carries the same three bars as the alloy's center cap.
+    bright = material("#F0DBC3", 0.19, 0.88)
+    glass = material("#0C131B", 0.17, 0.26)
+    rim = [[-30mm,-20mm],[-24mm,12mm],[0,30mm],[24mm,12mm],[30mm,-20mm],[0,-24mm]]
+    face = [[-27mm,-18mm],[-21mm,10mm],[0,26mm],[21mm,10mm],[27mm,-18mm],[0,-21mm]]
+    badge = profile_loft([[0,rim],[4mm,rim],[5mm,face]],smooth=false)
+        .offset(y=35mm,z=600mm).rotate(x=22.6deg).material(bright)
+    ground = extrude(face,2mm).attach(badge.origin).offset(y=4.5mm).material(glass)
+    component slash(x,h) = box(5mm,1.4mm,h,0.5mm).attach(ground.origin)
+        .offset(x,1.6mm,-1mm).rotate(y=-29deg).material(bright).detail()
+    mark_a = slash(-10mm,18mm)
+    mark_b = slash(0,30mm)
+    mark_c = slash(10mm,18mm)

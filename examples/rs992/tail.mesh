@@ -1,0 +1,64 @@
+# Project guide rails onto the actual relaxed tail sheet. Reuse those rails
+# for all housing returns, lamp channels, reflector masks and lower cladding.
+tail_skin = aft_net[1]
+fn rear_z(x,y) = zmm(intersect_grid(tail_skin,xyz(x,y,4900),[0,0,1])[0])
+fn rear_station(x) = [x,rear_z(x,733),rear_z(x,762),rear_z(x,356),rear_z(x,233),rear_z(x,466)]
+rear_rails = sample(rear_station,0.01,807,48)
+fn rail_z(x,i) = pchip(rear_rails,abs(x),i)
+fn sweep_y(x) = 13*pow(x/800,4)
+fn lamp_xyz(x,y,d) = xyz(x,y+sweep_y(x),mix(rail_z(x,1),rail_z(x,2),clamp((y-733)/29,0,1))+d)
+fn band_point(t,a,w,y,h,r,d,b) = lamp_xyz(t*(w-r*(1-cos(a))),y+h*sin(a)*(1-0.18*pow(t,8)),d+b*cos(a))
+fn rear_light(u,v,w,y,h,r,d,b) = band_point(2*u-1,168*v-84,w,y,h,r,d,b)
+component ribbon(w,y,h,r,d,b,m) = panel(grid_sample(rear_light,128,10,w,y,h,r,d,b),[0,0,13mm]).material(m)
+
+ruby_strip = ribbon(785,761,14,24,24,3,ruby)
+signature = ribbon(776,763,4.2,12,28,1.3,redled)
+letters = material("#111114",0.21,0.23,clearcoat=0.85,clearcoat_roughness=0.14,size=[1606mm,90mm],resolution=2048)
+    .mask("print",text="P O R S C H E",font_size=26mm,at=[0.5,0.65],tracking=25mm,ink=0.85mm,color="#BEC3C5",metallic=0.84,height=0.6mm)
+fn garnish_pt(u,v) = rear_light(1-u,1-v,803,740,45,46,16,6)
+garnish = panel(grid_sample(garnish_pt,136,18),[0,0,20mm]).material(letters).uv("wrap")
+
+# Form a turned shoulder at each end of the diffuser shell.
+fn lower_z(x,y) = mix(rail_z(x,4),rail_z(x,3),clamp((y-233)/123,0,1))+max(0,(y-356)/110)*(rail_z(x,5)-rail_z(x,3))
+fn lower_rear(x,y,d) = xyz(x,y,lower_z(x,y)+d)
+fn tray_at(x,v) = lower_rear(x,mix(155+46*smoothstep(115,300,abs(x)),510-135*pow(x/805,6),v),20+7*sin(180*v)-6*pow(x/805,8))
+fn tray_pt(u,v) = tray_at((2*u-1)*(805-142*pow(v,8)-13*pow(1-v,8)),v)
+rear_undertray = panel(grid_sample(tray_pt,140,24),[0,0,45mm],edge_radius=0.93mm,edge_steps=2).material(grained_plastic)
+fn marker_pt(t,a,c,w,y,h,d,k) = [c+t*(w-10*(1-cos(a))),y+h*sin(a)+7*t,d+k*cos(a)]
+fn upper_marker(u,v,c,w,y,h,d,k) = lamp_at(marker_pt(2*u-1,166*v-83,c,w,y,h,d,k))
+fn lamp_at(p) = lamp_xyz(p[0],p[1],p[2])
+fn low_at(p) = lower_rear(p[0],p[1],p[2])
+fn lower_marker(u,v,w,h,d) = low_at(marker_pt(2*u-1,166*v-83,586,w,354,h,d,2))
+mirror(x):
+    reflector_shade = panel(grid_sample(upper_marker,44,6,588,160,726,11,23,2),[0,0,9mm]).material(darkalloy)
+    reflector = panel(grid_sample(upper_marker,44,6,588,151,726,6,26,2),[0,0,9mm]).material(ruby)
+    reflector_base = panel(grid_sample(lower_marker,48,8,157,17,28),[0,0,14mm]).material(piano)
+    reflector_lower = panel(grid_sample(lower_marker,48,8,151,13,31),[0,0,9mm]).material(ruby)
+    reflector_led = panel(grid_sample(lower_marker,48,8,144,3.8,34),[0,0,9mm]).material(redled)
+# Curved lower air outlets and a rolled diffuser return.
+fn exit_pt(t,a,x,w,y,h,d) = lower_rear(x+t*(w-20*(1-cos(a)))+0.46*h*sin(a),y+h*sin(a)+7*t,d+4*cos(a))
+fn exit_grid(u,v,w,h,d) = exit_pt(2*u-1,168*v-84,520,w,272,h,d)
+fn exit_blade(u,v) = lower_rear(mix(347,687,u)+v*3,263+14*u+5*v,34+v*4)
+mirror(x):
+    outlet_return = panel(grid_sample(exit_grid,48,14,201,43,26),[0,0,13mm]).material(darkalloy)
+    outlet = panel(grid_sample(exit_grid,48,14,195,36,29),[0,0,9mm]).material(fins).uv("wrap",[9,2])
+    outlet_fairing = panel(grid_sample(exit_blade,24,2),[0,0,8mm]).material(twill)
+registration_trim = box(560mm,149mm,37mm,11mm).offset(xyz(0,327,4490)).material(piano)
+registration = panel([[xyz(253,351,4510),xyz(-253,351,4510)],[xyz(253,458,4510),xyz(-253,458,4510)]],[0,0,8mm]).material(showplate).uv("wrap")
+fn collar_arc(t,v,a) = lower_rear(65*min(1,4*min(t,1-t))+(64+6*v)*cos(a),239+(64+6*v)*sin(a),34+4*sin(180*v))
+fn collar_pt(u,v) = collar_arc(u,v,clamp(180-360*u,-90,90))
+mirror(x):
+    collar = panel(grid_sample(collar_pt,88,8),[0,0,15mm]).material(darkalloy)
+    tip = ring(50mm,61mm,108mm,4mm).material(darkalloy).offset(xyz(65,239,4537)).rotate(x=90)
+    throat = ring(48mm,52mm,68mm,1.4mm).material(satin).offset(xyz(65,239,4535)).rotate(x=90)
+    rolled = ring(51mm,59mm,14mm,3mm).material(brushed_aluminium).offset(xyz(65,239,4542)).rotate(x=90)
+    exhaust = cylinder(49mm,52mm,1mm).material(ink).offset(xyz(65,239,4483)).rotate(x=90)
+fn floor_end(x) = rail_z(x,4)+37
+fn ramp(x,u) = 114+u*(52+41*smoothstep(115,300,abs(x))+12*pow(x/800,2))
+fn venturi_pt(u,v) = fin_base((2*u-1)*800,v)
+fn fin_base(x,u) = xyz(x,ramp(x,u),mix(3870,floor_end(x),u))
+venturi = panel(grid_sample(venturi_pt,112,22),[0,-17mm,0],edge_radius=1.4mm,edge_steps=4).material(twill)
+fn fence_pt(u,v,x) = xyz(x*(1+0.046*u*u)+5*sin(180*u)*(1-v),mix(99+26*u+17*pow(u,4)+10*pow(1-u,5),ramp(x,u)+3-9*u,v),mix(3920+34*pow(1-v,3),floor_end(x*(1+0.046*u*u))-34*pow(1-v,4)-11,u))
+mirror(x):
+    for x in [188,360,490,614]:
+        fence = panel(grid_sample(fence_pt,32,6,x),[-8mm,0,0],edge_radius=0.55mm,edge_steps=3).material(twill)

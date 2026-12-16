@@ -1,0 +1,28 @@
+asset PressedPanel:
+    # A pressed service door. Change the width to 600mm. The folded ramps
+    # keep their 40mm width and the fasteners follow the mounting flanges.
+    width = 480mm
+    half = width / 2
+    enamel = material("#206E76",0.31,0.12,clearcoat=0.76,clearcoat_roughness=0.16)
+    nickel = material("#D8D6CE",0.26,0.89,size=[14mm,14mm],resolution=128,padding=0)
+        .mask("slot",path=[[0.27,0.27],[0.73,0.73]],width=1.2mm,color="#272E36",height=-0.35mm)
+
+    # The long folds turn in at the corners. The ribs fade before each fold.
+    left = [[0.19,0],[0.14,0.28],[0.14,0.72],[0.19,1]]
+    right = [[0.81,0],[0.86,0.28],[0.86,0.72],[0.81,1]]
+    rib = [[-32mm,0],[-24mm,0],[-9mm,6mm],[9mm,6mm],[24mm,0],[32mm,0]]
+    fade = [0,0,1,1,1,0,0]
+    door = patch([[[-half,-160mm,0],[half,-160mm,0]],
+                  [[-half,160mm,0],[half,160mm,0]]],[0,0,-1.5mm],resolution=[24,24])
+        .shoulder(left,-14mm,40mm,side="left",round=0.3)
+        .shoulder(right,-14mm,40mm,round=0.3)
+        .section_profile([[0,0.27],[1,0.27]],rib,scale=fade,axis="u")
+        .section_profile([[0,0.50],[1,0.50]],rib,scale=fade,axis="u")
+        .section_profile([[0,0.73],[1,0.73]],rib,scale=fade,axis="u")
+        .material(enamel)
+
+    component screw(u,v) = cylinder(7mm,3mm,1mm).attach(door.surface(u,v)).material(nickel).uv("fit")
+    lower_left = screw(0.06,0.09)
+    lower_right = screw(0.94,0.09)
+    upper_left = screw(0.06,0.91)
+    upper_right = screw(0.94,0.91)

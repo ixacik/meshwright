@@ -1,0 +1,30 @@
+# Upper panel and valance share station positions on each end face.
+nose = stations[0]
+fn end_s(t,y,st,p) = station_z(st[0],t)+pchip(p,cross_h(t,st[2],st[3],st[4])-y)*(1-pow(t,6))
+fn front_pt(x,y,d) = xyz(x,y,end_s(abs(x)/nose[1],y,nose,fwd_profile)-d)
+fn lower(x,y,d) = front_pt(x,y,d+13+21*(1-smoothstep(165,345,y)))
+fn horse(u,v,p,d) = lower((2*u-1)*pchip(p,v,2),pchip(p,v),d)
+fn daylight_pt(u,v,x1,x2,y,h,d) = front_pt(mix(x1,x2,u)+0.26*h*(1-2*u)*(1-sin(180*v)),y+h*(0.5-0.5*cos(180*v))+6*u,d+0.07*h*sin(180*v))
+fn slit(u,v,j) = lower(mix(546,750-j*26,u),201+j*47+v*7+6*u,12)
+fn lead(t) = -11+321*t*t+52*pow(t,8)
+fn split_pt(t,u) = xyz(t*936,127+15*u+9*pow(t,4),mix(lead(t),535,u))
+fn lip_pt(t,v) = xyz(t*936,107+9*pow(t,4)+v*22,lead(t))
+component bow(p,d) = panel(grid_sample(horse,94,32,p,d),[0,0,-20mm],lod_error=body_lod)
+component drl_strip(a,b,y,h,d,m) = panel(grid_sample(daylight_pt,48,8,a,b,y,h,d),[0,0,-12mm]).material(m)
+valance = bow([[0,146,833],[0.12,157,806],[0.23,184,792],[0.65,314,706],[0.78,346,683],[0.91,363,650],[1,372,599]],3).material(twill)
+grille_surround = bow([[0,151,503],[0.14,161,546],[0.24,182,559],[0.66,285,542],[0.79,320,519],[0.88,334,487],[1,342,398]],26).material(grained_plastic)
+radiator = bow([[0,164,484],[0.12,169,517],[0.22,185,530],[0.66,284,518],[0.82,311,501],[0.91,320,474],[1,324,420]],29).material(fins).uv("wrap",[23,5])
+mirror(x):
+    running_outer = drl_strip(419,700,365,33,25,piano)
+    running_inner = drl_strip(463,681,372,17,31,darkalloy)
+    running_strip = drl_strip(478,673,376,7,34,drl)
+    for i in range(3):
+        airfoil = panel(grid_sample(slit,12,1,i),[0,0,-18mm]).material(meshblack)
+# Reuse adaptive stations along the curved splitter and its rubber lip.
+split_knots = fair_knots(lip_pt,[-1,-0.75,-0.5,-0.25,0,0.25,0.5,0.75,1],0.07mm,3deg,0)
+fn lip_k(i,v) = lip_pt(split_knots[i],v)
+fn split_k(i,v) = split_pt(split_knots[i],v)
+fn split_row(u) = sample(split_k,0,len(split_knots)-1,len(split_knots)-1,u)
+fn lip_row(u) = sample(lip_k,0,len(split_knots)-1,len(split_knots)-1,u)
+splitter = panel(sample(split_row,0,1,16),[0,-22mm,0],edge_radius=2.2mm,edge_steps=6).material(twill)
+blade_edge = panel([lip_row(0),lip_row(1)],[0,0,-12mm],edge_radius=1.1mm,edge_steps=4).material(seal_rubber)

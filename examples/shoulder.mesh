@@ -1,0 +1,14 @@
+asset Shoulder:
+    # Widen shoulder by editing only this dimension to 740mm.
+    shoulder = 710mm
+    paint = material("#467393", 0.26, 0.53, clearcoat=0.8, clearcoat_roughness=0.13)
+    nose = [[0,0,520mm],[325mm,15mm,504mm],[560mm,24mm,465mm],[shoulder,4mm,410mm],[shoulder+80mm,-145mm,360mm]]
+    mid = [[0,90mm,20mm],[340mm,101mm,12mm],[580mm,120mm,-18mm],[shoulder+60mm,98mm,-64mm],[shoulder+144mm,-114mm,-85mm]]
+    rear = [[0,130mm,-500mm],[340mm,140mm,-508mm],[580mm,155mm,-524mm],[shoulder+55mm,134mm,-552mm],[shoulder+134mm,-67mm,-572mm]]
+    # One physical ridge crosses both panel spans.
+    component skin() = patch([nose,mid,rear],[0,-4mm,0],resolution=[96,80],normal_offset=true)
+        .ridge([[0.08,0.27],[0.44,0.41],[0.74,0.56],[0.93,0.62]],[0,5mm,6mm,0],155mm,metric=true)
+        .lock([[0,1],[1,1]],55mm,metric=true).material(paint)
+    hood = skin().span([0,0],[0.5,1]).uv("wrap",[0.5,1])
+    fender = skin().span([0.5,0],[1,1]).join("left",hood.right,"G2").uv("wrap",[0.5,1],[0.5,0])
+    check(hood.surface(1,0.5),fender.surface(0,0.5))

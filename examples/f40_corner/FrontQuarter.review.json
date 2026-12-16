@@ -1,0 +1,53 @@
+{
+  "zones": [
+    {
+      "name": "Baseline arch ray, 275 mm ahead of axle",
+      "view": {"position":[1.2,0.54,1.5],"target":[0.94,0.54,1.5],"projection":"orthographic","span":0.064,"width":129},
+      "allow": ["flank","arch_return","arch_liner","arch_back","tyre","outboard","outer","inner","inboard"],
+      "related": ["flank","arch_liner","arch_back"],
+      "min_pixels": 1
+    },
+    {
+      "name": "Through the wheel and around the arch",
+      "view": {"position":[1.9,0.399,1.225],"target":[0.87,0.399,1.225],"projection":"orthographic","span":0.84,"width":640,"crop":[8,136,624,385]},
+      "deny": ["background","radiator*","naca*","lamp*","fin*","apron"],
+      "min_pixels": 1
+    },
+    {
+      "name": "Grazing from ahead of the tyre",
+      "view": {"position":[1.6,0.58,2.4],"target":[0.94,0.53,1.509],"projection":"orthographic","span":0.158,"width":256},
+      "deny": ["background","radiator*","naca*","lamp*","fin*","apron"],
+      "min_pixels": 1
+    },
+    {
+      "name": "Up toward the liner",
+      "view": {"position":[2.3,0.07,1.60],"target":[0.934,0.52,1.48],"projection":"orthographic","span":0.19,"width":256},
+      "deny": ["background","radiator*","naca*","lamp*","fin*","apron"],
+      "min_pixels": 1
+    },
+    {
+      "name": "Fender from above and behind",
+      "view": {"position":[2.1,1.27,0.54],"target":[0.934,0.53,0.975],"projection":"orthographic","span":0.164,"width":256},
+      "deny": ["background","radiator*","naca*","lamp*","fin*","apron"],
+      "min_pixels": 1
+    },
+    {
+      "name": "Beltline backing",
+      "view": {"position":[1.6,0.365,1.79],"target":[0.92,0.365,1.79],"projection":"orthographic","span":0.45,"width":600,"crop":[0,259,600,82]},
+      "deny": ["background","radiator*","naca*","lamp*","fin*","apron"],
+      "min_pixels": 1
+    }
+  ],
+  "sections": [
+    {"plane":"z","at":1.5,"axis":"y","lower":"arch_liner","upper":"arch_return","max_gap":0.0001},
+    {"plane":"z","at":1.225,"axis":"y","lower":"arch_liner","upper":"arch_return","max_gap":0.0001}
+  ],
+  "seams": [
+    ["arch_return.rear","arch_liner.front"],
+    ["arch_liner.rear","arch_back.front"],
+    ["blade.rear","valance.front"],
+    ["front_band.front","valance.rear"],
+    ["sill.rear","aft_band.front"],
+    ["sill.front","rocker.rear"]
+  ]
+}

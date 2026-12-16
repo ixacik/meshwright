@@ -1,0 +1,77 @@
+# The bumper fascia and the brow share the same header. A black rubber
+# extrusion runs under the red lip, including the end returns to the tyre.
+top0 = [0,374mm,2182mm]
+top6 = tip
+upper = [top0,[214mm,374mm,2177mm],[422mm,374mm,2157mm],[610mm,374mm,2129mm],
+         [761mm,374mm,2083mm],[845mm,374mm,2043mm],top6]
+header = surface(upper,bonnet.front,[top0,c0],flank.left,[0,0,-12mm],resolution=[192,48])
+    .material(gloss_solid_red)
+check(header.rear,bonnet.front,tolerance=0.1mm)
+check(flank.rear,bonnet.right,tolerance=0.1mm)
+check(header.right,flank.left,tolerance=0.1mm)
+belt = [[0,354mm,2182mm],[214mm,354mm,2177mm],[422mm,354mm,2157mm],[610mm,354mm,2129mm],
+        [761mm,354mm,2083mm],[845mm,354mm,2043mm],[886mm,354mm,1990mm]]
+band = patch([belt,upper],[0,0,-19mm],resolution=[192,4]).material(seal_rubber)
+lower = [[0,145mm,2164mm],[211mm,145mm,2159mm],[415mm,145mm,2139mm],[602mm,145mm,2111mm],
+         [750mm,145mm,2065mm],[831mm,145mm,2025mm],[871mm,145mm,1990mm]]
+mouth = [[0.003,0.11],[0.447,0.11],[0.46,0.138],[0.489,0.827],[0.477,0.856],[0.003,0.856]]
+brake = [[0.549,0.186],[0.727,0.223],[0.736,0.253],[0.745,0.787],[0.729,0.815],
+         [0.561,0.815],[0.548,0.782],[0.541,0.228]]
+bumper = patch([lower,[[0,273mm,2179mm],[214mm,273mm,2173mm],[422mm,273mm,2153mm],
+        [609mm,273mm,2125mm],[759mm,273mm,2080mm],[844mm,273mm,2041mm],[885mm,273mm,1990mm]],
+        belt],[0,0,-9mm],resolution=[192,24])
+    .region("mouth",mouth,depth=73mm,rim=gloss_solid_red,lip=7mm,edge_radius=4mm,wall=recess,floor=grille)
+    .region("brake",brake,depth=53mm,rim=gloss_solid_red,lip=7mm,edge_radius=4mm,wall=recess,floor=void)
+    .material(gloss_solid_red)
+check(bumper.rear,band.front,tolerance=0.1mm)
+check(band.rear,header.front,tolerance=0.1mm)
+chin = patch([[[0,110mm,2183mm],[211mm,110mm,2177mm],[415mm,110mm,2156mm],
+        [602mm,110mm,2127mm],[750mm,110mm,2081mm],[836mm,110mm,2037mm],[874mm,110mm,1990mm]],
+        lower],[0,0,-32mm],resolution=[192,8]).material(carbon_twill)
+check(chin.rear,bumper.front,tolerance=0.1mm)
+
+# Return the belt line to both jambs and turn down inside the arch.
+corner0 = [871mm,145mm,1990mm]
+corner1 = [886mm,354mm,1990mm]
+skirt = [corner0,[896mm,145mm,1880mm],[910mm,145mm,1770mm],[fender-28mm,145mm,1670mm],
+         [fender-24mm,145mm,zf+5mm]]
+beltline = [corner1,[914mm,354mm,1880mm],[928mm,354mm,1780mm],[fender-11mm,354mm,1670mm],
+            [fender-5mm,354mm,zf]]
+valance = surface(skirt,beltline,bumper.right,[[fender-24mm,145mm,zf+5mm],[fender-5mm,354mm,zf]],
+                  [-12mm,0,0],resolution=[48,24]).material(gloss_solid_red)
+front_band = patch([beltline,[tip,[914mm,374mm,1880mm],[928mm,374mm,1780mm],
+                    [fender-11mm,374mm,1670mm],[fender-5mm,375mm,zf]]],[-23mm,0,0],resolution=[48,4])
+    .material(seal_rubber)
+blade = patch([[[874mm,110mm,1990mm],[899mm,110mm,1880mm],[913mm,110mm,1770mm],
+        [fender-25mm,110mm,1670mm],[fender-21mm,110mm,zf+5mm]],skirt],
+        [-59mm,0,0],resolution=[48,8]).material(carbon_twill)
+sill = patch([[[fender-37mm,136mm,zr-5mm],[892mm,136mm,735mm]],
+              [[fender-17mm,257mm,zr],[912mm,257mm,735mm]],
+              [[fender-11mm,354mm,zr],[920mm,354mm,735mm]]],[-13mm,0,0],resolution=[16,24]).material(gloss_solid_red)
+aft_band = panel([[[fender-11mm,354mm,zr],[920mm,354mm,735mm]],
+                  [[fender-11mm,375mm,zr],tail]],[-24mm,0,0]).material(seal_rubber)
+rocker = panel([[[fender-37mm,108mm,zr-5mm],[892mm,108mm,735mm]],
+                [[fender-37mm,136mm,zr-5mm],[892mm,136mm,735mm]]],[-86mm,0,0]).material(carbon_twill)
+apron = patch([[[0,115mm,2160mm],[400mm,115mm,2140mm],[722mm,115mm,2080mm],[859mm,115mm,1985mm]],
+               [[0,115mm,zf+8mm],[400mm,115mm,zf+8mm],[755mm,115mm,zf+8mm],[fender-44mm,115mm,zf+8mm]]],
+               [0,-5mm,0],resolution=[56,16]).material(carbon_twill)
+
+# Inner splash guards turn from the sill into the lined tub. Keep
+# the shield clear of the rolling envelope even at the spread settings.
+forward_guard = panel([[[fender-350mm,112mm,zf+10mm],[fender-32mm,112mm,zf+8mm]],
+    [[fender-350mm,147mm,zf+6mm],[fender-30mm,147mm,zf+6mm]],
+    [[fender-350mm,354mm,zf],[fender-9mm,354mm,zf]],
+    [[fender-350mm,382mm,zf],[fender-12mm,382mm,zf]]],[0,0,9mm]).material(wheel_well_felt)
+aft_guard = panel([[[fender-350mm,112mm,zr-10mm],[fender-39mm,112mm,zr-8mm]],
+    [[fender-350mm,135mm,zr-6mm],[fender-39mm,135mm,zr-5mm]],
+    [[fender-350mm,354mm,zr],[fender-15mm,354mm,zr]],
+    [[fender-350mm,381mm,zr],[fender-18mm,381mm,zr]]],[0,0,-9mm]).material(wheel_well_felt)
+# Behind the rubber band, the seam tape overlaps the lower and upper
+# skins. Keep it recessed even when the brow flares.
+component tape(z0,z1,a,b) = panel([[[a,348mm,z0],[b,348mm,z1]],
+                                   [[a,390mm,z0],[b,390mm,z1]]],[-12mm,0,0]).material(seal_rubber)
+tape_tip = tape(1998mm,1878mm,879mm,906mm)
+tape_front = tape(1880mm,1778mm,906mm,919mm)
+tape_flank = tape(1780mm,1668mm,919mm,fender-20mm)
+tape_jamb = tape(1670mm,zf,fender-20mm,fender-13mm)
+tape_sill = tape(zr,735mm,fender-25mm,913mm)

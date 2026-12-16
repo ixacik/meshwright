@@ -1,0 +1,148 @@
+# Finishes, coatings and weathering
+
+## Start with the grain
+
+```python
+asset Sample:
+    oak = material("#A55A31",0.57,tile=[240mm,110mm],resolution=1024,seed=12)
+        .wood(species="oak",grain=0.46,variation=0.25)
+        .varnish(roughness=0.19,strength=0.76,variation=0.42)
+        .edge_wear(amount=0.31,width=2mm)
+        .scratches(density=0.11,direction=18deg)
+    enamel = material("#324358",0.35,0.12,finish="paint",resolution=1024)
+        .edge_wear(amount=0.68,width=2mm,exposed="#B8BBBC",metallic=0.94,roughness=0.22)
+        .cavity_dirt(amount=0.45)
+        .micro_scratches(amount=0.16,roughness=0.49)
+    slab = box(220mm,24mm,96mm,2mm).material(oak).uv("box")
+    pad = box(70mm,10mm,58mm,1.3mm).attach(slab.top).material(enamel).uv("box")
+```
+
+Use `finish="oak"`, `"walnut"`, `"maple"` or `"wood"` for directional growth rings with pores, fibre relief and linked roughness. The base colour sets the stain. Oak has wider rings and open pores, maple has finer grain, and walnut has stronger contrast. `finish="leather"` gives irregular pebbled grain with softer highlights in the valleys. Rotate the material using `orientation` or change the part's UV rotation. Wood runs along U. These finishes are repeating 2D textures. Model end grain separately where it will be visible.
+
+### Layer controls
+
+Use the following fields in either `material(...)` or a JSON material object. Distances in JSON are metres, angles are degrees and strengths range from 0 to 1. Effects are opt-in. The compiler builds the base finish, layers variations and scratches, applies graphics, then bakes edge and cavity effects.
+
+- `variation` changes the base colour and roughness together at multiple scales. `oxidation` adds patches of rusty, rough, low-metallic material. Both work with plain colours, generated finishes and imported maps.
+- `coat_variation` controls patchy thinning and roughening above the base finish. Set `clearcoat` above zero. Supply `clearcoat_map` for a painted coating. The linear PNG's red channel multiplies the clearcoat amount. Its green channel gives the absolute roughness in place of `clearcoat_roughness`. Coat variation and scratches can further modify this layer. The same RG layout exports through both texture slots of `KHR_materials_clearcoat`. Coat normals remain independent.
+- `edge_wear` exposes the underlying colour on convex edges. `cavity_dirt` darkens concave creases and adds roughness and occlusion. `wear_width` sets their shared physical radius. It defaults to 2.3% of the longest local span per mesh. Start with a radius slightly wider than the bevel and several atlas texels across.
+- `exposed_color`, `exposed_roughness` and `exposed_metallic` describe the surface under worn edges. Wood and leather default to a lighter, uncoated, nonmetallic base at roughness 0.66. Other finishes default to pale metal at roughness 0.23 and metallic 0.95. For plastic or a scanned wood surface, explicitly choose a dielectric substrate with `exposed_metallic=0`.
+- `scratch_angle` and `scratch_spread` control the mean scratch direction and full angular range from 0° to 180°. Defaults are along U with approximately 47° spread. `scratch_roughness` sets the target roughness inside each groove. Omit it to change normals alone.
+
+### Chained shorthand
+
+The `.mesh` modifiers above lower to the same material fields. Each setting should be supplied once. A chain describes a single base finish and an optional varnish.
+
+- `.wood(species="walnut",grain=0.4,variation=0.3)` sets `finish="walnut"`, `grain` and `variation`. `.brushed(scale=12cm,grain=0.16,anisotropy=0.6)` selects brushed metal with a square physical tile.
+- `.varnish(roughness=0.19,strength=1,variation=0)` gives the default values for `clearcoat_roughness`, `clearcoat` and `coat_variation` when calling `.varnish()`.
+- `.edge_wear(amount=…,width=…,exposed=…,metallic=…,roughness=…)` selects the edge effect, width and exposed material. `.cavity_dirt(amount=…,width=…)` and `.oxidation(amount=…)` select the other weathering effects.
+- `.scratches(density=0.08,direction=12deg)` or `.micro_scratches(amount=0.12)` set a single scratch layer. Both accept `direction`, `spread` and `roughness` (default 0.52). Set the tile before using these, otherwise the shortcut uses a 10 cm square. The count rounds density times 750 or amount times 2400 up to a whole number. Length and width are 13.5% and 0.3% of the shorter tile side for regular scratches, 4.4% and 0.15% for micro scratches. Depth is 9% of width. For precise control use the metric array below.
+
+### Atlas and resolution
+
+Edge wear and cavity dirt integrate the turning angle of nearby mesh edges within the wear radius. They respond to the mesh itself, including rounded bevels. They do not measure contacts with other objects or simulate usage history. Adjacent walls closer than the radius may influence each other.
+
+A weathered material bakes its maps to a single square atlas at `resolution`. Unique meshes share equal square cells, and repeated instances of the same mesh reuse a cell. Authored UVs locate grain, scratches and labels before packing. The packed coordinates become UV0, so keep the exported tangent frames for normal maps and anisotropy. The independent lightmap stays intact. Use the same weathered material on a reflected mesh and its source.
+
+Small charts and details may lose resolution. Increase `resolution` to 1024 or 2048, or give prominent parts separate materials. Use the albedo, UV, metallic, AO and roughness views to inspect coverage. New tile variation and scratch roughness also resample affected maps at `resolution`. Leave these controls at zero or absent to preserve native scan resolution.
+
+## Carbon fiber and metallic paint
+
+Both finishes generate repeating base color, tangent-space normal and
+packed occlusion, roughness and metallic maps. The renderer and exported
+GLB use the same maps. The example below enlarges the weave and the
+paint flecks for close inspection.
+
+```python
+asset Finish:
+    segments = 96
+    carbon = material("#48505D", 0.3, 0.12, finish="carbon_fiber", normal_scale=0.6)
+    paint = material("#2E5890", 0.24, 0.37, finish="metallic_flake", normal_scale=0.7)
+    a = box(0.35,0.038,0.35,0.016).material(carbon).offset(-0.19,0,0).uv("box",[3,3])
+    b = box(0.35,0.038,0.35,0.016).material(paint).offset(0.19,0,0).uv("box",[3,3])
+```
+
+- `carbon_fiber` interlaces bundles in a two-over, two-under twill. Each
+  neighboring bundle shifts by one crossing, creating diagonal bands. Each
+  tile spans 16 bundles in both directions. The material color tints the
+  strands and `grain` increases filament contrast. Set `metallic=0` for a
+  fully dielectric resin surface. With a positive metallic value, the
+  response falls off near the edges of the bundles.
+- `metallic_flake` scatters elliptical metallic flecks under a painted
+  surface. A fleck brightens the tint, increases metalness and lowers
+  roughness. Its tilted normal changes the highlight as the camera moves.
+  The material metallic value sets the background between flecks. A value
+  below 1 leaves room for contrast. The base and optional clearcoat can
+  use independent normal layers.
+
+Set `seed` for a new arrangement and use `resolution` to choose a power
+of two from 64 through 2048. The default is 512. The paint uses up to 96
+flecks per axis and reduces the count below 384 texels per tile. Increase
+UV scale to make the details smaller. On metre-based UVs, `[20,20]` yields
+a 50 mm tile, with each carbon bundle about 3.1 mm wide. Reduce
+`normal_scale` if highlights break up too much at a distance. Inspect
+`albedo`, `normals`, `roughness` and `metallic` passes to check density
+and alignment.
+
+Leave the corresponding PNG map fields unset when using a generated finish.
+
+## Automotive library and physical dimensions
+
+Try `./mw live examples/materials.mesh` to compare the library under the same light. Include the declarations from the model's directory. The following example belongs in `examples/`.
+
+```python
+asset Hood:
+    include "materials/automotive.mesh"
+    panel_sample = box(220mm,140mm,30mm,12mm).material(gloss_solid_red)
+    trim_sample = box(220mm,24mm,12mm,4mm).material(brushed_aluminium).offset(y=-90mm)
+```
+
+| Material identifiers | Intended use |
+| --- | --- |
+| `gloss_solid_red`, `metallic_blue`, `caliper_red` | Smooth pigment, metallic flecks and coated casting |
+| `tyre_rubber`, `tyre_tread`, `seal_rubber` | Black rubber, generic tread-band relief and flexible seals |
+| `wheel_well_felt`, `black_alcantara`, `red_automotive_weave` | Directional nap, fibre sheen and plain weave |
+| `brushed_aluminium`, `polished_aluminium`, `brake_iron`, `reflector_chrome` | Directional finishing, polished alloy, rotor and reflective inserts |
+| `carbon_twill`, `grained_plastic` | Resin-coated twill and molded surface grain |
+| `windscreen`, `headlight_lens`, `fluted_lens` | Tinted volume, clear cover and patterned optical insert |
+
+These are authored procedural recipes. A nominal tile or tint does not identify a scanned material or a particular paint code. Use `finish="molded"` for fine cellular grain, `"suede"` for directional nap, `"fabric"` for a 32-thread plain weave, `"tread"` for tyre grooves or `"fluted_lens"` for eight repeating optical ribs. The tread repeats along V, with U across its width. Turn it 90° for a cylinder that unwraps around U. Normals cannot change the silhouette. Model deep grooves, wheel deformation and lamp reflectors separately. Use vehicle-specific artwork for lettering.
+
+- `tile=[95mm,50mm]` sets the dimensions of one repeat on surface and box charts. `orientation=90deg` rotates UVs in metric space before division by tile size. The part's own UV scale, rotation and offset still work. Fit, wrap and atlas charts keep normalized coordinates, so tile size does not affect them. Use `size` and `density` to place local mask graphics.
+- Tiled panel inserts reuse the master skin's metric grid. Swept edges and liners use the area-weighted average physical lengths per chart. Nonuniform curvature and taper can still stretch texture details. Check the density and seams in the UV and albedo views.
+- `anisotropy` goes from 0 to 1. `anisotropy_rotation` rotates its direction from the tangent, in degrees. `sheen_color` takes an sRGB hex colour and `sheen_roughness` goes from 0 to 1. CPU review approximates sheen under studio illumination. The GLB carries the glTF material extensions for compatible renderers.
+- For an independent clearcoat normal, provide a linear +Y `clearcoat_normal_map` or set `orange_peel` between 0 and 1 with a positive clearcoat strength. `clearcoat_normal_scale` defaults to 1. A clearcoat without either option follows the geometry normal.
+
+## Physical surface scratches
+
+```python
+    paint = material("#961C22",0.26,0.12,clearcoat=0.9,clearcoat_roughness=0.15,
+                     tile=[80mm,60mm],scratches=[36,6mm,0.16mm,0.008mm],seed=7,resolution=1024)
+```
+
+`scratches=[count,length,width,depth]` places tapered grooves per metric tile, predominantly along U. Change `orientation` to rotate the grain. Use a count from 1 to 4,096 and positive dimensions. Length cannot exceed half the shorter tile side. Keep width within length and depth within half the width. The JSON array uses metres. A fixed seed reproduces the same pattern across all parts sharing the material.
+
+The grooves wrap across tile edges and modify the existing top normal layer, including imported PNG or generated relief. A coating receives the marks when clearcoat is positive. Other materials receive them in the base normal map. These marks affect reflections and export as ordinary normal textures. They leave the silhouette unchanged. Use surface or box UVs at unit scale for physical dimensions. Allow at least two texels across a mark to resolve the groove. Narrower marks soften with the texel footprint. A work limit protects large maps from excessive stamp counts.
+
+## Find and install a measured surface
+
+The importer uses Python 3.9+ and the local compiler. Search [ambientCG](https://ambientcg.com/) and narrow results to photogrammetry and photometric stereo with `--scans`. Check the preview and source record before choosing a texture. Its [license page](https://docs.ambientcg.com/license/) lists CC0 1.0 for downloadable assets. Some materials are procedural or lack measured dimensions. Confirm the scale from a known detail, or record the estimated scale in your model comments.
+
+```sh
+./mw materials search fabric --scans
+# Example only. The 300 mm tile is an estimate.
+./mw materials fetch Fabric087 --resolution 1 --name seat_cloth --tile 0.3 0.3
+```
+
+Use `--resolution 1`, `2` or `4` for the PNG ZIP resolution in thousands of pixels. Pass the reported archive digest back with `--sha256 HEX` to require identical bytes on another machine. Network access occurs only during the explicit search and fetch commands. Unsupported packs fail without replacing an earlier material.
+
+To import a local directory or ZIP, verify the redistribution rights yourself and supply the actual source, author and license. Never commit restricted third-party maps to a public project.
+
+```sh
+./mw materials import ./approved-cloth --name seat_cloth_v2 --tile 0.45 0.3 \
+    --orientation 90 --source "Internal scan 17" --author "Studio" --license "Internal use"
+```
+
+Supply one PNG per channel, all at the same dimensions. Names can carry an underscore-separated prefix such as `Seat_2K_Color.png`. Include `Color` or `Albedo`, `NormalGL` or `NormalDX`, and either `Roughness` with optional `AmbientOcclusion` and `Metalness`, or a single packed `ORM`. An `Emissive` map is optional. For a plain `Normal.png` use `--directx` if green points downward. OpenGL normals take precedence when both conventions are supplied unless `--directx` selects the DirectX map. Convert colour profiles before import. The importer validates dimensions, channel combinations, PNG decoding and compiler syntax. It cannot infer whether a file's contents match its name.
+
+The default location is `examples/materials/NAME/`. Override the parent with `--output DIR`. Include `materials/seat_cloth/material.mesh` in a model beside the example directory's other models, then use `.material(seat_cloth)`. The emitted `manifest.json` contains a JSON material object under `material`, channel dimensions, colour spaces, hashes and normal convention. Resolve map paths relative to the declaring file if moving that JSON object. The GLB carries material provenance under `extras.meshwright`. Run `./mw textures FILE OUTPUT_DIR` to check the final packed channels, actual export dimensions, source information and channel defaults such as geometry normals or uniform colour. Keep reviewed packs versioned and together with their maps.

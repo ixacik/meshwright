@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Meshwright multi-view shape fit",
+  "type": "object",
+  "required": ["views"],
+  "additionalProperties": false,
+  "properties": {
+    "controls": {
+      "type": "array", "maxItems": 32, "items": {
+        "type": "object", "required": ["name", "min", "max"], "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "description": "Root scalar declaration or JSON pointer"},
+          "min": {"type": "number"},
+          "max": {"type": "number"}
+        }
+      }
+    },
+    "target_px": {"type": "number", "minimum": 0, "default": 0.25},
+    "max_landmark_px": {"type":"number","minimum":0,"description":"Separate limit on the largest individual anchor error in each view."},
+    "require_holdout": {"type":"boolean","default":false},
+    "iterations": {"type": "integer", "minimum": 0, "maximum": 64, "default": 18},
+    "views": {
+      "type": "array", "minItems": 1, "maxItems": 64,
+      "items": {
+        "type": "object", "required": ["name", "camera"], "additionalProperties": false,
+        "not":{"required":["photo","photo_png"]},
+        "properties": {
+          "name": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
+          "camera": {"oneOf": [{"type": "string", "minLength": 1}, {"$ref": "view.schema.json"}]},
+          "fit_camera": {"type": "boolean", "default": false},
+          "holdout": {"type": "boolean", "default": false},
+          "weight": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000000, "default": 1},
+          "photo_png": {"type":"string","contentEncoding":"base64","contentMediaType":"image/png","maxLength":33554432,"description":"Aligned full camera square embedded by the viewer."},
+          "photo": {"type": "string", "minLength": 1},
+          "mask": {"type": "string", "minLength": 1},
+          "curves": {
+            "type": "array", "maxItems": 128, "items": {
+              "type": "object", "required": ["name", "anchors", "pixels"], "additionalProperties": false,
+              "properties": {
+                "name": {"type": "string", "minLength": 1},
+                "anchors": {"type": "array", "minItems": 2, "maxItems": 1024, "items": {"type": "string", "minLength": 1}},
+                "pixels": {"type": "array", "minItems": 2, "maxItems": 1024,
+                  "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

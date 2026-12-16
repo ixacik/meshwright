@@ -1,0 +1,9 @@
+asset Penetration:
+    paint = material("#516474", 0.3)
+    clear = material("#FFFFFF", 0.1, transmission=1)
+    body = patch([[[-0.3,-0.2,0],[0.3,-0.2,0]],[[-0.3,0.2,0],[0.3,0.2,0]]],[0,0,-6mm])
+        .region("window",[[0.2,0.2],[0.8,0.2],[0.8,0.8],[0.2,0.8]],55mm,
+                thickness=3mm,cover=clear,floor=paint).material(paint)
+    # This intentionally crosses the inner surface. Remove the offset to pass.
+    reflector = cylinder(24mm,12mm).behind(window_cover,[0.5,0.5],12mm)
+        .offset(y=16mm).material(paint)

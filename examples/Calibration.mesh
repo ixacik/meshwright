@@ -1,0 +1,37 @@
+asset Calibration:
+    # Paired curved and planar samples with the same neutral surround.
+    include "materials/automotive.mesh"
+    segments = 72
+    triangle_budget = 360000
+    chrome = material("#F0F1F4",0.045,1)
+    rubber = material("#272721",0.89,0,finish="molded",grain=0.37)
+    porcelain = material("#FFF8ED",0.24,clearcoat=0.72,clearcoat_roughness=0.095)
+    raw = material("#BF7841",0.79,finish="oak",grain=0.46,variation=0.31,seed=163,resolution=1024)
+    lacquer = material("#A85722",0.44,finish="oak",grain=0.46,variation=0.31,seed=163,resolution=1024,
+        clearcoat=0.95,clearcoat_roughness=0.105,coat_variation=0.34)
+    leather = material("#673521",0.62,finish="leather",grain=0.54,variation=0.31)
+    glass = material("#EDFBFA",0.045,transmission=0.995,ior=1.52,thickness=74mm,tint="#B9E6DF",attenuation_distance=23cm)
+    graphite = material("#30343A",0.71)
+    chalk = material("#ABA99F",0.81)
+    fn station(i) = (i-1.5)*155mm
+    plinth = box(644mm,25mm,278mm,5mm).material(graphite).offset(y=-25mm,z=-36mm)
+    riser = box(644mm,155mm,128mm,6mm).material(graphite).offset(z=-111mm)
+    component sample(x,y,z,finish):
+        foot = cylinder(57mm,6mm,2mm).material(chalk).offset(x,y,z)
+        collar = ring(16mm,24mm,6mm,1.8mm).material(finish).offset(x,y+5mm,z).uv("wrap")
+        ball = ellipsoid([51mm,51mm,51mm]).material(finish).offset(x,y+6mm,z).uv("wrap",[2,1])
+    component caption(x,y,z,word):
+        plaque = plate([120mm,16mm,3mm],2mm,bevel=0.6mm).material(graphite)
+            .rotate(x=90).offset(x,y,z).label(word,size=7.6mm,color="#E2E4DE",tracking=0.65mm,density=3500)
+    for i,word in enumerate(["CHROME","RUBBER","PORCELAIN","GLASS"]):
+        high = caption(station(i),141mm,-48mm,word)
+    for i,word in enumerate(["RAW OAK","VARNISHED OAK","ALUMINIUM","LEATHER"]):
+        low = caption(station(i),-12mm,102mm,word)
+    mirror = sample(station(0),155mm,-110mm,chrome)
+    soft = sample(station(1),155mm,-110mm,rubber)
+    ceramic = sample(station(2),155mm,-110mm,porcelain)
+    clear = sample(station(3),155mm,-110mm,glass)
+    unfinished = sample(station(0),0,29mm,raw)
+    varnished = sample(station(1),0,29mm,lacquer)
+    brushed = sample(station(2),0,29mm,brushed_aluminium)
+    hide = sample(station(3),0,29mm,leather)

@@ -1,0 +1,52 @@
+asset MacintoshClassic:
+    include "materials/electronics.mesh"
+    segments = 48
+    triangle_budget = 520000
+    platinum = material("#D5CEB7",0.48,finish="molded",grain=0.085,normal_scale=0.24,tile=[52mm,52mm],seed=90)
+    base_abs = material("#BFB9A5",0.55,finish="molded",grain=0.08,normal_scale=0.22,tile=[48mm,48mm])
+    include "classic/badge.mesh"
+    include "classic/crt.mesh"
+    face_abs = material("#FFFFFF",0.47,albedo_map="classic/fascia.png")
+    slot_abs = material("#454238",0.54)
+    include "classic/rear.mesh"
+    include "classic/pedestal.mesh"
+    component cabinet():
+        mask = box(246mm,25mm,296mm).fillet(plan=7mm,top=2.2mm,bottom=0.7mm)
+            .cut("tube",[204mm,166mm,6.8mm],at=[0,-33mm])
+            .pocket("floppy",[98mm,7.6mm,0.4mm],12mm,at=[43mm,92mm],bevel=0.4mm)
+            .pocket("release",[1.9mm,1.9mm],6mm,at=[98mm,92mm],bevel=0.25mm)
+            .pocket("crease",[238.8mm,0.88mm,0.12mm],0.65mm,at=[0,87.05mm],bevel=0.23mm)
+            .material(face_abs).uv("top").shading("machined").rotate(x=90deg).offset(0,148mm,-25mm)
+        medallion = badge(1.05mm).rotate(x=90deg).offset(-98mm,24mm,-0.13mm)
+        eject = cylinder(0.94mm,4mm).material(shadow).rotate(x=90deg).offset(98mm,56mm,-6mm)
+        throat = box(97.9mm,3.8mm,7.55mm).material(gap).rotate(x=90deg).offset(43mm,56mm,-8.25mm)
+        shutter = box(86mm,1.9mm,1.7mm,0.3mm).material(slot_abs).offset(43mm,57.6mm,-4.55mm)
+        for x in [-1mm,87mm]:
+            roller = box(1.5mm,2mm,4.2mm,0.3mm).material(nickel).offset(x,52.3mm,-4.3mm)
+        reveal = funnel().offset(0,181mm,0)
+        faceplate = crt().offset(0,181mm,0)
+        drive = box(97.9mm,4mm,7.5mm).material(shadow).rotate(x=90deg).offset(43mm,56mm,-12mm)
+        joint = box(243mm,2mm,293mm,0.8mm).material(base_abs).rotate(x=90deg).offset(0,148mm,-26.5mm)
+        housing = box(245mm,253mm,295mm).fillet(plan=7mm,top=6.8mm,bottom=1mm)
+            .pocket("handle",[116mm,40mm,9mm],32mm,face="front",at=[0,0],bevel=3.5mm)
+            .pocket("exhaust",[74mm,72mm,1.7mm],6mm,at=[0,49mm],bevel=0.6mm)
+            .pocket("power",[32.2mm,49.2mm,1.3mm],5.8mm,at=[81mm,40mm],bevel=0.6mm)
+            .pocket("id",[125.6mm,80.6mm,0.65mm],0.4mm,at=[0,-42mm],bevel=0.26mm)
+            .material(platinum).shading("machined").rotate(x=-90deg).offset(0,148mm,-26mm)
+        back = rear_detail().offset(0,148mm,-279mm).rotate(x=-90deg,y=180deg)
+    computer = cabinet().offset(0,40mm,140mm).rotate(x=-3deg)
+    plinth = base().offset(0,2mm,-12mm)
+    include "classic/keyboard.mesh"
+    deck = keyboard().offset(-24mm,8.52mm,235mm).rotate(x=5deg)
+    include "classic/mouse.mesh"
+    mouse = pointer().offset(259mm,0,224mm).rotate(y=-6deg)
+    vinyl = material("#888377",0.42,grain=0.04,normal_scale=0.14)
+    component plug():
+        sleeve = cylinder(6.6mm,17mm,1.1mm).material(base_abs)
+        boot = cylinder(3.55mm,9.6mm,0.66mm).material(vinyl).offset(y=16mm)
+        ridges = cylinder(3.96mm,0.92mm,0.33mm).material(base_abs).offset(y=17.5mm).array(4,step=[0,1.91mm,0])
+    for x in [-169mm,136mm]:
+        keyboard_plug = plug().offset(x,22mm,170mm).rotate(x=-90deg)
+    connector = plug().offset(94mm,22.5mm,-133mm).rotate(x=-90deg)
+    collar = cylinder(3.47mm,13mm,0.67mm).offset(94mm,22.5mm,-157mm).rotate(x=-90deg).material(vinyl)
+    include "classic/leads.mesh"

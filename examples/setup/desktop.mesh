@@ -1,0 +1,58 @@
+crystal = material("#fbfdff",0.055,transmission=1,ior=1.48,thickness=1.2mm)
+fizz = material("#fff0cf",0.11,transmission=0.92,ior=1.333,thickness=48mm)
+ice = material("#eaf5ff",0.19,transmission=0.91,ior=1.31,thickness=19mm)
+leaf = material("#397025",0.52,grain=0.21,tile=[6mm,6mm])
+vein = material("#83a238",0.56)
+citrus = material("#f1bf3c",0.44,grain=0.29,tile=[11mm,11mm])
+melon = material("#e8795b",0.4)
+fn goblet(y,r) = [y*1mm,path(arc([0,0],r*1mm,-89.96,269.96,96),arc([0,0],r*1mm-1.15mm,269.96,-89.96,96))]
+component mint():
+    blade = patch([[[-1mm,0,0],[0,0,0],[1mm,0,0]],
+        [[-9mm,9mm,3mm],[0,10mm,1mm],[8mm,9mm,3mm]],
+        [[-10mm,17mm,6mm],[0,18mm,3mm],[11mm,17mm,6mm]],
+        [[-6mm,26mm,9mm],[0,26mm,8mm],[6mm,26mm,10mm]],
+        [[-1mm,32mm,16mm],[0,32mm,15mm],[1mm,32mm,16mm]]],[0,0,-0.5mm],resolution=[10,16]).material(leaf)
+    stalk = sweep([[0,0,0],[0,17mm,3mm],[0,26mm,8mm],[0,32mm,15mm]],0.36mm,3mm).material(vein)
+component spritz():
+    foot = revolve([[38mm,0],[40mm,0.8mm],[40mm,1.8mm],[37mm,2.4mm],[19mm,3.8mm],[7mm,6mm],[4.5mm,9mm],[3.3mm,17mm],[2.8mm,59mm],[3mm,91mm],[4mm,98mm],[8mm,102mm],[13mm,104mm],[13mm,106mm]],smooth=true).material(crystal)
+    cup = profile_loft([goblet(103,10),goblet(108,20),goblet(119,37),goblet(129,45),goblet(141,46.5),
+        goblet(166,43),goblet(205,34),goblet(218,32.7)]).material(crystal)
+    lip = ring(31.5mm,32.8mm,1.4mm,0.48mm).offset(y=217.2mm).material(crystal)
+    drink = revolve([[11mm,106mm],[18mm,109mm],[35mm,120mm],[43mm,130mm],[44.8mm,141mm],[41mm,166mm],[40mm,170mm]],smooth=true).material(fizz)
+    skewer = cylinder(1.7mm,128mm,0.6mm).offset(7mm,110mm,4mm).rotate(z=-4).material(maple)
+    peach = ellipsoid([14mm,14mm,14mm]).offset(10mm,118mm,5mm).material(melon)
+    lemon = ellipsoid([13mm,13mm,13mm]).offset(13mm,153mm,5mm).material(citrus)
+    pulp = ellipsoid([12mm,12mm,12mm]).offset(14mm,182mm,5mm).material(citrus)
+    for x,y,z,r in [[-11,126,9,21],[-17,145,-15,53],[1,152,22,-19],[19,140,-14,44]]:
+        cube = box(21mm,22mm,21mm,4mm).offset(x*1mm,y*1mm,z*1mm).rotate(x=13,y=r,z=-8).material(ice)
+    for x,y,z,a,b in [[-17,140,21,35,-17],[-12,159,13,-13,28],[11,147,21,33,-7],[7,167,10,12,-16],[0,166,-11,151,22],[-13,168,-2,196,-22],[-16,145,-7,122,15]]:
+        sprig = mint().offset(x*1mm,y*1mm,z*1mm).rotate(y=a,z=b)
+left_glass = spritz().offset(-596mm,740mm,198mm)
+right_glass = spritz().offset(609mm,740mm,-7mm).rotate(y=-71)
+tissue = material("#ede4cf",0.85,grain=0.19,tile=[44mm,44mm])
+kraft = material("#a78e73",0.83)
+roll = ring(21mm,52mm,99mm,1mm).offset(623mm,740mm,233mm).material(tissue)
+card = ring(19.8mm,21mm,98.8mm,0.2mm).offset(623mm,740mm,233mm).material(kraft)
+paper = profile_sweep([[624mm,790mm,181mm],[653mm,790mm,190mm],[673mm,790mm,211mm],[681mm,790mm,263mm],[695mm,790mm,291mm]],[[0,[98mm,0.8mm,0.25mm]],[1,[98mm,0.8mm,0.25mm]]],up=[0,1,0]).material(tissue)
+
+component xbox_pad():
+    center = loft([[11mm,113mm,48mm,20mm],[21mm,138mm,64mm,30mm],[34mm,146mm,71mm,35mm],[42mm,133mm,66mm,31mm],[46mm,95mm,52mm,24mm]],smooth=true).material(onyx)
+    for s in [-1,1]:
+        handle = profile_sweep([[s*51mm,31mm,-12mm],[s*54mm,27mm,8mm],[s*61mm,21mm,33mm],[s*67mm,13mm,57mm]],
+            [[0,[38mm,25mm]],[0.35,[43mm,41mm]],[0.75,[36mm,36mm]],[1,[24mm,23mm]]],up=[1,0,0]).material(onyx)
+        trigger = box(32mm,25.35mm,15mm,7mm).offset(s*45mm,10.65mm,-31mm).material(ink)
+        menu = cylinder(3mm,2mm,0.45mm).offset(s*13mm,45mm,-2mm).material(ink)
+    for x,z in [[-46,-9],[22,14]]:
+        base = cylinder(12mm,3mm,1mm).offset(x*1mm,43mm,z*1mm).material(shadow)
+        axis = cylinder(5mm,9mm).offset(x*1mm,46mm,z*1mm).material(ink)
+        top = cylinder(9mm,4mm,1mm).offset(x*1mm,54mm,z*1mm).material(seal_rubber)
+        edge = ring(7mm,9mm,1.8mm,0.6mm).offset(x*1mm,57mm,z*1mm).material(seal_rubber)
+    dpad = cylinder(12mm,5mm,1mm,sides=8).offset(-21mm,45mm,14mm).material(graphite)
+    cross = box(7mm,3mm,22mm,1mm).offset(-21mm,49mm,14mm).material(ink)
+    crossbar = box(22mm,2.9mm,7mm,1mm).offset(-21mm,49mm,14mm).material(ink)
+    guide = cylinder(6mm,2mm,0.8mm).offset(0,44mm,-17mm).material(nickel).label("X",size=8mm,color="#151515")
+    a = cylinder(4.5mm,5mm,1.5mm).offset(46mm,44mm,4mm).material(bezel).label("A",size=5mm,color="#8fea33")
+    b = cylinder(4.5mm,5mm,1.5mm).offset(57mm,42mm,-7mm).material(bezel).label("B",size=5mm,color="#f54242")
+    xkey = cylinder(4.5mm,5mm,1.5mm).offset(35mm,44mm,-7mm).material(bezel).label("X",size=5mm,color="#228def")
+    ykey = cylinder(4.5mm,5mm,1.5mm).offset(46mm,43mm,-18mm).material(bezel).label("Y",size=5mm,color="#ffc347")
+pad = xbox_pad().offset(-597mm,733.7mm,-58mm).rotate(x=-8,y=-14,z=-2)

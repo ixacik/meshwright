@@ -1,0 +1,23 @@
+asset Arch:
+    # Front view of the side panel. U follows the wheel opening, V rises to the belt.
+    flare = 11mm
+    paint = material("#274A62",0.26,0.55,clearcoat=1,clearcoat_roughness=0.1)
+    lip = [
+        [-680mm,-40mm,-31mm],[-525mm,-40mm,-17mm],[-410mm,0,5mm],
+        [-370mm,160mm,16mm],[-282mm,285mm,21mm],[-153mm,371mm,24mm],[0,401mm,25mm],
+        [153mm,371mm,24mm],[282mm,285mm,21mm],[370mm,160mm,16mm],
+        [410mm,0,5mm],[525mm,-40mm,-17mm],[680mm,-40mm,-31mm]]
+    waist = [
+        [-680mm,292mm,0],[-556mm,291mm,13mm],[-436mm,312mm,22mm],
+        [-355mm,390mm,30mm],[-254mm,451mm,39mm],[-133mm,492mm,44mm],[0,506mm,46mm],
+        [133mm,492mm,44mm],[254mm,451mm,39mm],[355mm,390mm,30mm],
+        [436mm,312mm,22mm],[556mm,291mm,13mm],[680mm,292mm,0]]
+    belt = [
+        [-680mm,615mm,-30mm],[-567mm,617mm,-23mm],[-453mm,620mm,-17mm],
+        [-340mm,623mm,-12mm],[-227mm,625mm,-9mm],[-113mm,626mm,-7mm],[0,627mm,-6mm],
+        [113mm,626mm,-7mm],[227mm,625mm,-9mm],[340mm,623mm,-12mm],
+        [453mm,620mm,-17mm],[567mm,617mm,-23mm],[680mm,615mm,-30mm]]
+    quarter = patch([lip,waist,belt],[0,0,-4mm],resolution=[144,64],normal_offset=true)
+        .ridge([[0.19,0.14],[0.32,0.2],[0.5,0.28],[0.68,0.2],[0.81,0.14]],[0,flare,flare,flare,0],118mm,metric=true)
+        .lock([[0,0],[1,0]],0.23)
+        .material(paint)

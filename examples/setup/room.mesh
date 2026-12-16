@@ -1,0 +1,70 @@
+plaster = material("#776b61",0.86,grain=0.075,normal_scale=0.28,tile=[125mm,125mm])
+trim = material("#e8e2d9",0.51)
+timber = material("#b99471",0.46,finish="oak",grain=0.21,variation=0.21,clearcoat=0.09,tile=[1.65,0.62])
+for i in range(19):
+    flooring = box(4.96,34mm,180mm,0.85mm).offset(.71,-34mm,-345mm+i*180mm).material(timber).uv("box",offset=[i*0.17,i*0.31])
+wall = box(4.96,1.77,66mm).offset(.71,940mm,-436mm).material(plaster)
+panel = box(4.96,950mm,66mm).offset(.71,0,-436mm).material(trim)
+for i in range(30):
+    stile = box(158mm,942mm,9mm,1.2mm).offset(-1.61+i*0.16,0,-399mm).material(trim)
+    ifill = box(154mm,936mm,3mm,1.4mm).offset(-1.61+i*0.16,0,-394mm).material(trim)
+for h,t,d in [[0,96,23],[94,12,17],[915,41,26],[948,11,34],[956,6,30]]:
+    rail = box(4.82,t*1mm,d*1mm,2mm).offset(.71,h*1mm,-402mm+d*0.5mm).material(trim)
+# Closed interior with the outside faces masked for an overhead cutaway.
+inside = material("#776b61",0.86,albedo_map="cutaway.png",alpha_cutoff=0.5)
+chalk = material("#efebe3",0.8,albedo_map="cutaway.png",alpha_cutoff=0.5)
+ceiling = box(4.82,0.03,3.383).rotate(x=180).offset(.71,2.74,1.2885).material(chalk).uv("top")
+plafond = cylinder(138mm,24mm,7mm).offset(.85,2.686,1.241238).material(trim)
+diffuser = cylinder(124mm,24mm,10mm).offset(.85,2.665,1.241238).material(chalk)
+tvwall = box(4.82,68mm,1.76).rotate(x=-90).offset(.71,1.83,3.048).material(inside).uv("top")
+tvpanel = box(4.82,68mm,950mm).rotate(x=-90).offset(.71,.475,3.048).material(chalk).uv("top")
+for h,t,d in [[0,96,23],[94,12,17],[915,41,26],[948,11,34],[956,6,30]]:
+    tvrail = box(4.82,d*1mm,t*1mm).rotate(x=-90).offset(.71,h*1mm+t*.5mm,2.98).material(chalk).uv("top")
+diningwall = box(70mm,1.76,2.35).offset(-1.735,.95,.772).material(plaster)
+diningpanel = box(70mm,.95,2.35).offset(-1.735,0,.772).material(trim)
+for i in range(15):
+    side = box(12mm,938mm,154mm,1.6mm).offset(-1.695,0,-.325+i*.156).material(trim)
+for h,t,d in [[0,96,23],[94,12,17],[915,41,26],[948,11,34],[956,6,30]]:
+    siderail = box(d*1mm,t*1mm,2.35,2mm).offset(-1.70+d*0.5mm,h*1mm,0.772).material(trim)
+switch = box(15mm,84mm,84mm,4mm).offset(-1.693,1.06,1.767).material(trim)
+rocker = box(8mm,59mm,61mm,2mm).offset(-1.682,1.073,1.767).rotate(z=-5).material(trim)
+thermostat = box(32mm,86mm,153mm,5mm).offset(-1.685,1.13,1.413).material(trim)
+lcd = box(3mm,56mm,96mm,1mm).offset(-1.668,1.146,1.411).material(ink)
+doorpost = box(70mm,2.71,188mm).offset(-1.735,0,2.886).material(plaster)
+lintel = box(70mm,.56,.845).offset(-1.735,2.15,2.3695).material(plaster)
+for z in [1.935,2.804]:
+    jamb = box(109mm,2.196,58mm,3mm).offset(-1.724,0,z).material(trim)
+    stop = box(48mm,2.15,10mm,1mm).offset(-1.753,0,z).material(trim)
+doorhead = box(110mm,67mm,.928,3mm).offset(-1.725,2.134,2.369).material(trim)
+frost = material("#ede9de",0.31,transmission=0.89,thickness=5mm)
+component glazed_door():
+    for x in [53mm,747mm]:
+        stile = box(106mm,2.122,41mm,1.4mm).offset(x,7mm,0).material(trim)
+    foot = box(588mm,193mm,41mm,1mm).offset(400mm,7mm,0).material(trim)
+    head = box(588mm,101mm,41mm,1mm).offset(400mm,2.028,0).material(trim)
+    for i in range(4):
+        pane = box(589mm,388mm,6mm,1mm).offset(400mm,.2+i*.48,0).material(frost)
+        for x in [110mm,690mm]:
+            bead = box(10mm,388mm,25mm,3mm).offset(x,.20+i*.48,0).material(trim)
+        for y in [201mm,579mm]:
+            bar = box(580mm,10mm,25mm,3mm).offset(.4,y+i*.48,0).material(trim)
+    for j in range(3):
+        muntin = box(588mm,92mm,41mm,1mm).offset(.4,.588+j*.48,0).material(trim)
+    for s in [-1,1]:
+        rose = cylinder(27mm,9mm,1mm).offset(.741,1.047,s*19mm).rotate(x=s*90).material(nickel)
+        lever = sweep([[741mm,1.047,s*26mm],[741mm,1.047,s*66mm],[625mm,1.044,s*66mm]],9mm,22mm).material(ink)
+    for y in [.18,1.01,1.87]:
+        hinge = cylinder(7mm,122mm,1mm).offset(0,y,-.018).material(nickel)
+door = glazed_door().offset(-1.673,0,2.785).rotate(y=13)
+# The view through the door ends at the panelled cupboard across the threshold.
+hallway = box(.91,32mm,1.21).offset(-2.225,-32mm,2.426).material(timber).uv("box")
+cupboard = box(55mm,2.59,1.21).offset(-2.68,0,2.426).material(plaster)
+reveal = box(880mm,2.59,48mm).offset(-2.21,0,3.006).material(plaster)
+for s in [-1,1]:
+    hall_door = box(34mm,2.15,554mm,2mm).offset(-2.64,0,2.407+s*.279).material(trim)
+    handle = cylinder(16mm,38mm,5mm).rotate(z=-90).offset(-2.624,1.038,2.407+s*.063).material(nickel)
+    for y,h in [[.39,.56],[1.403,1.17]]:
+        hall_panel = box(13mm,h,.389,5mm).offset(-2.619,y-h/2,2.407+s*.279).material(trim)
+        for t in [-1,1]:
+            rail_trim = box(19mm,23mm,.414,4mm).offset(-2.614,y+t*h/2-.012,2.407+s*.279).material(trim)
+            stile_trim = box(19mm,h,23mm,4mm).offset(-2.614,y-h/2,2.407+s*.279+t*.199).material(trim)

@@ -1,0 +1,23 @@
+asset Instrument:
+    # A curved inspection window on a console, using the same tooling as the lamp.
+    body = material("#223235",0.42,0.42)
+    metal = material("#C9B89A",0.25,0.89)
+    boot = material("#14191D",0.66)
+    glass = material("#F0FFFD",0.085,transmission=0.97,ior=1.48,
+                     tint="#9CE9CC",thickness=2mm,attenuation_distance=25mm)
+    dial = material("#07141A",0.46,size=[244mm,128mm],density=3000)
+        .mask("ticks",rect=[[0.03,0.24],[0.18,0.34]],repeat=[32,1],color="#EEF1DA")
+        .mask("track",path=[[0.10,0.405],[0.9,0.405]],width=1.2mm,color="#607C82")
+        .mask("trace",path=[[0.13,0.53],[0.30,0.53],[0.345,0.61],[0.39,0.48],
+               [0.435,0.8],[0.48,0.37],[0.53,0.535],[0.84,0.535]],
+               width=1.7mm,feather=0.5mm,color="#3AAC87",emissive="#60F5BC")
+        .mask("lamp",circle=[0.86,0.72],radius=3mm,emissive="#FFC695")
+    outline = [[0.135,0.23],[0.19,0.18],[0.81,0.18],[0.865,0.23],
+               [0.865,0.77],[0.81,0.82],[0.19,0.82],[0.135,0.77]]
+    console = patch([
+        [[-165mm,-100mm,-15mm],[0,-100mm,0],[165mm,-100mm,-15mm]],
+        [[-165mm,100mm,-15mm],[0,100mm,0],[165mm,100mm,-15mm]]],
+        [0,0,-4mm],resolution=[56,32],normal_offset=true)
+        .region("scope",outline,depth=16mm,lip=5mm,edge_radius=1.5mm,gasket=2mm,
+                clearance=0.5mm,thickness=2mm,rim=metal,wall=boot,
+                seal=boot,cover=glass,floor=dial).material(body)

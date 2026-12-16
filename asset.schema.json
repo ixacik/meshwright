@@ -1,0 +1,1101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Meshwright asset",
+  "description": "Right handed, metres, +Y up, +Z front. Angles in degrees.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name","materials","parts"],
+  "properties": {
+    "name": {"$ref":"#/$defs/name","description":"Asset name used for the default build folder, GLB scene and browser review."},
+    "segments": {"type":"integer","minimum":12,"maximum":192,"default":48},
+    "triangle_budget": {"type":"integer","minimum":0},
+    "visibility_lod": {"type":"integer","minimum":64,"maximum":1536,"description":"Enable visibility-based coarse tessellation at this LOD 1 projected frame width in pixels."},
+    "materials": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"$ref":"#/$defs/name"},
+      "additionalProperties": {"$ref":"#/$defs/material"}
+    },
+    "parts": {"type":"array","minItems":1,"maxItems":4096,"items":{"$ref":"#/$defs/part"}},
+    "checks": {"type":"array","items":{"$ref":"#/$defs/check"}},
+    "lightmap": {
+      "enum": [64,128,256,512,1024,2048,4096,8192],
+      "description": "Optional per-mesh TEXCOORD_1 chart packing resolution"
+    }
+  },
+  "$defs": {
+    "pocket": {
+      "type":"object","additionalProperties":false,"required":["name","outline"],
+      "properties":{
+        "name":{"$ref":"#/$defs/name"},
+        "face":{"enum":["top","bottom","left","right","front","back","rear"],"default":"top"},
+        "at":{"$ref":"#/$defs/vec2"},
+        "outline":{"$ref":"#/$defs/plateOutline"},
+        "depth":{"$ref":"#/$defs/nonnegative"},
+        "bevel":{"$ref":"#/$defs/nonnegative"},
+        "gap":{"$ref":"#/$defs/nonnegative"},
+        "liner":{"$ref":"#/$defs/name"},
+        "cover":{"$ref":"#/$defs/name"},
+        "thickness":{"$ref":"#/$defs/length"},
+        "clearance":{"$ref":"#/$defs/nonnegative"},
+        "lining":{"$ref":"#/$defs/length"}
+      }
+    },
+    "plateOutline": {
+      "description":"[width,depth] ellipse, [width,depth,radius] rectangle including sharp corners or a capsule, or simple polygon in XZ.",
+      "oneOf":[
+        {"type":"array","minItems":2,"maxItems":3,"prefixItems":[{"$ref":"#/$defs/length"},{"$ref":"#/$defs/length"},{"$ref":"#/$defs/nonnegative"}]},
+        {"type":"array","minItems":3,"maxItems":256,"items":{"$ref":"#/$defs/vec2"}}
+      ]
+    },
+    "name": {"type":"string","pattern":"^[A-Za-z0-9_-]+$"},
+    "factor": {"type":"number","minimum":0,"maximum":1},
+    "length": {"type":"number","exclusiveMinimum":0},
+    "nonnegative": {"type":"number","minimum":0},
+    "vec2": {"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}},
+    "vec3": {"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}},
+    "anchor": {
+      "type": "string",
+      "description": "part.origin, .center, .top, .bottom, .left, .right, .front, .back, .rear, .side(angle,fraction), .surface(u,v), .edge(t) on a generated region perimeter, .ink(u0,v0,u1,v1,threshold) for the visible top ink center, .mouth(name), .floor(name), .inset(name,index), .start or .end. Index radial copies like bolts[0].top."
+    },
+    "mask": {
+      "type":"object", "additionalProperties":false,
+      "required":["id"],
+      "properties":{
+        "id":{"$ref":"#/$defs/name"},
+        "text":{"oneOf":[
+          {"type":"string","minLength":1,"maxLength":256},
+          {"$ref":"#/$defs/legendRow"},
+          {"type":"array","minItems":1,"maxItems":256,"items":{"$ref":"#/$defs/legendRow"}}
+        ]},
+        "font":{"type":"string","minLength":1},
+        "inset":{"$ref":"#/$defs/nonnegative"},
+        "font_size":{"type":"number","minimum":1e-8,"maximum":100000},
+        "at":{"$ref":"#/$defs/maskPoint"},
+        "align":{"enum":["left","center","right"],"default":"center"},
+        "tracking":{"$ref":"#/$defs/nonnegative"},
+        "ink":{"type":"number"},
+        "rotate":{"type":"number"},
+        "perforation":{"$ref":"#/$defs/length","description":"Diameter in metres of circles in the perforated field."},
+        "pitch":{"$ref":"#/$defs/length"},
+        "stagger":{"type":"number","minimum":0,"exclusiveMaximum":1},
+        "circle":{"$ref":"#/$defs/maskPoint"},
+        "radius":{"$ref":"#/$defs/length"},
+        "rect":{"$ref":"#/$defs/maskPair"},
+        "gradient":{"$ref":"#/$defs/maskPair"},
+        "path":{"type":"array","minItems":2,"maxItems":256,"items":{"$ref":"#/$defs/maskPoint"}},
+        "polygon":{"type":"array","minItems":3,"maxItems":256,"items":{"$ref":"#/$defs/maskPoint"}},
+        "image":{"type":"string","minLength":1},
+        "width":{"$ref":"#/$defs/length"},
+        "feather":{"$ref":"#/$defs/nonnegative"},
+        "repeat":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"integer","minimum":1,"maximum":4096}},
+        "mirror":{"type":"boolean"},
+        "opacity":{"$ref":"#/$defs/factor"},
+        "blend":{"enum":["over","add","multiply"]},
+        "color":{"type":"string","pattern":"^#[0-9A-Fa-f]{6}$"},
+        "emissive":{"type":"string","pattern":"^#[0-9A-Fa-f]{6}$"},
+        "height":{"type":"number","minimum":-100000,"maximum":100000},
+        "roughness":{"$ref":"#/$defs/factor"},
+        "metallic":{"$ref":"#/$defs/factor"},
+        "ao":{"$ref":"#/$defs/factor"},
+        "alpha":{"$ref":"#/$defs/factor"}
+      },
+      "oneOf":[{"required":["circle"]},{"required":["rect"]},{"required":["gradient"]},{"required":["image"]},{"required":["path"]},{"required":["polygon"]},{"required":["text"]},{"required":["perforation"]}],
+      "dependentRequired":{
+        "circle":["radius"],"path":["width"],
+        "text":["font_size"],"font_size":["text"],"at":["text"],"align":["text"],
+        "tracking":["text"],"ink":["text"],"rotate":["text"],
+        "perforation":["pitch"],"pitch":["perforation"],"inset":["perforation"],"font":["text"]
+      },
+      "allOf":[
+        {"if":{"required":["radius"]},"then":{"anyOf":[{"required":["circle"]},{"required":["rect"]}]}},
+        {"if":{"required":["perforation"]},"then":{"not":{"required":["repeat"]},"properties":{"mirror":{"const":false}}}},
+        {"if":{"required":["stagger"]},"then":{"anyOf":[
+          {"required":["perforation"]},
+          {"required":["repeat"],"properties":{"repeat":{"prefixItems":[{},{"minimum":2}]}}}
+        ]}}
+      ],
+      "if":{"anyOf":[{"required":["gradient"]},{"required":["image"]}]},
+      "then":{"not":{"anyOf":[{"required":["width"]},{"required":["feather"]}]}},
+      "anyOf":[{"required":["color"]},{"required":["emissive"]},{"required":["height"]},{"required":["roughness"]},{"required":["metallic"]},{"required":["ao"]},{"required":["alpha"]}]
+    },
+    "legendRow":{"type":"array","minItems":1,"maxItems":256,"items":{"type":"string","maxLength":256}},
+    "maskPoint":{"type":"array","minItems":2,"maxItems":2,"items":{"$ref":"#/$defs/factor"}},
+    "maskPair":{"type":"array","minItems":2,"maxItems":2,"items":{"$ref":"#/$defs/maskPoint"}},
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["color","roughness"],
+      "allOf": [
+        {
+          "if":{"required":["scratches"]},
+          "then":{"required":["tile"]}
+        },
+        {
+          "if":{"anyOf":[{"required":["clearcoat_normal_map"]},{"required":["clearcoat_map"]},{"required":["coat_variation"],"properties":{"coat_variation":{"exclusiveMinimum":0}}},{"required":["orange_peel"],"properties":{"orange_peel":{"exclusiveMinimum":0}}}]},
+          "then":{"required":["clearcoat"],"properties":{"clearcoat":{"exclusiveMinimum":0}}}
+        },
+        {
+          "if":{"required":["clearcoat_normal_map"]},
+          "then":{"properties":{"orange_peel":{"const":0}}}
+        },
+        {
+          "if": {"required":["transmission"],"properties":{"transmission":{"exclusiveMinimum":0}}},
+          "then": {"properties":{"metallic":{"const":0}}}
+        },
+        {
+          "if": {"required":["thickness"],"properties":{"thickness":{"exclusiveMinimum":0}}},
+          "then": {"required":["transmission"],"properties":{"transmission":{"exclusiveMinimum":0}}},
+          "else": {"not":{"anyOf":[{"required":["tint"]},{"required":["attenuation_distance"]}]}}
+        }
+      ],
+      "dependentRequired":{"scratch_angle":["scratches"],"scratch_spread":["scratches"],"scratch_roughness":["scratches"],"size":["masks"],"density":["masks"],"padding":["masks"]},
+      "properties": {
+        "color": {"type":"string","pattern":"^#[0-9A-Fa-f]{6}$"},
+        "roughness": {"$ref":"#/$defs/factor"},
+        "metallic": {"$ref":"#/$defs/factor"},
+        "grain": {"$ref":"#/$defs/factor"},
+        "dust": {"$ref":"#/$defs/factor"},
+        "size":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","minimum":0.000001,"maximum":100000}},
+        "density":{"type":"number","exclusiveMinimum":0,"description":"Interior texels per metre"},
+        "padding":{"type":"integer","minimum":0,"maximum":64,"default":2},
+        "masks":{"type":"array","minItems":1,"maxItems":64,"items":{"$ref":"#/$defs/mask"}},
+        "albedo_map": {"type":"string","minLength":1,"description":"PNG path relative to the declaring file"},
+        "normal_map": {"type":"string","minLength":1,"description":"PNG path relative to the declaring file"},
+        "height_map": {"type":"string","minLength":1,"description":"PNG path relative to the declaring file"},
+        "orm_map": {"type":"string","minLength":1,"description":"PNG path relative to the declaring file"},
+        "roughness_map": {"type":"string","minLength":1,"description":"PNG path relative to the declaring file"},
+        "metallic_map": {"type":"string","minLength":1,"description":"PNG path relative to the declaring file"},
+        "ao_map": {"type":"string","minLength":1,"description":"PNG path relative to the declaring file"},
+        "emissive_map": {"type":"string","minLength":1,"description":"PNG path relative to the declaring file"},
+        "emissive": {"type":"string","pattern":"^#[0-9A-Fa-f]{6}$"},
+        "normal_scale": {"type":"number","minimum":0,"maximum":32},
+        "ao_strength": {"$ref":"#/$defs/factor"},
+        "flip_green": {"type":"boolean"},
+        "double_sided": {"type":"boolean"},
+        "alpha_cutoff": {"$ref":"#/$defs/factor"},
+        "clearcoat": {"$ref":"#/$defs/factor","default":0},
+        "clearcoat_roughness": {"$ref":"#/$defs/factor","default":0},
+        "transmission": {"$ref":"#/$defs/factor","default":0},
+        "ior": {"type":"number","minimum":1,"default":1.5},
+        "thickness": {"$ref":"#/$defs/nonnegative","default":0,"description":"Volume thickness in metres. Zero gives a thin sheet."},
+        "tint": {"type":"string","pattern":"^#[0-9A-Fa-f]{6}$","description":"sRGB attenuation color at attenuation_distance for a volume"},
+        "attenuation_distance": {"$ref":"#/$defs/length","default":1},
+        "source": {"type":"string","minLength":1},
+        "author": {"type":"string","minLength":1},
+        "license": {"type":"string","minLength":1},
+        "version": {"type":"string","minLength":1},
+        "tile":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","minimum":0.000001,"maximum":100000},"description":"Repeat in metres on surface and box charts."},
+        "orientation":{"type":"number","default":0,"description":"UV rotation in degrees."},
+        "anisotropy":{"$ref":"#/$defs/factor","default":0},
+        "anisotropy_rotation":{"type":"number","default":0,"description":"Anisotropy rotation in degrees from tangent."},
+        "sheen_color":{"type":"string","pattern":"^#[0-9A-Fa-f]{6}$"},
+        "sheen_roughness":{"$ref":"#/$defs/factor","default":1},
+        "clearcoat_normal_map":{"type":"string","minLength":1},
+        "clearcoat_normal_scale":{"type":"number","minimum":0,"maximum":32,"default":1},
+        "orange_peel":{"$ref":"#/$defs/factor","default":0},
+        "scratch_angle":{"type":"number","description":"Mean scratch direction in tile degrees."},
+        "scratch_spread":{"type":"number","minimum":0,"maximum":180,"description":"Full angular range in degrees."},
+        "wear_width":{"type":"number","minimum":0.000001,"maximum":100000,"description":"Edge wear and cavity dirt falloff in metres."},
+        "exposed_color":{"type":"string","pattern":"^#[0-9A-Fa-f]{6}$"},
+        "scratch_roughness":{"$ref":"#/$defs/factor"},
+        "variation":{"$ref":"#/$defs/factor"},
+        "clearcoat_map":{"type":"string","minLength":1,"description":"Linear PNG. Red multiplies clearcoat strength and green supplies absolute coat roughness."},
+        "coat_variation":{"$ref":"#/$defs/factor"},
+        "oxidation":{"$ref":"#/$defs/factor"},
+        "edge_wear":{"$ref":"#/$defs/factor"},
+        "cavity_dirt":{"$ref":"#/$defs/factor"},
+        "exposed_roughness":{"$ref":"#/$defs/factor"},
+        "exposed_metallic":{"$ref":"#/$defs/factor"},
+        "scratches":{"description":"Seeded grooves per physical tile. Count and metric length, width, depth. Perturbs the clear coat when present or the base layer otherwise.","type":"array","minItems":4,"maxItems":4,"prefixItems":[{"type":"integer","minimum":1,"maximum":4096},{"$ref":"#/$defs/length"},{"$ref":"#/$defs/length"},{"$ref":"#/$defs/length"}]},
+        "finish": {"enum":["plain","cast","paint","brushed","metallic_flake","carbon_fiber","fabric","suede","molded","tread","fluted_lens","wood","walnut","oak","maple","leather"]},
+        "wear": {"$ref":"#/$defs/factor"},
+        "seed": {"type":"integer","minimum":0,"maximum":4294967295},
+        "resolution": {"enum":[64,128,256,512,1024,2048]}
+      }
+    },
+    "edgeReturn": {
+      "type":"object","additionalProperties":false,
+      "description":"Follow a sampled open boundary with a rolled return and an optional liner.",
+      "required":["name","edge","depth"],
+      "properties":{
+        "name":{"$ref":"#/$defs/name"},
+        "edge":{"enum":["front","rear","left","right"]},
+        "depth":{"$ref":"#/$defs/length"},
+        "radius":{"$ref":"#/$defs/nonnegative"},
+        "material":{"$ref":"#/$defs/name"},
+        "span":{"$ref":"#/$defs/maskPoint","default":[0,1]},
+        "floor_height":{"type":"number","description":"Optional local Y for a fitted rear wall, below the entire liner."},
+        "tyre":{"type":"array","description":"Local axle center, radius, full width and minimum margin. Axis follows host back.","minItems":4,"maxItems":4,
+          "prefixItems":[{"$ref":"#/$defs/vec3"},{"$ref":"#/$defs/length"},{"$ref":"#/$defs/length"},{"$ref":"#/$defs/nonnegative"}]},
+        "liner":{"$ref":"#/$defs/name"},
+        "length":{"$ref":"#/$defs/length"},
+        "clearance":{"$ref":"#/$defs/nonnegative"}
+      },
+      "dependentRequired":{"liner":["length"],"length":["liner"],"clearance":["liner"],"floor_height":["liner"]}
+    },
+    "louvers": {
+      "type":"object","additionalProperties":false,
+      "required":["count","material","thickness","drop","rise"],
+      "properties":{
+        "count":{"type":"integer","minimum":1,"maximum":64},
+        "material":{"$ref":"#/$defs/name"},
+        "mounts":{"$ref":"#/$defs/name"},
+        "corners":{"type":"array","minItems":4,"maxItems":4,"uniqueItems":true,"items":{"type":"integer","minimum":0,"maximum":255}},
+        "span":{"type":"array","minItems":2,"maxItems":2,"items":{"$ref":"#/$defs/factor"}},
+        "thickness":{"$ref":"#/$defs/length"},
+        "drop":{"$ref":"#/$defs/nonnegative"},
+        "rise":{"type":"number"},"step":{"type":"number"},"sweep":{"type":"number"},
+        "camber":{"type":"number"},"crown":{"type":"number"},
+        "margin":{"$ref":"#/$defs/nonnegative"},"clearance":{"$ref":"#/$defs/nonnegative"},
+        "overlap":{"type":"number","exclusiveMinimum":-1,"exclusiveMaximum":1}
+      }
+    },
+    "region": {
+      "type":"object","additionalProperties":false,
+      "required":["name","outline","depth"],
+      "properties":{
+        "name":{"$ref":"#/$defs/name"},
+        "tolerance":{"$ref":"#/$defs/length","default":0.0005},
+        "smooth":{"type":"boolean","default":false},
+        "outline":{"type":"array","minItems":3,"maxItems":256,"items":{"$ref":"#/$defs/vec2"}},
+        "depth":{"$ref":"#/$defs/nonnegative"},
+        "gap":{"$ref":"#/$defs/length","description":"When present, extract a removable panel with this shut line between facing returns. Depth is the return length."},
+        "lip":{"$ref":"#/$defs/nonnegative"},
+        "edge_radius":{"$ref":"#/$defs/nonnegative"},
+        "gasket":{"$ref":"#/$defs/nonnegative"},
+        "clearance":{"$ref":"#/$defs/nonnegative"},
+        "thickness":{"$ref":"#/$defs/nonnegative"},
+        "flush":{"type":"number"},
+        "rim":{"$ref":"#/$defs/name"},
+        "wall":{"$ref":"#/$defs/name"},
+        "floor":{"$ref":"#/$defs/name"},
+        "seal":{"$ref":"#/$defs/name"},
+        "cover":{"$ref":"#/$defs/name"},
+        "louvers":{"$ref":"#/$defs/louvers"},
+        "baked":{"$ref":"#/$defs/name","description":"Optional replacement floor material at LOD 2"}
+      }
+    },
+    "check": {
+      "type": "object",
+      "description": "Use two point anchors, or two complete skin edges (part.left, right, front or rear) to check the gap at each LOD. Distance and tolerance are in metres.",
+      "additionalProperties": false,
+      "required": ["from","to"],
+      "properties": {
+        "from": {"$ref":"#/$defs/anchor"},
+        "to": {"$ref":"#/$defs/anchor"},
+        "distance": {"$ref":"#/$defs/nonnegative","default":0},
+        "tolerance": {"$ref":"#/$defs/nonnegative","default":0.0001}
+      }
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id","material","form"],
+      "if": {"required":["behind"],"properties":{"behind":{"required":["bake"],"properties":{"bake":{"const":true}}}}},
+      "then": {"required":["detail"],"properties":{"detail":{"const":true}}},
+      "properties": {
+        "id": {"$ref":"#/$defs/name"},
+        "source":{"type":"string"},
+        "shading":{"enum":["auto","machined","weighted","flat"],"default":"auto","description":"Choose part shading normals before generating tangent frames. Auto preserves planar end caps on unmodified lofts, cylinders and revolved profiles and uses analytic rounded box normals. Machined protects broad planar faces next to narrow bevels, weighted uses connected coplanar area and corner angle, flat uses triangle normals."},
+        "fit_in":{
+          "type":"object","additionalProperties":false,"required":["host","pocket"],
+          "description":"Inspect an insert against the named recess or zero-based plate cut. Distances are minimum clearances in metres.",
+          "properties":{
+            "host":{"type":"string","minLength":1},
+            "pocket":{"oneOf":[{"$ref":"#/$defs/name"},{"type":"integer","minimum":0}]},
+            "gap":{"$ref":"#/$defs/nonnegative"},
+            "clearance":{"$ref":"#/$defs/nonnegative"}
+          }
+        },
+        "quality":{"enum":["finished","blockout","hidden","bake"],"default":"finished"},
+        "regions":{"type":"array","maxItems":64,"items":{"$ref":"#/$defs/region"}},
+        "returns":{"type":"array","maxItems":64,"items":{"$ref":"#/$defs/edgeReturn"}},
+        "split":{
+          "type":"object","additionalProperties":false,"required":["gap","name"],
+          "properties":{"width":{"$ref":"#/$defs/length"},"gap":{"$ref":"#/$defs/vec2"},"name":{"$ref":"#/$defs/name"},"material":{"$ref":"#/$defs/name"}}
+        },
+        "behind":{
+          "description":"Fit a rigid part along the normal of a generated cover. The anchor uses region coordinates and clearance is measured from the inner skin in metres.",
+          "type":"object","additionalProperties":false,"required":["cover","at","clearance"],
+          "if":{"anyOf":[{"required":["samples"]},{"required":["ao_radius"]}]},
+          "then":{"required":["bake"],"properties":{"bake":{"const":true}}},
+          "properties":{"aim":{"$ref":"#/$defs/vec3"},"samples":{"enum":[1,4,16],"default":1},"ao_radius":{"$ref":"#/$defs/nonnegative","default":0},"bake":{"type":"boolean","default":false,"description":"At LOD 2 project full-resolution detail onto a dedicated opaque floor before removing the mesh. Requires detail=true."},"cover":{"$ref":"#/$defs/name"},"at":{"$ref":"#/$defs/vec2"},"clearance":{"$ref":"#/$defs/nonnegative"}}
+        },
+        "material": {"$ref":"#/$defs/name"},
+        "lod_material":{
+          "type":"object", "additionalProperties":false, "required":["material"],
+          "properties":{"material":{"$ref":"#/$defs/name"},"from_lod":{"enum":[1,2],"default":1}}
+        },
+        "detail": {"type":"boolean","description":"Remove at LOD 2."},
+        "on": {"$ref":"#/$defs/anchor"},
+        "follow": {
+          "description":"Rigid path frame. Use arc distance at or signed z for a path increasing in Z. Offsets and rotations are local to the sampled frame.",
+          "type":"object","additionalProperties":false,
+          "required":["path"],
+          "oneOf":[{"required":["at"]},{"required":["z"]}],
+          "properties":{
+            "path":{"type":"array","minItems":2,"maxItems":65536,"items":{"$ref":"#/$defs/vec3"}},
+            "at":{"$ref":"#/$defs/nonnegative"},
+            "z":{"type":"number"},
+            "up":{"$ref":"#/$defs/vec3","default":[0,1,0]},
+            "orient":{"type":"boolean","default":true}
+          }
+        },
+        "offset": {"$ref":"#/$defs/vec3"},
+        "rotate": {"$ref":"#/$defs/vec3"},
+        "radial": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["count","radius"],
+          "properties": {
+            "count": {"type":"integer","minimum":1,"maximum":256},
+            "radius": {"$ref":"#/$defs/length"},
+            "phase": {"type":"number"}
+          }
+        },
+        "form": {"$ref":"#/$defs/form"},
+        "hinge":{
+          "type":"object","additionalProperties":false,"required":["axis","from","to"],
+          "properties":{
+            "axis":{"oneOf":[{"enum":["x","y","z"]},{"$ref":"#/$defs/vec3"}]},
+            "from":{"type":"number","minimum":-3600,"maximum":3600},
+            "to":{"type":"number","minimum":-3600,"maximum":3600},
+            "duration":{"type":"number","minimum":0.001,"maximum":86400,"default":1},
+            "samples":{"type":"integer","minimum":2,"maximum":256,"default":33},
+            "pivot":{"$ref":"#/$defs/vec3"},
+            "clip":{"$ref":"#/$defs/name"}
+          }
+        },
+        "pockets":{"type":"array","maxItems":64,"items":{"$ref":"#/$defs/pocket"}},
+        "edge_fillet":{
+          "type":"object","additionalProperties":false,
+          "properties":{
+            "plan":{"$ref":"#/$defs/nonnegative"},
+            "top":{"$ref":"#/$defs/nonnegative"},
+            "bottom":{"$ref":"#/$defs/nonnegative"}
+          }
+        },
+        "uv": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mapping": {"enum":["surface","wrap","box","fit","atlas","top"]},
+            "scale": {"$ref":"#/$defs/vec2"},
+            "offset": {"$ref":"#/$defs/vec2"},
+            "rotate": {"type":"number"}
+          }
+        },
+        "spin": {
+          "type": "number",
+          "description": "Signed rpm around local +Y",
+          "minimum": -100000,
+          "maximum": 100000,
+          "not": {"exclusiveMinimum":-0.001,"exclusiveMaximum":0.001}
+        },
+        "collision": {"enum":["box","cylinder","sphere"]},
+        "modifiers": {"type":"array","maxItems":32,"items":{"$ref":"#/$defs/modifier"}}
+      }
+    },
+    "form": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "cylinder": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["radius","height"],
+          "properties": {
+            "radius": {"$ref":"#/$defs/length"},
+            "height": {"$ref":"#/$defs/length"},
+            "bevel": {"$ref":"#/$defs/nonnegative"},
+            "sides": {"type":"integer","minimum":3,"maximum":192}
+          }
+        },
+        "ring": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["inner","outer","height"],
+          "properties": {
+            "inner": {"$ref":"#/$defs/length"},
+            "outer": {"$ref":"#/$defs/length"},
+            "height": {"$ref":"#/$defs/length"},
+            "bevel": {"$ref":"#/$defs/nonnegative"}
+          }
+        },
+        "revolve": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["profile"],
+          "properties": {
+            "profile": {
+              "type": "array",
+              "description": "[radius, height] pairs in ascending height order. Zero radius only at endpoints.",
+              "minItems": 2,
+              "maxItems": 128,
+              "items": {"$ref":"#/$defs/vec2"}
+            },
+            "smooth": {"type":"boolean"}
+          }
+        },
+        "loft": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sections"],
+          "properties": {
+            "sections": {
+              "type": "array",
+              "description": "[height, width, depth, corner radius] in ascending height order.",
+              "minItems": 2,
+              "maxItems": 128,
+              "items": {"type":"array","minItems":4,"maxItems":4,"items":{"type":"number"}}
+            },
+            "smooth": {"type":"boolean"}
+          }
+        },
+        "reflect": {
+          "type":"object","additionalProperties":false,"required":["source","axis"],
+          "properties":{
+            "source":{"type":"string","minLength":1},
+            "axis":{"enum":["x","y","z"]},
+            "normal":{"$ref":"#/$defs/vec3"},
+            "origin":{"$ref":"#/$defs/vec3"},
+            "anchor":{"$ref":"#/$defs/anchor"}
+          }
+        },
+        "plate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["outline","height"],
+          "properties": {
+            "outline": {"$ref":"#/$defs/plateOutline"},
+            "height": {"$ref":"#/$defs/length"},
+            "bevel": {"$ref":"#/$defs/nonnegative"},
+            "plane":{"enum":["xy","xz","yz"],"default":"xz"},
+            "reverse":{"type":"boolean","default":false},
+            "auto_bevel":{"type":"boolean","default":false},
+            "detail_until_lod":{"enum":[0,1],"default":0},
+            "detail_cuts":{"$ref":"#/$defs/form/properties/plate/properties/cuts"},
+            "cuts": {
+              "description": "Disjoint cuts in the top face, each [[x,z], outline, depth, bevel]. A depth of zero or the full height passes through.",
+              "type":"array","maxItems":64,
+              "items": {
+                "type":"array","minItems":4,"maxItems":4,
+                "prefixItems":[
+                  {"$ref":"#/$defs/vec2"},{"$ref":"#/$defs/plateOutline"},
+                  {"$ref":"#/$defs/nonnegative"},{"$ref":"#/$defs/nonnegative"}
+                ]
+              }
+            }
+          }
+        },
+        "extrude": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["polygon","height"],
+          "properties": {
+            "plane":{"enum":["xy","xz","yz"],"default":"xz"},
+            "reverse":{"type":"boolean","default":false},
+            "polygon": {
+              "type": "array",
+              "description": "Strictly convex loop in the sketch plane. Omit repeated last point.",
+              "minItems": 3,
+              "maxItems": 128,
+              "items": {"$ref":"#/$defs/vec2"}
+            },
+            "height": {"$ref":"#/$defs/length"}
+          }
+        },
+        "sweep": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path","radius"],
+          "properties": {
+            "path": {"type":"array","minItems":2,"maxItems":128,"items":{"$ref":"#/$defs/vec3"}},
+            "radius": {"$ref":"#/$defs/length"},
+            "bend": {"$ref":"#/$defs/nonnegative"}
+          }
+        },
+        "pipe": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from","to","radius","bend"],
+          "description": "Use without placement fields. World-space route follows both ports.",
+          "properties": {
+            "from": {"$ref":"#/$defs/anchor"},
+            "to": {"$ref":"#/$defs/anchor"},
+            "radius": {"$ref":"#/$defs/length"},
+            "bend": {"$ref":"#/$defs/length"},
+            "lead": {"$ref":"#/$defs/length"}
+          }
+        },
+        "box": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["width","height","depth"],
+          "properties": {
+            "width": {"$ref":"#/$defs/length"},
+            "height": {"$ref":"#/$defs/length"},
+            "depth": {"$ref":"#/$defs/length"},
+            "bevel": {"$ref":"#/$defs/nonnegative"}
+          }
+        },
+        "ellipsoid": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["radii"],
+          "properties": {"radii":{"type":"array","minItems":3,"maxItems":3,"items":{"$ref":"#/$defs/length"}}}
+        },
+        "panel": {
+          "type": "object",
+          "description": "Sampled skin with a closed back. On hosts with regions, visible outer edge normals follow the untrimmed grid derivatives.",
+          "additionalProperties": false,
+          "required": ["rows","back"],
+          "properties": {
+            "rows": {"oneOf":[{"$ref":"#/$defs/sampledGrid"},{"$ref":"#/$defs/fairSheet"}]},
+            "back": {"$ref":"#/$defs/vec3"},
+            "openings": {"type":"array","maxItems":64,"items":{"$ref":"#/$defs/opening"}},
+            "screen": {"$ref":"#/$defs/patchScreen"},
+            "edge_radius":{"$ref":"#/$defs/length","description":"Radius on both perimeter rails in metres. Requires an uncut panel."},
+            "edge_steps":{"type":"integer","minimum":2,"maximum":24,"default":5},
+            "lod_error": {"type":"array","minItems":3,"maxItems":3,"items":{"$ref":"#/$defs/nonnegative"},"description":"Boundary-preserving sampled deviation per level in metres. Zero keeps all triangles. Mutually exclusive with tolerance."},
+            "max_angle": {"type":"number","exclusiveMinimum":0,"maximum":60,"default":8,"description":"Maximum normal cone diameter per simplified panel block, degrees."},
+            "tolerance": {"$ref":"#/$defs/length","description":"Maximum sampled deviation in metres. Doubles per LOD."}
+          },
+          "dependentRequired":{"edge_steps":["edge_radius"]},
+          "dependentSchemas":{"max_angle":{"anyOf":[{"required":["lod_error"]},{"required":["screen"]}]}},
+          "not": {"anyOf":[{"required":["edge_radius","tolerance"]},{"required":["edge_radius","openings"],"properties":{"openings":{"minItems":1}}},{"required":["tolerance","lod_error"]},{"required":["tolerance","screen"]},{"required":["lod_error","screen"]},{"required":["tolerance","openings"],"properties":{"openings":{"minItems":1}}}]}
+        },
+        "blend": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["parts"],
+          "properties": {
+            "parts": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 256,
+              "uniqueItems": true,
+              "description": "Input solid IDs. A radial base name includes every instance. One input performs remeshing.",
+              "items": {"type":"string","pattern":"^[A-Za-z0-9_-]+(\\[[0-9]+\\])?$"}
+            },
+            "operation": {"type":"string","enum":["union","subtract","intersect"],"default":"union"},
+            "resolution": {"type":"integer","minimum":24,"maximum":256},
+            "radius": {"type":"number","minimum":0,"default":0}
+          }
+        },
+        "sdf": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["balls"],
+          "properties": {
+            "balls": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 256,
+              "description": "Spheres [x,y,z,r] or capsules [x,y,z,x2,y2,z2,r] in metres.",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "array",
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "prefixItems": [{"type":"number"},{"type":"number"},{"type":"number"},{"type":"number","exclusiveMinimum":0}]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 7,
+                    "maxItems": 7,
+                    "prefixItems": [
+                      {"type":"number"},
+                      {"type":"number"},
+                      {"type":"number"},
+                      {"type":"number"},
+                      {"type":"number"},
+                      {"type":"number"},
+                      {"type":"number","exclusiveMinimum":0}
+                    ]
+                  }
+                ]
+              }
+            },
+            "operation": {"type":"string","enum":["union","subtract","intersect"],"default":"union"},
+            "resolution": {"type":"integer","minimum":24,"maximum":256},
+            "radius": {"type":"number","minimum":0,"default":0}
+          }
+        },
+        "profile_loft": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sections"],
+          "properties": {
+            "sections": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 128,
+              "description": "[height, profile] pairs, strictly ascending. Profiles are [width,depth] ellipses, [width,depth,radius] rounded rectangles, or simple [x,z] polygons. Start each polygon at the corresponding seam vertex and omit the closing vertex.",
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "prefixItems": [
+                  {"type":"number"},
+                  {
+                    "oneOf": [
+                      {"type":"array","minItems":2,"maxItems":3,"items":{"type":"number","exclusiveMinimum":0}},
+                      {"type":"array","minItems":3,"maxItems":256,"items":{"$ref":"#/$defs/vec2"}}
+                    ]
+                  }
+                ]
+              }
+            },
+            "smooth": {"type":"boolean","default":true}
+          }
+        },
+        "profile_sweep": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path","sections"],
+          "properties": {
+            "path": {"type":"array","minItems":2,"maxItems":4096,"description":"Paths above 128 points supply dense stations directly, including expanded coil paths.","items":{"$ref":"#/$defs/vec3"}},
+            "sections": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 128,
+              "description": "[arc fraction, profile] pairs, strictly ascending from 0 to 1. Profiles are [width,depth] ellipses, [width,depth,radius] rounded rectangles, or simple [width coordinate,depth coordinate] polygons.",
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "prefixItems": [
+                  {"type":"number","minimum":0,"maximum":1},
+                  {
+                    "oneOf": [
+                      {"type":"array","minItems":2,"maxItems":3,"items":{"type":"number","exclusiveMinimum":0}},
+                      {"type":"array","minItems":3,"maxItems":256,"items":{"$ref":"#/$defs/vec2"}}
+                    ]
+                  }
+                ]
+              }
+            },
+            "smooth": {"type":"boolean","default":true},
+            "twist": {"type":"number","minimum":-1440,"maximum":1440,"default":0},
+            "up": {
+              "$ref": "#/$defs/vec3",
+              "description": "Initial width direction projected perpendicular to the first path segment."
+            }
+          }
+        },
+        "patch": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["back"],
+          "oneOf": [{"required":["rows"]},{"required":["edges"]},{"required":["network"]}],
+          "properties": {
+            "network": {
+              "type":"object","additionalProperties":false,"required":["longitudinal","transverse"],
+              "properties":{
+                "longitudinal":{"type":"array","minItems":2,"maxItems":128,"items":{"$ref":"#/$defs/patchEdge"}},
+                "transverse":{"type":"array","minItems":2,"maxItems":128,"items":{"$ref":"#/$defs/patchEdge"}},
+                "reconcile":{"enum":["strict","longitudinal","transverse"],"default":"strict"}
+              }
+            },
+            "rows": {"oneOf":[{"type":"array","minItems":2,"maxItems":128,"items":{"$ref":"#/$defs/patchEdge"}},{"$ref":"#/$defs/fairSheet"}]},
+            "edges": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "oneOf": [
+                  {"$ref":"#/$defs/patchEdge"},
+                  {"type":"string","pattern":"^[A-Za-z0-9_-]+(\\[[0-9]+\\])?\\.(front|rear|left|right)$"}
+                ]
+              },
+              "description": "Front, rear, left and right. Landmarks or named edges from other panels, patches or bridges."
+            },
+            "back": {"$ref":"#/$defs/vec3"},
+            "continuity": {
+              "enum": ["G0","G1","G2","g0","g1","g2"],
+              "default": "G2",
+              "description": "Interior interpolation of the base patch, before sculpting. Does not constrain neighboring parts."
+            },
+            "symmetry": {"type":"boolean","default":false},
+            "fairness": {"$ref":"#/$defs/factor"},
+            "relax": {"$ref":"#/$defs/factor"},
+            "resolution": {"type":"array","minItems":2,"maxItems":2,"items":{"type":"integer","minimum":2,"maximum":1024}},
+            "normal_offset": {"type":"boolean","default":false},
+            "tolerance": {"$ref":"#/$defs/length"},
+            "span": {"type":"array","minItems":2,"maxItems":2,"items":{"$ref":"#/$defs/patchUv"}},
+            "joins": {"type":"array","maxItems":16,"items":{"$ref":"#/$defs/patchJoin"}},
+            "locks": {"type":"array","maxItems":16,"items":{"$ref":"#/$defs/patchLock"}},
+            "screen": {"$ref":"#/$defs/patchScreen"},
+            "features": {"type":"array","maxItems":64,"items":{"$ref":"#/$defs/patchFeature"}},
+            "openings": {"type":"array","maxItems":64,"items":{"$ref":"#/$defs/opening"}}
+          }
+        },
+        "bridge": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from","to","back"],
+          "properties": {
+            "from": {"type":"string","pattern":"^[A-Za-z0-9_-]+(\\[[0-9]+\\])?\\.(front|rear|left|right)$"},
+            "to": {"type":"string","pattern":"^[A-Za-z0-9_-]+(\\[[0-9]+\\])?\\.(front|rear|left|right)$"},
+            "back": {"$ref":"#/$defs/vec3"},
+            "continuity": {"enum":["G0","G1","G2","g0","g1","g2"],"default":"G1"},
+            "tension": {"type":"number","exclusiveMinimum":0,"maximum":4},
+            "reverse": {"type":"boolean"}
+          }
+        }
+      }
+    },
+    "opening": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A cut through the shell in normalized grid UV. Keep the bounding box plus transition strictly inside the domain and clear of all other cuts.",
+      "required": ["center","size"],
+      "properties": {
+        "center": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {"type":"number","exclusiveMinimum":0,"exclusiveMaximum":1}
+        },
+        "size": {"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","minimum":1e-05,"exclusiveMaximum":1}},
+        "depth": {"type":"number","minimum":0,"default":0,"description":"Rim displacement in metres along back."},
+        "transition": {"type":"number","minimum":0,"default":0,"description":"Width of the recessed transition in grid UV."},
+        "radius": {"type":"number","minimum":0,"default":0,"description":"Fillet radius at the corners in grid UV."},
+        "taper": {
+          "type": "number",
+          "minimum": -0.8,
+          "maximum": 0.8,
+          "default": 0,
+          "description": "Width reduction as a fraction. Positive narrows the low-v end."
+        },
+        "mirror": {"type":"boolean","default":false,"description":"Add a second cut across u=0.5."},
+        "lip_radius": {"type":"number","minimum":0,"description":"Nominal roundover radius in metres. Below half the shell depth."}
+      },
+      "if": {"required":["depth"],"properties":{"depth":{"exclusiveMinimum":0}}},
+      "then": {"required":["transition"],"properties":{"transition":{"exclusiveMinimum":0}}}
+    },
+    "sampledGrid": {"type":"array","minItems":2,"items":{"type":"array","minItems":2,"items":{"$ref":"#/$defs/vec3"}}},
+    "fairSheet": {
+      "type":"object","additionalProperties":false,"required":["fair_network","sheet"],
+      "properties":{
+        "sheet":{"type":"integer","minimum":0,"maximum":63,"description":"Zero-based sheet to use from the joint solution."},
+        "fair_network":{"type":"object","additionalProperties":false,"required":["grids"],
+          "properties":{
+            "grids":{"type":"array","minItems":1,"maxItems":64,"items":{"$ref":"#/$defs/sampledGrid"}},
+            "links":{"type":"array","maxItems":128,"items":{"type":"array","minItems":4,"maxItems":5,
+              "prefixItems":[{"type":"integer","minimum":0},{"enum":["front","rear","left","right"]},
+                {"type":"integer","minimum":0},{"enum":["front","rear","left","right"]},{"type":"boolean"}]}},
+            "passes":{"type":"integer","minimum":1,"maximum":256,"default":30},
+            "strength":{"type":"number","exclusiveMinimum":0,"maximum":1,"default":0.56},
+            "pins":{"type":"array","items":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"integer","minimum":0}}},
+            "weights":{"type":"array","items":{"type":"array","items":{"type":"array","items":{"$ref":"#/$defs/factor"}}}},
+            "mirror":{"type":"boolean","default":false},
+            "bending":{"$ref":"#/$defs/factor","default":0},
+            "tangency":{"oneOf":[{"$ref":"#/$defs/factor"},{"type":"array","minItems":1,"maxItems":128,"items":{"$ref":"#/$defs/factor"}}]},
+            "align":{"type":"boolean","default":false},
+            "tolerance":{"$ref":"#/$defs/nonnegative","default":0}
+          }
+        }
+      }
+    },
+    "patchJoin": {
+      "type":"object","additionalProperties":false,"required":["edge","target"],
+      "if":{"required":["width"]},
+      "then":{"properties":{
+        "continuity":{"enum":["G1","G2","g1","g2"]},
+        "gap":{"const":0},
+        "sharp":{"const":false}
+      }},
+      "properties":{
+        "edge":{"enum":["front","rear","left","right"]},
+        "target":{"type":"string","pattern":"^[A-Za-z0-9_-]+(\\[[0-9]+\\])?\\.(front|rear|left|right)$"},
+        "continuity":{"enum":["G0","G1","G2","g0","g1","g2"],"default":"G1"},
+        "gap":{"$ref":"#/$defs/nonnegative"},
+        "sharp":{"type":"boolean","default":false},
+        "width":{"$ref":"#/$defs/patchPositiveTrack","description":"Reach in metres for a smooth zero-gap transition, as one width or 2–128 widths along the receiving edge."},
+        "enforce":{"type":"boolean","description":"Require measured continuity on the final skin. Defaults to true for curve networks and joins with a width."},
+        "angle":{"type":"number","minimum":0,"maximum":180,"default":1,"description":"Maximum sampled tangent mismatch in degrees."},
+        "curvature":{"type":"number","minimum":0,"default":0.5,"description":"Maximum sampled cross-edge curvature vector difference per metre."},
+        "span":{"$ref":"#/$defs/patchUv"}
+      }
+    },
+    "patchLock": {
+      "type":"object","additionalProperties":false,"required":["path","width"],
+      "properties":{
+        "path":{"type":"array","minItems":2,"maxItems":64,"items":{"$ref":"#/$defs/patchUv"}},
+        "width":{"$ref":"#/$defs/length"},
+        "metric":{"type":"boolean","default":false}
+      }
+    },
+    "patchScreen": {
+      "type":"object","additionalProperties":false,"required":["error","distances","height","fov"],
+      "properties":{
+        "error":{"type":"number","exclusiveMinimum":0},
+        "distances":{"type":"array","minItems":3,"maxItems":3,"items":{"$ref":"#/$defs/length"}},
+        "height":{"type":"integer","minimum":1},
+        "fov":{"type":"number","exclusiveMinimum":0,"exclusiveMaximum":180}
+      }
+    },
+    "patchEdge": {"type":"array","minItems":2,"maxItems":128,"items":{"$ref":"#/$defs/vec3"}},
+    "patchUv": {"type":"array","minItems":2,"maxItems":2,"items":{"$ref":"#/$defs/factor"}},
+    "patchFeature": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "inflate": {"$ref":"#/$defs/patchRaise"},
+        "bulge": {"$ref":"#/$defs/patchRaise"},
+        "emboss": {"$ref":"#/$defs/patchRaise"},
+        "depress": {"$ref":"#/$defs/patchLower"},
+        "inset": {"$ref":"#/$defs/patchLower"},
+        "shoulder": {"$ref":"#/$defs/patchShoulder"},
+        "section_profile": {"$ref":"#/$defs/patchSectionProfile"},
+        "roll_edge": {
+          "type":"object","additionalProperties":false,"required":["edge","toward","radius"],
+          "properties":{
+            "edge":{"enum":["front","rear","left","right"]},
+            "toward":{"$ref":"#/$defs/vec3","not":{"const":[0,0,0]}},
+            "radius":{"$ref":"#/$defs/patchPositiveTrack","description":"Circular radius in metres per cross-section. Use one value or 2–128 keys along the edge."}
+          }
+        },
+        "turn_edge": {
+          "type":"object","additionalProperties":false,"required":["edge","toward","width"],
+          "properties":{
+            "edge":{"enum":["front","rear","left","right"]},
+            "toward":{"$ref":"#/$defs/vec3","not":{"const":[0,0,0]},"description":"Desired outward tangent direction at the edge."},
+            "width":{"$ref":"#/$defs/patchPositiveTrack","description":"Width of the turn in metres projected perpendicular to back. Use a scalar or 2–128 keys along the edge."},
+            "setback":{"$ref":"#/$defs/patchTrack","default":0,"description":"Shift the endpoint along normalized toward, in metres. Use a scalar or 2–128 keys along the edge."}
+          }
+        },
+        "ridge": {"$ref":"#/$defs/patchRidge"},
+        "groove": {"$ref":"#/$defs/patchGroove"},
+        "crease": {"$ref":"#/$defs/patchGroove"},
+        "pinch": {"$ref":"#/$defs/patchPinch"},
+        "crown": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["height"],
+          "properties": {"height":{"$ref":"#/$defs/length"}}
+        }
+      }
+    },
+    "patchRegion": {
+      "type": "object",
+      "required": ["center","radii"],
+      "properties": {
+        "center": {"$ref":"#/$defs/patchUv"},
+        "radii": {"type":"array","minItems":2,"maxItems":2,"items":{"$ref":"#/$defs/length"}},
+        "falloff": {"type":"number","exclusiveMinimum":0,"maximum":1},
+        "mirror": {"type":"boolean"}
+      }
+    },
+    "patchRaise": {
+      "$ref": "#/$defs/patchRegion",
+      "unevaluatedProperties": false,
+      "required": ["height"],
+      "properties": {"height":{"$ref":"#/$defs/length"}}
+    },
+    "patchLower": {
+      "$ref": "#/$defs/patchRegion",
+      "unevaluatedProperties": false,
+      "required": ["depth"],
+      "properties": {"depth":{"$ref":"#/$defs/length"}}
+    },
+    "patchTrack": {
+      "oneOf": [
+        {"$ref":"#/$defs/nonnegative"},
+        {"type":"array","minItems":2,"maxItems":128,"items":{"$ref":"#/$defs/nonnegative"}}
+      ]
+    },
+    "patchSignedTrack": {
+      "description":"A signed constant or evenly spaced keys along the station axis.",
+      "oneOf":[{"type":"number"},{"type":"array","minItems":2,"maxItems":128,"items":{"type":"number"}}]
+    },
+    "patchPositiveTrack": {
+      "oneOf":[{"$ref":"#/$defs/length"},{"type":"array","minItems":2,"maxItems":128,"items":{"$ref":"#/$defs/length"}}]
+    },
+    "patchSectionGuide": {
+      "type":"object","required":["path"],
+      "properties":{
+        "path":{
+          "type":"array","minItems":2,"maxItems":128,"items":{"$ref":"#/$defs/patchUv"},
+          "description":"Shape-preserving guide through UV points. Stations on the selected axis must increase strictly from 0 to 1."
+        },
+        "axis":{"enum":["u","v"],"default":"v","description":"Axis that advances along the guide."},
+        "side":{"enum":["left","right"],"default":"right","description":"Right measures positive distance toward increasing cross-axis coordinates. Left reverses it."}
+      },
+      "if":{"required":["axis"],"properties":{"axis":{"const":"u"}}},
+      "then":{"properties":{"path":{
+        "prefixItems":[{"prefixItems":[{"const":0}]}],
+        "items":{"prefixItems":[{"exclusiveMinimum":0}]},
+        "contains":{"prefixItems":[{"const":1}]},"maxContains":1
+      }}},
+      "else":{"properties":{"path":{
+        "prefixItems":[{"prefixItems":[{},{"const":0}]}],
+        "items":{"prefixItems":[{},{"exclusiveMinimum":0}]},
+        "contains":{"prefixItems":[{},{"const":1}]},"maxContains":1
+      }}}
+    },
+    "patchShoulder": {
+      "$ref":"#/$defs/patchSectionGuide","unevaluatedProperties":false,
+      "description":"Transition between two sides of the skin with a persistent signed height change.",
+      "required":["height","width"],
+      "properties":{
+        "height":{"$ref":"#/$defs/patchSignedTrack","description":"Signed rise in metres."},
+        "width":{"$ref":"#/$defs/patchPositiveTrack","description":"Full transition width in projected metres."},
+        "round":{"type":"number","minimum":0,"maximum":0.5,"default":0.25,"description":"Fraction of width rounded at each end of the ramp."},
+        "inner_slope":{"$ref":"#/$defs/patchSignedTrack","description":"Inner section rise per unit signed distance. Omit to follow the skin."},
+        "outer_slope":{"$ref":"#/$defs/patchSignedTrack","description":"Outer section rise per unit signed distance. Omit to follow the skin."}
+      }
+    },
+    "patchSectionProfile": {
+      "$ref":"#/$defs/patchSectionGuide","unevaluatedProperties":false,
+      "required":["profile"],
+      "properties":{
+        "profile":{
+          "type":"array","minItems":2,"maxItems":128,"items":{"$ref":"#/$defs/vec2"},
+          "description":"Pairs of signed distance and offset in metres. Distances must increase strictly and at least two offsets must differ. The endpoint offsets persist beyond the profile."
+        },
+        "scale":{"$ref":"#/$defs/patchSignedTrack","default":1,"description":"Signed multiplier of offsets only."}
+      }
+    },
+    "patchStroke": {
+      "type": "object",
+      "required": ["path","width"],
+      "properties": {
+        "path": {"type":"array","minItems":2,"maxItems":64,"items":{"$ref":"#/$defs/patchUv"}},
+        "width":{"$ref":"#/$defs/patchPositiveTrack"},
+        "metric": {"type":"boolean","default":false},
+        "until_lod": {"type":"integer","minimum":0,"maximum":2},
+        "sharpness": {"$ref":"#/$defs/factor"},
+        "mirror": {"type":"boolean"}
+      }
+    },
+    "patchRidge": {
+      "$ref": "#/$defs/patchStroke",
+      "unevaluatedProperties": false,
+      "required": ["height"],
+      "properties": {"height":{"$ref":"#/$defs/patchTrack"}}
+    },
+    "patchGroove": {
+      "$ref": "#/$defs/patchStroke",
+      "unevaluatedProperties": false,
+      "required": ["depth"],
+      "properties": {"depth":{"$ref":"#/$defs/patchTrack"}}
+    },
+    "patchPinch": {
+      "$ref": "#/$defs/patchStroke",
+      "unevaluatedProperties": false,
+      "required": ["amount"],
+      "properties": {
+        "amount": {
+          "oneOf": [
+            {"type":"number","minimum":0,"exclusiveMaximum":1},
+            {"type":"array","minItems":2,"maxItems":128,"items":{"type":"number","minimum":0,"exclusiveMaximum":1}}
+          ]
+        }
+      }
+    },
+    "modifier": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sculpt": {
+          "type":"object","additionalProperties":false,
+          "required":["center","radius","delta"],
+          "properties":{
+            "center":{"$ref":"#/$defs/vec3"},
+            "radius":{"oneOf":[{"$ref":"#/$defs/length"},{"type":"array","minItems":3,"maxItems":3,"items":{"$ref":"#/$defs/length"}}]},
+            "delta":{"$ref":"#/$defs/vec3"},
+            "hardness":{"type":"number","minimum":0,"exclusiveMaximum":1,"default":0},
+            "samples":{"type":"integer","minimum":1,"maximum":16,"description":"Local edge samples per brush radius before deformation."}
+          }
+        },
+        "subdivide": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"levels":{"type":"integer","minimum":1,"maximum":6},"crease":{"type":"number","minimum":0,"maximum":180}}
+        },
+        "refine": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"levels":{"type":"integer","minimum":1,"maximum":6}}
+        },
+        "conform": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["target"],
+          "properties": {
+            "target": {"type":"string"},
+            "offset": {"type":"number"},
+            "direction": {"$ref":"#/$defs/vec3"},
+            "strength": {"$ref":"#/$defs/factor"}
+          }
+        },
+        "dish": {
+          "description":"Signed cylindrical sag on a flat local +Y crown, positive downward. Skirt is the protected height from the base.",
+          "type":"object","additionalProperties":false,"required":["depth"],
+          "properties":{
+            "depth":{"type":"number"},
+            "axis":{"enum":["x","z"],"default":"x"},
+            "skirt":{"$ref":"#/$defs/nonnegative"},
+            "tolerance":{"$ref":"#/$defs/length","default":0.000015}
+          }
+        },
+        "bend": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["angle"],
+          "properties": {
+            "angle": {"type":"number"},
+            "pivot": {"enum":["start","center"],"default":"start"},
+            "axis": {"enum":["x","y","z"]},
+            "region": {"type":"array","minItems":2,"maxItems":2,"items":{"$ref":"#/$defs/factor"}},
+            "falloff": {"$ref":"#/$defs/factor"}
+          }
+        },
+        "twist": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["angle"],
+          "properties": {
+            "angle": {"type":"number"},
+            "axis": {"enum":["x","y","z"]},
+            "region": {"type":"array","minItems":2,"maxItems":2,"items":{"$ref":"#/$defs/factor"}},
+            "falloff": {"$ref":"#/$defs/factor"}
+          }
+        },
+        "taper": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["amount"],
+          "properties": {
+            "amount": {"type":"number","minimum":0,"exclusiveMaximum":1},
+            "axis": {"enum":["x","y","z"]},
+            "region": {"type":"array","minItems":2,"maxItems":2,"items":{"$ref":"#/$defs/factor"}},
+            "falloff": {"$ref":"#/$defs/factor"}
+          }
+        },
+        "flare": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["amount"],
+          "properties": {
+            "amount": {"$ref":"#/$defs/nonnegative"},
+            "axis": {"enum":["x","y","z"]},
+            "region": {"type":"array","minItems":2,"maxItems":2,"items":{"$ref":"#/$defs/factor"}},
+            "falloff": {"$ref":"#/$defs/factor"}
+          }
+        }
+      },
+      "minProperties": 1,
+      "maxProperties": 1
+    }
+  }
+}

@@ -1,0 +1,28 @@
+asset Network:
+    paint = material("#9D263F",0.24,clearcoat=0.9,clearcoat_roughness=0.12)
+    # Share intersections. Each family can carry independent detail between them.
+    crown = 155mm
+    width = 720mm
+    p00 = [0,20mm,550mm]
+    p10 = [300mm,18mm,530mm]
+    p20 = [610mm,10mm,470mm]
+    p01 = [0,123mm,10mm]
+    p11 = [340mm,127mm,0]
+    p21 = [width,108mm,-19mm]
+    p02 = [0,180mm,-500mm]
+    p12 = [350mm,184mm,-510mm]
+    p22 = [width+10mm,160mm,-535mm]
+
+    centre = [p00,[0,82mm,280mm],p01,[0,154mm,-246mm],p02]
+    crease = [p10,p11,p12]
+    outside = [p20,p21,p22]
+    nose = [p00,p10,p20]
+    axle = [p01,[171mm,118mm,5mm],p11,[541mm,crown,-9mm],p21]
+    cowl = [p02,p12,p22]
+
+    component body() = network_surface(
+        longitudinal=[centre,crease,outside], transverse=[nose,axle,cowl],
+        back=[0,-4mm,0], resolution=[80,64], continuity="G2"
+    ).material(paint)
+    bonnet = body().span([0,0],[0.5,1])
+    fender = body().span([0.5,0],[1,1]).join("left",bonnet.right,"G2")

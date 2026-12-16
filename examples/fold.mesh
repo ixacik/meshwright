@@ -1,0 +1,12 @@
+asset Fold:
+    paint = material("#88AABB",0.25)
+    deck = patch([
+        [[0,120mm,100mm],[300mm,120mm,100mm]],
+        [[0,120mm,-100mm],[300mm,120mm,-100mm]]],
+        [0,-3mm,0],resolution=[96,24])
+        .turn_edge("right",[0,-1,0],60mm,setback=60mm).material(paint)
+    side = patch([
+        [[300mm,60mm,100mm],[310mm,-140mm,100mm]],
+        [[300mm,60mm,-100mm],[310mm,-140mm,-100mm]]],
+        [-3mm,0,0],resolution=[96,24])
+        .flow("left",deck.right,30mm).material(paint)

@@ -1,0 +1,44 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+# Optional native codec for build --meshopt / --ktx2. Never fetched by a build.
+if [ -z "${MW_GLTFPACK:-}" ] && [ -x "$root/target/tools/gltfpack" ]; then
+    export MW_GLTFPACK="$root/target/tools/gltfpack"
+fi
+case "${1:-}" in
+    materials) shift; exec python3 "$root/scripts/materials.py" "$@" ;;
+    view|open) shift; set -- preview "$@" ;;
+esac
+# Skip Cargo startup on the edit/check loop. Use Cargo's actual input list,
+# including embedded guides, schema and fonts. Fall back for custom toolchains,
+# escaped paths, missing dependencies and nonstandard build locations.
+binary="$root/target/release/meshwright"
+current_release() {
+    [ -x "$binary" ] && [ -r "$binary.d" ] || return 1
+    [ -z "${MW_REBUILD:-}${CARGO_TARGET_DIR:-}${CARGO_BUILD_TARGET:-}${RUSTFLAGS:-}${CARGO_ENCODED_RUSTFLAGS:-}${RUSTC:-}" ] || return 1
+    IFS= read -r inputs < "$binary.d" || return 1
+    case "$inputs" in
+        *\\*) return 1 ;;
+        "$binary: "*) inputs=${inputs#*: } ;;
+        *) return 1 ;;
+    esac
+    [ -n "$inputs" ] || return 1
+    set -f
+    for input in "$root/Cargo.toml" "$root/Cargo.lock" $inputs; do
+        [ -f "$input" ] && [ "$binary" -nt "$input" ] || return 1
+    done
+    for config in "$root/.cargo/config.toml" "$root/.cargo/config" "$root/rust-toolchain" "$root/rust-toolchain.toml"; do
+        [ ! -e "$config" ] || return 1
+    done
+}
+case "${1:-}" in
+    live|preview)
+        if [ "${2:-}" != --stop ] && ! current_release; then
+            cargo build --quiet --locked --release --manifest-path "$root/Cargo.toml"
+        fi
+        exec node "$root/viewer/web/server.mjs" "$@" ;;
+esac
+if current_release; then
+    exec "$binary" "$@"
+fi
+exec cargo run --quiet --locked --release --manifest-path "$root/Cargo.toml" -- "$@"

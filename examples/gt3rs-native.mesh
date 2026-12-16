@@ -1,0 +1,63 @@
+asset GT3RSNative:
+    include "materials/automotive.mesh"
+    segments = 64
+    triangle_budget = 1450000
+    twill = material("#FAFAFF",1,0.24,albedo_map="rs992/Fabric004_1K-PNG_Color.png",normal_map="rs992/Fabric004_1K-PNG_NormalGL.png",roughness_map="rs992/Fabric004_1K-PNG_Roughness.png",metallic_map="rs992/Fabric004_1K-PNG_Metalness.png",normal_scale=0.37,tile=[57mm,57mm],clearcoat=0.85,clearcoat_roughness=0.17,source="ambientCG Fabric004 CC0")
+    steel009 = material("#999B9F",0.86,0.85,normal_map="rs992/Metal009_1K-PNG_NormalGL.png",roughness_map="rs992/Metal009_1K-PNG_Roughness.png",metallic_map="rs992/Metal009_1K-PNG_Metalness.png",normal_scale=0.36,tile=[370mm,370mm],anisotropy=0.38,source="ambientCG Metal009 CC0")
+    graphite = material("#FAFAFA",0.85,0.54,albedo_map="rs992/Metal009_1K-PNG_Color.png",normal_map="rs992/Metal009_1K-PNG_NormalGL.png",roughness_map="rs992/Metal009_1K-PNG_Roughness.png",normal_scale=0.3,tile=[170mm,170mm],source="ambientCG Metal009 CC0")
+    fins = material("#08080A",0.56,0.19,size=[36mm,36mm],resolution=256,padding=0)
+        .mask("radiator",rect=[[0.4,0.001],[0.61,0.999]],repeat=[6,1],color="#292C30",height=0.6mm)
+        .mask("crossbars",rect=[[0.001,0.425],[0.999,0.56]],repeat=[1,3],color="#393A3D",height=1mm)
+    duct_carbon = material("#17181C",0.48,0.12,finish="carbon_fiber",normal_scale=0.25,tile=[110mm,110mm],clearcoat=0.17,clearcoat_roughness=0.34)
+    intake_mesh = material("#08090B",0.7,0.12,size=[225mm,255mm],resolution=512,padding=0)
+        .mask("vertical",rect=[[0.43,0.001],[0.57,0.999]],repeat=[21,1],color="#26262A",height=0.8mm)
+        .mask("ties",rect=[[0.001,0.455],[0.999,0.545]],repeat=[1,15],color="#222328",height=0.75mm)
+    satin = material("#24252A",0.31,0.25,clearcoat=0.57,clearcoat_roughness=0.21)
+    chalk = material("#F2F1EE",0.26,0.06,finish="paint",grain=0.018,normal_scale=0.13,clearcoat=1,clearcoat_roughness=0.105,tile=[65mm,65mm],orange_peel=0.08)
+    carmine = material("#DA2029",0.26,0.36,clearcoat=0.94,clearcoat_roughness=0.17)
+    ink = material("#07090C",0.88)
+    glass = material("#101820",0.105,0.30,clearcoat=1,clearcoat_roughness=0.045)
+    piano = material("#111114",0.21,0.23,clearcoat=0.85,clearcoat_roughness=0.14)
+    meshblack = material("#1B1C1F",0.47,0.45)
+    darkalloy = material("#44444A",0.28,0.82)
+    rubber004 = material("#DAD6CB",0.96,0,albedo_map="rs992/Rubber004_1K-PNG_Color.png",normal_map="rs992/Rubber004_1K-PNG_NormalGL.png",roughness_map="rs992/Rubber004_1K-PNG_Roughness.png",normal_scale=0.19,tile=[350mm,350mm],source="ambientCG Rubber004 CC0")
+    ruby = material("#8F0014",0.19,0.18,clearcoat=1)
+    redled = material("#FC1024",0.23,emissive="#F80616")
+    drl = material("#E0F4FF",0.17,emissive="#DDEEFF")
+    projector = material("#375073",0.085,0.58,clearcoat=1)
+    brass = material("#D5A344",0.28,0.74)
+    amber = material("#D45605",0.28,0.35,size=[32mm,160mm],resolution=512,padding=0)
+        .mask("reflectors",rect=[[0.06,0.08],[0.94,0.89]],repeat=[5,32],color="#FF950E",height=0.6mm,emissive="#802701")
+        .mask("guide",path=[[0.30,0.09],[0.44,0.52],[0.55,0.91]],width=2.2mm,color="#FFB232",height=0.6mm,emissive="#CD5502")
+    # Five local glyph contours. Use the same artwork on both doors and the plate.
+    glyphs = [
+        svg_path("M98 76 52 76 37 71 27 58 26 35 35 25 72 25 72 40 48 40 48 59 99 59 99 15 87 4 73 0 24 0 7 8 0 23 0 68 12 87 34 98 98 98Z"),
+        svg_path("M0 98 94 98 94 74 61 74 61 0 32 0 32 74 0 74Z"),
+        svg_path("M0 98 77 98 93 91 98 79 98 65 89 51 98 43 98 20 90 7 76 0 0 0 0 23 63 23 69 29 69 36 62 41 25 41 25 60 63 60 69 65 69 71 63 76 0 76Z"),
+        svg_path("M0 0 0 98 76 98 90 92 98 81 98 59 89 47 67 38 101 0 66 0 31 41 31 57 63 57 69 62 69 70 63 75 27 75 27 0Z"),
+        svg_path("M98 98 22 98 8 92 0 80 0 59 8 47 23 41 66 41 71 36 71 28 66 23 0 23 0 0 77 0 93 8 99 20 99 42 89 55 75 60 32 60 27 65 27 71 32 76 98 76Z")]
+    glyph_origins = [0,105,203,331,438]
+    fn glyph(i,j) = [glyph_origins[i]+glyphs[i][j][0]+0.47*glyphs[i][j][1],glyphs[i][j][1]]
+    fn plate_pt(j,i) = [0.24,0.245]+glyph(i,j)*[0.00092,0.0052]
+    fn plate_letter(i) = sample(plate_pt,0,len(glyphs[i])-1,len(glyphs[i])-1,i)
+    showplate = material("#EEEFED",0.35,size=[507mm,106mm],resolution=1024)
+        .polygons("text",polygon=sample(plate_letter,0,4,4),color="#15171B")
+    fn xyz(x,y,s) = [x*1mm,y*1mm,(2286-s)*1mm]
+    fn sq(x) = x*x
+    body_lod = [0,0.55mm,1.8mm]
+    shoulder_width = 945
+    lamp_station = 320
+    blade_count = 3
+    component skin(rows,back,m) = panel(rows,back*1mm,lod_error=body_lod).material(m)
+    include "rs992/glazing.mesh"
+    include "rs992/coach.mesh"
+    include "rs992/flanks.mesh"
+    include "rs992/mirrors.mesh"
+    include "rs992/running.mesh"
+    include "rs992/wing.mesh"
+    include "rs992/liners.mesh"
+    include "rs992/spats.mesh"
+    include "rs992/screen.mesh"
+    include "rs992/tail.mesh"
+    include "rs992/fascia.mesh"
+    include "rs992/optics.mesh"

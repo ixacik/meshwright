@@ -1,0 +1,46 @@
+asset StudioRadio:
+    include "materials/factory.mesh"
+    segments = 48
+    walnut = material("#805030",0.48,tile=[320mm,180mm],resolution=512)
+        .wood(species="walnut",grain=0.36,variation=0.28)
+        .varnish(roughness=0.28,strength=0.58,variation=0.25)
+    ivory = material("#F0E7D1",0.39)
+    dial = material("#164747",0.31,clearcoat=0.9,clearcoat_roughness=0.12)
+    opening = [[115mm,-47mm],[16mm,16mm],0,0.8mm]
+    cabinet = plate([310mm,165mm,19mm],112mm,plane="xy",cuts=[opening],bevel=4mm)
+        .offset(0,94mm,-56mm).shading("machined").material(walnut).uv("box")
+    fascia = plate([289mm,145mm,12mm],4mm,plane="xy",cuts=[opening],bevel=1.2mm)
+        .offset(0,94mm,56mm).shading("machined").material(ivory)
+    window = plate([114mm,43mm,5mm],6mm,plane="xy",bevel=1mm).offset(71mm,128mm,60mm).material(dial)
+    speaker = cylinder(61mm,5mm).fillet(1mm).rotate(x=90deg)
+        .offset(-70mm,94mm,59mm).material(trim)
+    rim = ring(60mm,63mm,6mm,0.7mm).material(brass)
+        .rotate(x=90deg).offset(-70mm,94mm,60mm)
+    for i in range(18):
+        u = (i-8.5)*6mm
+        slat = box(2*sqrt(59mm*59mm-u*u),2.8mm,4mm,1.1mm).material(ivory)
+            .offset(-70mm,92.6mm+u,65mm)
+    lacquer = material("#BC3D19",0.26,clearcoat=0.8)
+    dialmarks = plate([110mm,39mm,5mm],1mm,plane="xy",bevel=0.3mm)
+        .offset(71mm,128mm,66mm).shading("machined").material(dial)
+        .label("88    92    96    100    104    108",at=[0.5,0.36],size=5mm,color="#FFEBC2")
+        .label("F M    /    M H z",at=[0.5,0.79],size=3mm,color="#F5C589")
+    for j in range(41):
+        tick = box(0.5mm,3mm,0.4mm).offset(21mm+j*2.5mm,123mm,67.1mm).material(ivory)
+    pointer = box(1.3mm,24mm,1mm,0.24mm).offset(84mm,116mm,67.6mm).material(lacquer)
+    for x in [36mm,82mm]:
+        bezel = cylinder(19mm,4mm,0.7mm).offset(x,72mm,60mm).rotate(x=90deg).material(brass)
+        knob = cylinder(16mm,15mm,1.5mm).offset(x,72mm,64mm).rotate(x=90deg).material(trim)
+        index = box(1.5mm,9mm,0.9mm,0.4mm).offset(x,77mm,79mm).material(ivory)
+    port = ring(8mm,11mm,2mm,0.45mm).rotate(x=90deg).offset(115mm,47mm,60mm).material(brass)
+    badge = plate([68mm,12mm,2mm],1.2mm,plane="xy",bevel=0.4mm)
+        .offset(56mm,39mm,60mm).material(brass).label("S T U D I O    /    6 2",size=4mm,color="#193239")
+    for k in [-1,1]:
+        foot = box(44mm,11.5mm,84mm,3mm).offset(x=k*108mm).material(black)
+        base = box(26mm,5mm,33mm,2mm).offset(k*88mm,176.5mm,0).material(brass)
+    path_points = [[-88mm,181mm,0],[-81mm,213mm,0],[-60mm,220mm,0],
+        [0,222mm,0],[60mm,220mm,0],[81mm,213mm,0],[88mm,181mm,0]]
+    strap = profile_sweep(path_points,[[0,[22mm,12mm,4mm]],
+        [0.35,[27mm,16mm,6mm]],[0.65,[27mm,16mm,6mm]],[1,[22mm,12mm,4mm]]],up=[0,0,1])
+        .sculpt([0,214mm,0],[50mm,8mm,18mm],[0,2.4mm,0],samples=3)
+        .material(trim).uv("box")

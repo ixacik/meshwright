@@ -1,0 +1,54 @@
+# Integrate the rake once. The slope decreases along the whole glasshouse.
+rake = [[1200,0.665],[1550,0.585],[1780,0.508],[1960,0.343],[2120,0.142],[2310,0.017],
+        [2480,-0.057],[2710,-0.135],[2900,-0.19],[3300,-0.26],[3700,-0.305],[4050,-0.337],[4300,-0.36]]
+fn crown(z,x) = 1282+slope_integral(rake,2350,z)-0.000145*x*x
+fn window_side(s,y) = 759-0.385*(y-860)-0.000257*sq(y-860)-0.000038*sq(s-2340)+104*smoothstep(3380,4140,s)
+fn rake_shift(z) = 151*(1-smoothstep(1300,2130,z))-128*smoothstep(2870,4110,z)
+fn flank_z(z) = z+rake_shift(z)
+fn rail_guess(z,x) = window_side(z,crown(z,x))
+fn rail_fit(z,x) = rail_guess(z,rail_guess(z,rail_guess(z,rail_guess(z,x))))
+fn rail_station(z) = [z,rail_fit(z,rail_fit(z,640))]
+car_rail = sample(rail_station,1200,4200,100)
+fn roof_width(s) = pchip(car_rail,s)
+fn roof_point(s,x,h) = xyz(x,crown(s,x)+h,s)
+fn glass_pt(z,t,h) = roof_point(z+t*t*rake_shift(z),t*roof_width(flank_z(z)),h)
+fn pane(u,v,a,b) = glass_pt(mix(a,b,v),2*u-1,0)
+windshield = panel(grid_sample(pane,64,72,1220,2010),[0,-6mm,0],lod_error=body_lod).material(glass)
+roof = panel(grid_sample(pane,64,72,2010,2890),[0,-6mm,0],lod_error=body_lod).material(chalk)
+backlight = panel(grid_sample(pane,64,72,2890,3890),[0,-6mm,0],lod_error=body_lod).material(glass)
+shroud = panel(grid_sample(pane,64,26,3890,4210),[0,-6mm,0],lod_error=body_lod).material(chalk)
+fn frit(u,v,a) = glass_pt(a+26*v,2*u-1,2)
+for a in [1230,1984,2890,3864]:
+    band = panel(grid_sample(frit,64,1,a),[0,-3mm,0]).material(piano)
+fn pillar_top(s) = crown(s,roof_width(s))
+fn window_pt(s,y,d) = xyz(window_side(s,y)+d,y,s)
+fn pillar_pt(u,v) = window_pt(flank_z(v),mix(pillar_top(flank_z(v)),773,u),0)
+fn pillar_grid(u,v) = pillar_pt(u,1220+2990*v)
+# Keep the reveal close to the descending roof. Lift the belt clear of the rear shoulder.
+fn daylight_top(s,m) = pillar_top(s)-23-0.000020*sq(max(0,s-2490))-m
+fn daylight_base(s,m) = 860+(s-1490)*0.023+0.000013*sq(max(0,s-1740))+m
+# The upper rail takes 72% of the turn, leaving a short vertical land at the tip.
+# Sample the last 16 rows by angle to avoid folding triangles at the tangent.
+quarter_return = 102
+fn end_arc(z,b) = 1-sqrt(max(0,1-sq(clamp((z-b+quarter_return)/quarter_return,0,1))))
+fn cutback(s,m) = (daylight_top(s,m)-daylight_base(s,m))-5.8
+fn daylight(s,u,m,d,r) = window_pt(s,mix(daylight_top(s,m),daylight_base(s,m),u)+r*(u-0.72),d)
+fn quarter_pt(u,z,b,m,d) = daylight(flank_z(z),u,m,d,end_arc(z,b)*cutback(flank_z(b),m))
+fn win_z(v,a,b) = mix(a,b-quarter_return,min(1,v*106/90))+quarter_return*sin(90*max(0,(v*106-90)/16))
+fn quarter_grid(u,v,a,b,m,d) = quarter_pt(u,win_z(v,a,b),b,m,d)
+fn post_pt(u,v) = daylight(flank_z(2660+90*v-87*u),u,2,10,0)
+fn seal_pt(u,v,a,b,w) = glass_pt(mix(a,b,v),mix(w,1,u),3)
+fn strake_pt(u,v) = glass_pt(2410+540*v,0.793+0.019*u,4+31*pow(max(0,sin(180*v)),0.45))
+fn wiper(u,v) = roof_point(1347+128*u*u+12*v,30+580*u,11)
+fn wiper_arm(u,v) = roof_point(1410-43*u+14*v,567-301*u,17)
+mirror(x):
+    pillar = panel(grid_sample(pillar_grid,15,106),[-7mm,0,0],lod_error=body_lod).material(chalk)
+    outline = panel(grid_sample(quarter_grid,10,106,1348,3475,0,4),[-5mm,0,0],lod_error=body_lod).material(seal_rubber)
+    glazing = panel(grid_sample(quarter_grid,10,106,1400,3447,13,7),[-5mm,0,0],lod_error=body_lod).material(glass)
+    post = panel(grid_sample(post_pt,12,5),[-5mm,0,0]).material(piano)
+    for a,b,w in [[1220,2010,0.955],[2010,2890,0.991],[2890,3890,0.955]]:
+        reveal = panel(grid_sample(seal_pt,2,38,a,b,w),[0,-5mm,0]).material(piano)
+    strake = panel(grid_sample(strake_pt,1,28),[0,-35mm,0]).material(twill)
+    wipe = panel(grid_sample(wiper,29,1),[0,-12mm,0]).material(seal_rubber)
+    arm = panel(grid_sample(wiper_arm,16,1),[0,-13mm,0]).material(piano)
+    knuckle = cylinder(13mm,34mm,2mm).offset(roof_point(1410,563,-10)).material(meshblack).detail()

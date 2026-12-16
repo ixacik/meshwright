@@ -1,0 +1,23 @@
+# Sections normal to travel. The broadest section sits just behind the button hinge.
+mouse_cream = material("#d4cdb6",0.31,finish="molded",grain=0.034,normal_scale=0.12,tile=[39mm,39mm],clearcoat=0.27,clearcoat_roughness=0.26)
+fn arch(w,h) = mirror2(path([0,0],[0.94*w,0],bezier([[0.94*w,0],[w,0],[w,-0.025*h],[w,-0.075*h]],steps=4),
+    bezier([[w,-0.075*h],[w,-0.71*h],[0.59*w,-h],[0,-h]],steps=14)),"x",join=true)
+fn shell_row(z,w,h) = [z*1mm,arch(w*1mm,h*1mm)]
+component pointer():
+    foot = loft([[0.85mm,53mm,85mm,26mm],[1.6mm,56mm,89mm,27mm],[4.3mm,60mm,94mm,29.3mm],
+        [10.5mm,62mm,98mm,30mm],[13.2mm,62mm,98mm,30mm],[13.7mm,61mm,97mm,30mm]],smooth=true).material(base_abs)
+    joint = loft([[13.6mm,60mm,96mm,29mm],[14.5mm,60mm,96mm,29mm]]).material(slot_abs)
+    palm = profile_loft([shell_row(-6.7,30.9,17.2),shell_row(-6,31.2,17.45),shell_row(5,32.15,18.75),
+        shell_row(14,32.4,19.1),shell_row(23,31.6,18.65),shell_row(32,28.9,17.2),shell_row(40,24.5,14.4),
+        shell_row(46,18.3,10.7),shell_row(49,12.6,7.3),shell_row(50.7,6.6,4.2),shell_row(51.25,2.4,1.53),
+        shell_row(51.3,0.65,0.45)],smooth=true).rotate(x=90deg).offset(y=14.32mm).material(mouse_cream)
+    click = profile_loft([shell_row(-50,1,0.36),shell_row(-49.6,6.1,2.5),shell_row(-48,12.5,5),
+        shell_row(-45,18.9,7),shell_row(-39,24.6,9.3),shell_row(-32,27.7,11.4),shell_row(-22,29.55,14.2),
+        shell_row(-12,30.6,16.56),shell_row(-8,31,17.31),shell_row(-7.3,30.83,17.16)],smooth=true)
+        .rotate(x=90deg).offset(y=14.32mm).material(mouse_cream)
+    split = profile_loft([shell_row(-8,30.45,16.84),shell_row(-6,30.45,16.84)]).rotate(x=90deg).offset(y=14.32mm).material(slot_abs)
+    retainer = ring(12mm,18.2mm,1.34mm,0.27mm).material(base_abs).offset(y=0.24mm)
+    tracker = cylinder(11.9mm,1.24mm,0.28mm).material(slot_abs)
+    for z in [-32mm,32mm]:
+        skate = box(27mm,1.4mm,5mm,0.6mm).material(slot_abs).offset(z=z)
+    boot = cylinder(3.43mm,11mm,0.61mm).material(base_abs).offset(0,13mm,-45mm).rotate(x=-90deg)

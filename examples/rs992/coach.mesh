@@ -1,0 +1,90 @@
+# Design sections in mm from splitter. Belly, crest and tangent elevations share one width schedule.
+stations = [[55,886,502,532,490],[190,893,563,609,556],[400,904,634,724,643],[630,928,707,799,720],
+    [900,shoulder_width,775,847,776],[1110,939,816,854,779],[1410,899,856,851,755],
+    [1660,882,866,848,736],[2120,870,865,855,732],[2500,880,873,869,747],
+    [2860,908,897,900,784],[3190,940,911,921,804],[3495,950,900,920,802],
+    [3810,939,882,897,774],[4140,918,850,858,752],[4370,902,826,829,742],[4510,883,805,804,720]]
+fn shift(s) = 350*pow(max(0,(1060-s)/1005),1.35)-288*pow(max(0,(s-3500)/1010),1.25)
+fn station_z(s,t) = s+shift(s)*(0.38*t*t+0.62*pow(t,7))
+fn station_residual(s,z) = s+shift(s)-z
+fn nominal(z) = solve_root(station_residual,55,4510,z)
+fn skin_table(s) = [s+shift(s),pchip(stations,s),pchip(stations,s,4),s]
+outer = sample(skin_table,55,4510,180)
+fn side_h(z) = pchip(outer,z,2)
+fn gauss(x) = exp(-x*x)
+fn indentation(z,d) = (1-0.84*gauss((z-982)/460)-0.82*gauss((z-3439)/520))*(0.00019*d*d+17*gauss((d-440)/115)+7*gauss((d-68)/43))
+fn roll(z,d) = pchip(outer,z)+3*(1-exp(-d/28))-indentation(z,d)-max(0,d-510)*0.12
+fn flank(z,y) = roll(z,max(0,side_h(z)-y))
+fn sill_h(z) = 154+46*smoothstep(3600,4222,z)
+fn side_xyz(z,y,d) = xyz(flank(z,y)+d,y,z)
+fn cross_h(t,c,h,y) = pchip([[0,c],[0.35,c-4],[0.56,c-13],[0.67,c-9+(h-c)*0.19],[0.807,h-4],[0.863,h],[0.912,h-6],[0.958,mix(h,y,0.24)],[0.988,mix(h,y,0.54)],[1,y]],t)
+fn front_h(t,c,h,y) = pchip([[0,c],[0.33,c-5],[0.51,c-10],[0.59,c-4+0.09*(h-c)],[0.705,c+0.56*(h-c)],[0.806,h-4],[0.865,h],[0.923,h-0.084*(h-y)],[0.966,h-0.29*(h-y)],[0.991,h-0.62*(h-y)],[1,y]],t)
+fn deck_h(s,t,c,h,y) = mix(front_h(t,c,h,y),cross_h(t,c,h,y),smoothstep(875,1100,s))+68*sq(smoothstep(4160,4465,s))*smoothstep(0.95,0.69,t)
+fn deck(s,t) = xyz(t*pchip(stations,s),deck_h(s,t,pchip(stations,s,2),pchip(stations,s,3),pchip(stations,s,4)),station_z(s,t))
+fn station_t(u) = interp([[0,0],[59,59/60],[60,0.991],[61,0.997],[62,1]],u*62)
+arch_start = nominal(607)
+aft_start = nominal(3833)
+long_knot = [[0,55],[29,arch_start],[84,1100],[114,1474],[165,3600],[173,3713.05],[181,aft_start]]
+fn top_uv(u,v) = deck(interp(long_knot,v),station_t(u))
+fn fwd_grid(u,v) = top_uv(u,v*84)
+fn aft_grid(u,v) = deck(mix(4510,aft_start,v),station_t(u))
+fn mid_grid(u,v) = top_uv(u,84+97*v)
+bonnet = grid_sample(fwd_grid,62,84)
+trunk = grid_sample(aft_grid,62,42)
+fwd_profile = [[0,0],[32,-20],[62,-26],[101,-18],[142,8],[167,30],[310,34],[420,8]]
+aft_profile = [[0,0],[34,-9],[76,-15],[120,-4],[175,26],[212,29],[246,15],[268,-21],[480,-53],[650,-75]]
+fn zmm(p) = 2286-p[2]*1000
+fn ymm(p) = p[1]*1000
+fn wrap_front(t,v,p) = xyz(1000*p[0]+pow(t,6)*(flank(405,mix(490,135,v))-886),mix(ymm(p),135,v),zmm(p)+pchip(fwd_profile,v*(ymm(p)-135))*(1-pow(t,6)))
+fn wrap_tail(t,v,p) = xyz(1000*p[0]+pow(t,6)*(flank(4222,mix(720,200,v))-883),mix(ymm(p),200,v),zmm(p)+pchip(aft_profile,cross_h(t,805,804,720)-mix(ymm(p),200,v))*(1-pow(t,6)))
+fn bumper_grid(u,v) = wrap_front(station_t(u),v,grid_at(bonnet,u,0))
+fn valance_grid(u,v) = wrap_tail(station_t(u),v,grid_at(trunk,u,0))
+fn cheek_grid(u,v) = side_xyz(zmm(grid_at(bonnet,1,v)),mix(ymm(grid_at(bonnet,1,v)),135,u),0)
+fn quarter_grid_rear(u,v) = side_xyz(zmm(grid_at(trunk,1,v)),mix(ymm(grid_at(trunk,1,v)),sill_h(zmm(grid_at(trunk,1,v))),u),0)
+fascia = grid_sample(bumper_grid,62,29)
+valance_skin = grid_sample(valance_grid,62,29)
+cheek = grid_sample(cheek_grid,29,84)
+hip = grid_sample(quarter_grid_rear,29,42)
+fn nose_w(p) = smoothstep(1100,760,zmm(p))*smoothstep(135,203,ymm(p))
+fn tail_w(p) = smoothstep(3833,4033,zmm(p))*smoothstep(200,290,ymm(p))
+fn w0(u,v) = nose_w(grid_at(bonnet,u,v))
+fn w1(u,v) = nose_w(grid_at(fascia,u,v))
+fn w2(u,v) = nose_w(grid_at(cheek,u,v))
+fn w3(u,v) = tail_w(grid_at(trunk,u,v))
+fn w4(u,v) = tail_w(grid_at(valance_skin,u,v))
+fn w5(u,v) = tail_w(grid_at(hip,u,v))
+links = [[0,"front",1,"front"],[0,"right",2,"left"],[1,"right",2,"front"]]
+nose_net = fair_network([bonnet,fascia,cheek],links,passes=54,mirror=true,tangency=[0,0.15,0.15],
+    weights=[grid_sample(w0,62,84),grid_sample(w1,62,29),grid_sample(w2,29,84)])
+aft_net = fair_network([trunk,valance_skin,hip],links,passes=30,mirror=true,tangency=[0,0.15,0.15],
+    weights=[grid_sample(w3,62,42),grid_sample(w4,62,29),grid_sample(w5,29,42)])
+fore_flank = nose_net[2]
+aft_flank = aft_net[2]
+mid_skin = grid_sample(mid_grid,62,97)
+upper_rows = reflect_grid(cat(flip(slice(nose_net[1],1,30)),nose_net[0],slice(mid_skin,1,90)))
+tail_rows = reflect_grid(cat(slice(mid_skin,89,97),flip(aft_net[0]),slice(aft_net[1],1,30)))
+# Longitudinal stations map to the master skin before any cuts or louver patterns.
+skin_stations = [[55,0],[arch_start,29],[1100,84],[1474,114],[3600,165],[3713.05,173]]
+fn skin_v(s) = (29+interp(skin_stations,s))/202
+fn skin_u(t) = 0.5+sign(t)*interp([[0,0],[59/60,59],[0.991,60],[0.997,61],[1,62]],abs(t))/124
+fn on_deck(s,t,d) = grid_at(upper_rows,skin_u(t),skin_v(s))+[0,d*1mm,0]
+fn socket_uv(u,v) = [lamp_station+213*v-54*u,0.759+0.156*u+0.017*v]
+fn hood_uv(u,v) = [345+608*v+18*u*u,mix(0.098+0.047*v-0.012*sin(180*v),0.34+0.136*v+0.013*sin(180*v),u)]
+fn gill_uv(u,v) = [774+237*u+43*u*u+(261+14*u)*v,0.947-0.212*u+0.006*v]
+fn pocket(p,q) = [skin_u(q*p[1]),skin_v(p[0])]
+corners = [[0.02,0.04],[0.09,0.006],[0.38,0],[0.68,0],[0.91,0.006],[0.98,0.04],[1,0.15],[1,0.42],[1,0.73],[0.99,0.92],[0.94,0.99],[0.57,1],[0.18,1],[0.05,0.98],[0.008,0.91],[0,0.66],[0,0.38],[0,0.16]]
+fn lamp_path(a,q) = pocket(socket_uv(cos(a),sin(a)),q)
+fn hood_path(i,q) = pocket(hood_uv(corners[i][0],corners[i][1]),q)
+fn gill_path(i,q) = pocket(gill_uv(corners[i][0],corners[i][1]),q)
+upper_shell = panel(upper_rows,[0,-6mm,-4mm],lod_error=body_lod).material(chalk)
+    .region("port_lamp",path_sample(lamp_path,0,360,88,1),depth=68mm,lip=4mm,edge_radius=2mm,gasket=6mm,rim=chalk,seal=seal_rubber,wall=piano)
+    .region("star_lamp",path_sample(lamp_path,0,360,88,-1),depth=68mm,lip=4mm,edge_radius=2mm,gasket=6mm,rim=chalk,seal=seal_rubber,wall=piano)
+    .region("port_extractor",sample(hood_path,0,17,17,1),smooth=true,depth=103mm,lip=5mm,edge_radius=1.8mm,rim=satin,wall=meshblack,floor=intake_mesh)
+    .region("star_extractor",sample(hood_path,0,17,17,-1),smooth=true,depth=103mm,lip=5mm,edge_radius=1.8mm,rim=satin,wall=meshblack,floor=intake_mesh)
+    .region("port_wheel_vent",sample(gill_path,0,17,17,1),smooth=true,depth=30mm,lip=2.8mm,edge_radius=1.2mm,rim=piano,wall=satin,floor=ink)
+    .region("star_wheel_vent",sample(gill_path,0,17,17,-1),smooth=true,depth=30mm,lip=2.8mm,edge_radius=1.2mm,rim=piano,wall=satin,floor=ink)
+    .louvers("port_wheel_vent",blade_count,twill,corners=[0,5,9,13],span=[0.05,0.94],overlap=-0.27,thickness=4mm,drop=17mm,rise=19mm,camber=14mm,crown=10mm,sweep=5mm,margin=6mm,clearance=1mm,mounts=satin)
+    .louvers("star_wheel_vent",blade_count,twill,corners=[0,5,9,13],span=[0.05,0.94],overlap=-0.27,thickness=4mm,drop=17mm,rise=19mm,camber=14mm,crown=10mm,sweep=5mm,margin=6mm,clearance=1mm,mounts=satin)
+    .louvers("port_extractor",5,meshblack,corners=[0,5,9,13],span=[0.085,0.39],overlap=-0.54,thickness=5mm,drop=75mm,rise=25mm,camber=4mm,step=6mm,sweep=6mm,margin=5mm,clearance=1mm,mounts=meshblack)
+    .louvers("star_extractor",5,meshblack,corners=[0,5,9,13],span=[0.085,0.39],overlap=-0.54,thickness=5mm,drop=75mm,rise=25mm,camber=4mm,step=6mm,sweep=6mm,margin=5mm,clearance=1mm,mounts=meshblack)
+tail_deck = panel(tail_rows,[0,-8mm,4mm],lod_error=body_lod).material(chalk)

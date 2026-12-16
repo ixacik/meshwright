@@ -1,0 +1,66 @@
+asset Relay132:
+    include "materials/factory.mesh"
+    segments = 48
+    lightmap = 512
+    triangle_budget = 60000
+    radius = 110mm
+    length = 312mm
+    pitch = radius + 9mm
+    foot = 25mm
+
+    # Main casting and mounting feet
+    rail = box(385mm,foot,292mm,5mm).material(trim).uv("box",[5,5]).collision("box")
+    cradle = loft([
+        [0,308mm,212mm,20mm], [12mm,290mm,201mm,18mm],
+        [54mm,253mm,127mm,12mm], [83mm,231mm,125mm,11mm]
+    ], smooth=false).attach(rail.top).material(enamel).uv("box",[5,5])
+    studs = hex_head(13mm,10mm).attach(rail.top).radial(4,173mm,45deg)
+    feet = ring(9mm,17mm,2mm,0.6mm).attach(rail.top).radial(4,173mm,45deg).material(steel)
+    body = cylinder(radius,length).fillet(5mm).material(enamel).collision("cylinder")
+        .offset(-length/2,foot+139mm,0).rotate(z=-90deg).uv("wrap",[4,2])
+    fins = extrude([[-12mm,-3mm],[12mm,-1.7mm],[12mm,1.7mm],[-12mm,3mm]],length-10mm)
+        .attach(body.origin).offset(y=5mm).radial(36,pitch,5deg).material(enamel).uv("box",[6,6])
+    shoulder = ring(98mm,132mm,12mm,2mm).attach(body.top).offset(y=-6mm).material(trim).uv("box",[6,6])
+
+    # The nose is a series of concentric castings. A single clip turns shaft and key.
+    nose = revolve([
+        [126mm,0],[132mm,4mm],[132mm,21mm],[129mm,25mm],
+        [103mm,26mm],[99mm,29mm],[89mm,39mm],[68mm,51mm],[60mm,52mm]
+    ]).attach(shoulder.top).offset(y=-1mm).material(enamel).uv("box",[6,6]).collision("cylinder")
+    seam = ring(96mm,99mm,2mm,0.6mm).attach(nose.origin).offset(y=29mm).material(trim)
+    washers = ring(4mm,11mm,2mm,0.55mm).attach(nose.origin).offset(y=25mm)
+        .radial(8,116mm,22.5deg).material(trim).detail()
+    bolts = hex_head(8.7mm,9mm).attach(nose.origin).offset(y=25mm).radial(8,116mm,22.5deg)
+    bearing = cylinder(60mm,13mm,2mm).attach(nose.top).material(trim).uv("wrap",[2,1])
+    lip = ring(34mm,50mm,2mm,0.5mm).attach(bearing.top).material(steel)
+    seal = ring(25mm,36mm,7mm,1mm).attach(bearing.top).material(brass)
+    shaft = cylinder(25mm,105mm,1.5mm).attach(bearing.top).material(steel).uv("wrap").spin(45).collision("cylinder")
+    key = box(7mm,72mm,10mm,1mm).attach(shaft.origin).offset(-25mm,18mm,0).material(trim)
+
+    # Fan shroud, rear grille and central medallion
+    fan = revolve([[124mm,0],[132mm,6mm],[132mm,52mm],[129mm,64mm],
+                   [115mm,77mm],[105mm,78mm]],smooth=true)
+        .attach(body.bottom).offset(y=-6mm).material(enamel).uv("wrap",[5,1]).collision("cylinder")
+    band = ring(131mm,134mm,8mm,1mm).attach(fan.origin).offset(y=8mm).material(trim)
+    vent = cylinder(103mm,2mm).attach(fan.top).material(black)
+    grille = box(80mm,4mm,4mm,0.8mm).attach(vent.top).radial(24,60mm).material(trim).detail()
+    medallion = cylinder(27mm,8mm,2mm).attach(vent.top).material(trim)
+
+    # Terminal box, printed plate and cable
+    terminal = loft([[0,109mm,95mm,8mm],[23mm,145mm,124mm,12mm],
+                     [81mm,145mm,124mm,12mm],[86mm,154mm,133mm,12mm]])
+        .attach(body.side(180deg,0.51)).offset(y=-3mm).material(enamel).uv("box",[6,6]).collision("box")
+    gasket = box(155mm,5mm,134mm,1.6mm).attach(terminal.top).material(black)
+    lid = box(156mm,16mm,135mm,6mm).attach(gasket.top).material(enamel).uv("box",[6,6])
+    screws = hex_head(5mm,4mm).attach(lid.top).radial(4,74mm,45deg).detail()
+    nameplate = box(118mm,1.6mm,48mm).attach(terminal.side(-90deg,0.6))
+        .material(plate).uv("fit")
+    rivets = cylinder(2mm,1.2mm,0.4mm,sides=12).attach(nameplate.top)
+        .radial(2,53mm).material(steel).detail()
+    gland = cylinder(20mm,16mm,1.5mm,sides=8).attach(terminal.side(180deg,0.6)).material(brass)
+    boot = cylinder(15mm,13mm,2mm).attach(gland.top).material(black)
+    collar = cylinder(16mm,18mm,1mm,sides=8).attach(fan.side(180deg,0.51)).offset(y=-2mm).material(brass)
+    cable = pipe(boot.top,collar.top,8mm,16mm,26mm).material(black).uv("surface",[10,10])
+    check(cable.start,boot.top)
+    check(cable.end,collar.top)
+    check(shaft.origin,bearing.top)

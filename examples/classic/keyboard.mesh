@@ -1,0 +1,32 @@
+include "layout.mesh"
+legends = material("#ffffff",0.47,albedo_map="legends.png")
+well = material("#4b473d",0.75)
+key_case = material("#bdb59e",0.5,finish="molded",grain=0.07,normal_scale=0.24,tile=[38mm,38mm])
+fn tier(h,w,d,r) = [h,rounded_rect(w,d,r,steps=4)]
+component cap(x,z,w,d,a,b):
+    crown = profile_loft([tier(0,w-0.18mm,d-0.18mm,1.3mm),tier(0.65mm,w,d,1.4mm),
+        tier(3.2mm,w-0.45mm,d-0.3mm,1.48mm),tier(9.8mm,w-3.1mm,d-2.85mm,1.65mm),
+        tier(10.55mm,w-3.72mm,d-3.37mm,1.74mm),tier(10.97mm,w-4.53mm,d-4.18mm,1.69mm),
+        tier(11.13mm,w-5.62mm,d-5.25mm,1.33mm)],smooth=false)
+        .refine(1).bend(b,axis="x").material(legends)
+        .uv("top",[w/400mm,d/125mm],[0.5+(x-w/2)/400mm,0.5+(z-d/2)/125mm])
+        .offset(x,12.2mm,z).rotate(x=a)
+    switch = box(12mm,6mm,12mm,0.7mm).material(well).offset(x,8.75mm,z)
+component keyboard():
+    tray = box(385mm,6.2mm,140mm).fillet(plan=4mm,top=0.45mm,bottom=2.7mm).material(base_abs)
+    line = box(383.4mm,0.8mm,138.4mm,0.36mm).material(well).offset(y=6.1mm)
+    shell = box(385mm,9.3mm,140mm).fillet(plan=4mm,top=1.6mm,bottom=0.45mm)
+        .pocket("field",[286.5mm,96.6mm,1.7mm],6.9mm,at=[-41mm,13mm],bevel=0.7mm)
+        .pocket("pad",[77.5mm,96.6mm,1.7mm],6.9mm,at=[145.5mm,13mm],bevel=0.7mm)
+        .pocket("power",[35mm,16mm,1.4mm],3.8mm,at=[-41mm,-51mm],bevel=0.4mm)
+        .material(key_case).shading("machined").offset(y=6.7mm)
+    for x,w in [[-41mm,286.3mm],[145.5mm,77.3mm]]:
+        bed = box(w,0.7mm,96.4mm,0.3mm).material(well).offset(x,9.08mm,13mm)
+    power = box(33.8mm,5mm,14.7mm,1.2mm).material(platinum).offset(-41mm,12.18mm,-51mm)
+        .label("◁",size=5mm,color="#4b473d")
+    crest = badge(0.88mm).offset(-173mm,15.87mm,-51mm)
+    for x,z,w,d,a,b in layout:
+        key = cap(x*1mm,z*1mm,w*1mm,d*1mm,a,b)
+    for x in [-176mm,176mm]:
+        rear = cylinder(6mm,13.4mm,1mm).material(slot_abs).offset(x,-13mm,-56mm)
+        front = cylinder(5mm,3.8mm,0.7mm).material(slot_abs).offset(x,-3.3mm,55mm)

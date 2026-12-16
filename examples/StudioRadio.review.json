@@ -1,0 +1,11 @@
+{
+  "reference_plan": "StudioRadio.match.json",
+  "sculpts": [{"part":"strap","stroke":1,"min_vertices":20,"min_displacement":0.002}],
+  "bends": [
+    {"name":"Carry strap", "frame":"strap", "points":["strap.start","strap.waypoint(3)","strap.end"], "toward":"+y", "min_rise":0.035}
+  ],
+  "depths": [
+    {"name":"Cable grommet", "center":[0.115,0.047,0.062],"direction":[0,0,-1],"rim_radius":0.0095,"radius":0.0065,"expect":"open"},
+    {"name":"Speaker recess", "center":[-0.07,0.094,0.066],"direction":[0,0,-1],"rim_radius":0.0615,"radius":0.001,"expect":"recess","part":"speaker","min_depth":0.0018,"max_depth":0.0022}
+  ]
+}

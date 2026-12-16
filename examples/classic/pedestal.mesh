@@ -1,0 +1,19 @@
+component base():
+    shell = box(245.4mm,47mm,251mm).fillet(plan=5.5mm,top=0.42mm,bottom=2mm)
+        .pocket("ports",[216mm,20mm,2mm],8mm,at=[0,-3mm],face="back",bevel=1.2mm)
+        .pocket("r1",[1.95mm,201mm,0.44mm],3.5mm,at=[17mm,-6mm],face="right",bevel=0.32mm)
+        .pocket("r2",[1.95mm,201mm,0.44mm],3.5mm,at=[8.5mm,-6mm],face="right",bevel=0.32mm)
+        .pocket("r3",[1.95mm,201mm,0.44mm],3.5mm,at=[0,-6mm],face="right",bevel=0.32mm)
+        .pocket("r4",[1.95mm,201mm,0.44mm],3.5mm,at=[-8.5mm,-6mm],face="right",bevel=0.32mm)
+        .pocket("r5",[1.95mm,201mm,0.44mm],3.5mm,at=[-17mm,-6mm],face="right",bevel=0.32mm)
+        .pocket("l1",[1.95mm,201mm,0.44mm],3.5mm,at=[17mm,-6mm],face="left",bevel=0.32mm)
+        .pocket("l2",[1.95mm,201mm,0.44mm],3.5mm,at=[8.5mm,-6mm],face="left",bevel=0.32mm)
+        .pocket("l3",[1.95mm,201mm,0.44mm],3.5mm,at=[0,-6mm],face="left",bevel=0.32mm)
+        .pocket("l4",[1.95mm,201mm,0.44mm],3.5mm,at=[-8.5mm,-6mm],face="left",bevel=0.32mm)
+        .pocket("l5",[1.95mm,201mm,0.44mm],3.5mm,at=[-17mm,-6mm],face="left",bevel=0.32mm)
+        .material(platinum).shading("machined")
+    io = connectors().offset(0,20.5mm,-119.27mm).rotate(x=-90deg,y=180deg)
+    for side in [-1,1]:
+        vents = box(3.45mm,1.89mm,200.8mm).offset(side*120.86mm,5.56mm,-6mm).material(void_abs).array(5,step=[0,8.5mm,0])
+        for end in [-1,1]:
+            pad = cylinder(9.4mm,2.3mm,0.76mm).material(slot_abs).offset(side*99mm,-2mm,end*102mm)

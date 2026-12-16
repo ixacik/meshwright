@@ -1,0 +1,214 @@
+# Dining alcove, measured from the inner left wall and the end of the desk.
+dt_walnut = material("#9c6544",0.39,finish="walnut",variation=0.25,grain=0.29,tile=[1.29,0.65],orientation=90,clearcoat=0.31,clearcoat_roughness=0.31)
+dt_ply = material("#c99563",0.39,finish="oak",grain=0.20,tile=[346mm,67mm])
+dt_stain = material("#211a19",0.34,finish="oak",grain=0.26,variation=0.15,tile=[712mm,135mm],orientation=90,clearcoat=0.33,clearcoat_roughness=0.29)
+dt_trivet = material("#16171b",0.41,0.29,grain=0.064,tile=[71mm,71mm])
+dt_heather = material("#8c8580",0.83,finish="fabric",grain=0.48,normal_scale=0.93,sheen_color="#696666",tile=[146mm,146mm])
+dt_linen = material("#d4cabb",0.82,finish="fabric",grain=0.29,tile=[79mm,79mm],sheen_color="#7d776d")
+dt_edge = material("#a49b88",0.78,finish="fabric",tile=[79mm,79mm])
+dt_runner = box(798mm,9mm,1670mm).fillet(plan=15mm,top=3mm,bottom=2mm).offset(-1.245,0,1.09).material(dt_heather)
+for dt_side in [-1,1]:
+    dt_tape = box(11mm,2mm,1652mm,0.85mm).offset(-1.245+dt_side*390mm,8mm,1.09).material(dt_edge)
+    dt_tape_end = box(767mm,1.6mm,10mm,0.7mm).offset(-1.245,8mm,1.09+dt_side*826mm).material(dt_edge)
+
+fn dt_circle(r)=arc([0,0],r,0,360,144)
+component dt_table():
+    dt_laminate = profile_loft([[715mm,dt_circle(399mm)],[722mm,dt_circle(408mm)],[735mm,dt_circle(410mm)],[737mm,dt_circle(410mm)]]).material(dt_ply)
+    dt_face = profile_loft([[737mm,dt_circle(410mm)],[742mm,dt_circle(410mm)],[744mm,dt_circle(408mm)]]).material(dt_walnut).uv("box")
+    for dt_s in [-1,1]:
+        dt_rail = box(24mm,40mm,484mm,2mm).offset(dt_s*225mm,675mm,0).material(dt_trivet)
+        dt_cross = box(430mm,35mm,24mm,2mm).offset(0,680mm,dt_s*220mm).material(dt_trivet)
+        for dt_f in [-1,1]:
+            dt_mount = box(82mm,7mm,86mm,2mm).offset(dt_s*225mm,708mm,dt_f*225mm).material(dt_trivet)
+            dt_leg = profile_sweep([[dt_s*257mm,12mm,dt_f*257mm],[dt_s*225mm,711mm,dt_f*225mm]],
+                [[0,[43mm,43mm,2.2mm]],[1,[51mm,51mm,2.2mm]]],up=[1,0,0]).material(dt_trivet)
+            dt_sole = box(41mm,7mm,41mm,1.2mm).offset(dt_s*257mm,9mm,dt_f*257mm).material(seal_rubber)
+dt_oak_table = dt_table().offset(-1.24,0,1.04)
+
+component dt_chair():
+    for dt_s in [-1,1]:
+        dt_post = profile_loft([[0,rounded_rect(32mm,35mm,2mm,center=[dt_s*181mm,-188mm])],
+            [424mm,rounded_rect(34mm,36mm,2mm,center=[dt_s*180mm,-180mm])],
+            [623mm,rounded_rect(32mm,35mm,2mm,center=[dt_s*180mm,-197mm])],
+            [897mm,rounded_rect(30mm,34mm,2mm,center=[dt_s*180mm,-227mm])],
+            [899mm,rounded_rect(26mm,30mm,1.5mm,center=[dt_s*180mm,-227mm])]]).material(dt_stain)
+        dt_front = box(35mm,423mm,35mm,2mm).offset(dt_s*184mm,0,179mm).material(dt_stain)
+        dt_side_rail = box(26mm,62mm,338mm,1.8mm).offset(dt_s*180mm,360mm,0).material(dt_stain)
+        dt_base_rail = box(348mm,55mm,26mm,1.8mm).offset(0,366mm,dt_s*179mm).material(dt_stain)
+        dt_stretcher = box(21mm,26mm,340mm,2mm).offset(dt_s*180mm,154mm,0).material(dt_stain)
+    dt_mid = box(349mm,22mm,21mm,1.5mm).offset(0,155mm,42mm).material(dt_stain)
+    dt_seat = box(413mm,22mm,362mm,3mm).offset(0,418mm,22mm).material(dt_stain)
+    dt_head = box(341mm,63mm,27mm,2mm).offset(0,833mm,-223mm).rotate(x=-6).material(dt_stain)
+    dt_lower = box(341mm,38mm,22mm,2mm).offset(0,493mm,-185mm).rotate(x=-6).material(dt_stain)
+    for dt_i in [-1,0,1]:
+        dt_back = profile_sweep([[dt_i*75mm,527mm,-188mm],[dt_i*75mm,654mm,-195mm],[dt_i*75mm,837mm,-222mm]],
+            [[0,[22mm,16mm,1mm]],[1,[22mm,16mm,1mm]]],up=[1,0,0]).material(dt_stain)
+    dt_cushion = loft([[438mm,363mm,316mm,34mm],[443mm,392mm,353mm,37mm],
+        [461mm,401mm,361mm,37mm],[477mm,384mm,344mm,42mm],[489mm,323mm,295mm,47mm],
+        [494mm,240mm,201mm,58mm]],smooth=true).offset(0,0,19mm).material(dt_linen)
+    dt_piping = box(403mm,3.8mm,363mm).fillet(plan=37mm,top=1.6mm,bottom=1.6mm).offset(0,457mm,19mm).material(dt_edge)
+    for dt_j in [-1,1]:
+        dt_tie = sweep([[dt_j*146mm,451mm,-147mm],[dt_j*182mm,459mm,-204mm],[dt_j*196mm,450mm,-177mm],[dt_j*185mm,382mm,-144mm]],3.5mm,12mm).material(dt_linen)
+dt_far = dt_chair().offset(-1.355,9mm,0.527).rotate(y=-4)
+dt_near = dt_chair().offset(-1.246,9mm,1.61).rotate(y=176)
+
+# Pressed ceramic bottle with ivory and blush blossoms.
+dt_celadon = material("#6eafbf",0.30,grain=0.075,tile=[38mm,38mm],clearcoat=0.7,clearcoat_roughness=0.18)
+dt_bark = material("#6d7240",0.59,grain=0.18,tile=[15mm,20mm])
+dt_leaf = material("#3f572d",0.46,grain=0.21,normal_scale=0.53,tile=[19mm,19mm],clearcoat=0.14)
+dt_stamen = material("#d49942",0.72,grain=0.47,tile=[7mm,7mm])
+dt_petal = material("#fff7db",0.63,sheen_color="#917562",grain=0.043,tile=[19mm,19mm])
+dt_petal_gold = material("#f4deaa",0.68,sheen_color="#947c57",grain=0.032,tile=[17mm,17mm])
+dt_petal_rose = material("#e8a7a0",0.63,sheen_color="#996563",grain=0.038,tile=[16mm,16mm])
+dt_petal_blush = material("#fbe1d8",0.63,sheen_color="#996563",grain=0.038,tile=[16mm,16mm])
+component dt_blossom():
+    dt_calyx = revolve([[2.4mm,-9mm],[6mm,-6mm],[11mm,-1mm],[8mm,4mm]],smooth=true).material(dt_leaf)
+    dt_eye = ellipsoid([8mm,6mm,8mm]).offset(y=-1.5mm).material(dt_stamen)
+    for dt_r in range(10):
+        dt_outer = patch([
+            [[-2mm,0,2mm],[0,0,2mm],[2mm,0,2mm]],
+            [[-10mm,5mm,15mm],[0,3mm,15mm],[9mm,3mm,15mm]],
+            [[-15mm,14mm,29mm],[0,8mm,29mm],[15mm,11mm,29mm]],
+            [[-12mm,13mm,44mm],[0,15mm,44mm],[10mm,11mm,44mm]]],
+            [0,-0.52mm,0],resolution=[7,8]).rotate(y=dt_r*36,z=dt_r*1.7-8).material(dt_petal)
+    for dt_r in range(8):
+        dt_midcer = patch([
+            [[-3mm,2mm,2mm],[0,2mm,2mm],[3mm,2mm,2mm]],
+            [[-8mm,6mm,12mm],[0,5mm,12mm],[9mm,5mm,12mm]],
+            [[-16mm,17mm,20mm],[0,11mm,20mm],[13mm,17mm,20mm]],
+            [[-11mm,25mm,31mm],[0,23mm,31mm],[9mm,21mm,31mm]]],
+            [0,-0.56mm,0],resolution=[7,8]).rotate(y=dt_r*45+18,z=dt_r*2-6).material(dt_petal)
+    for dt_r in range(5):
+        dt_inner = patch([
+            [[-2mm,4mm,1mm],[0,4mm,1mm],[2mm,4mm,1mm]],
+            [[-9mm,10mm,11mm],[0,9mm,11mm],[8mm,11mm,11mm]],
+            [[-11mm,19mm,16mm],[0,18mm,16mm],[10mm,20mm,16mm]],
+            [[-5mm,27mm,20mm],[0,29mm,20mm],[8mm,26mm,20mm]]],
+            [0,-0.54mm,0],resolution=[6,7]).rotate(y=dt_r*72+4,z=dt_r*2-4).material(dt_petal_gold)
+    dt_pollen = cylinder(0.9mm,7mm,sides=7).attach(dt_eye.origin).offset(y=8.5mm).radial(8,4mm).material(dt_stamen)
+component dt_foliage():
+    dt_blade = patch([
+        [[-2mm,0,0],[0,0,1mm],[2mm,0,0]],
+        [[-15mm,10mm,17mm],[0,8mm,17mm],[14mm,11mm,17mm]],
+        [[-17mm,14mm,36mm],[0,10mm,36mm],[17mm,19mm,36mm]],
+        [[-10mm,10mm,54mm],[0,9mm,54mm],[11mm,9mm,54mm]],
+        [[-1mm,-1mm,70mm],[0,-2mm,70mm],[1mm,-2mm,70mm]]],
+        [0,-0.7mm,0],resolution=[8,10]).material(dt_leaf)
+    dt_vein = sweep([[0,0,0],[0,8mm,17mm],[0,10mm,36mm],[0,9mm,54mm],[0,-2mm,70mm]],0.63mm,6mm).material(dt_bark)
+component dt_bouquet():
+    dt_vase = revolve([[39mm,0],[43mm,2mm],[45mm,8mm],[51mm,41mm],[49mm,67mm],[37mm,92mm],[29mm,111mm],[27mm,129mm],[28mm,143mm],[30mm,146mm]],smooth=true).material(dt_celadon)
+    dt_mouth = ring(25mm,30mm,6mm,2mm).offset(y=145mm).material(dt_celadon)
+    dt_water = cylinder(25.3mm,0.8mm).offset(y=146mm).material(dt_leaf)
+    for dt_x,dt_y,dt_z,dt_a,dt_b in [[-13,409,-89,-21,-8],[25,374,-39,-9,-41],[-40,333,2,18,-5],[39,308,52,30,-21],[63,284,-71,-30,-44],[12,222,102,61,-16],[70,218,38,33,-47],[-23,272,81,35,-24],[35,406,35,29,-18]]:
+        dt_stem = sweep([[dt_x*0.15mm,143mm,dt_z*0.17mm],[dt_x*0.42mm,dt_y*0.53mm+61mm,dt_z*0.49mm],[dt_x*1mm,dt_y*1mm,dt_z*1mm]],1.8mm,15mm).material(dt_bark)
+        dt_sepal = dt_foliage().offset(dt_x*0.42mm,dt_y*0.53mm+61mm,dt_z*0.49mm).rotate(x=-11,y=dt_b*4+22,z=dt_a)
+    dt_rose_a = dt_blossom().offset(-13mm,409mm,-89mm).rotate(x=-21,z=-8)
+    dt_rose_b = dt_blossom().offset(25mm,374mm,-39mm).rotate(x=-9,z=-41)
+    dt_rose_c = dt_blossom().offset(-40mm,333mm,2mm).rotate(x=18,z=-5).material(dt_petal_blush)
+    dt_rose_d = dt_blossom().offset(39mm,308mm,52mm).rotate(x=30,z=-21)
+    dt_rose_e = dt_blossom().offset(63mm,284mm,-71mm).rotate(x=-30,z=-44).material(dt_petal_rose)
+    dt_rose_f = dt_blossom().offset(12mm,222mm,102mm).rotate(x=61,z=-16).material(dt_petal_blush)
+    dt_rose_g = dt_blossom().offset(70mm,218mm,38mm).rotate(x=33,z=-47)
+    dt_rose_h = dt_blossom().offset(-23mm,272mm,81mm).rotate(x=35,z=-24)
+    dt_rose_i = dt_blossom().offset(35mm,406mm,35mm).rotate(x=29,z=-18)
+    for dt_spin in range(0,360,40):
+        dt_leafy = dt_foliage().offset(1mm,177mm,15mm).rotate(x=-19,y=dt_spin,z=8)
+        dt_leaf_high = dt_foliage().offset(-6mm,311mm,-65mm).rotate(x=-33,y=dt_spin+19,z=-19)
+dt_vase_cluster = dt_bouquet().offset(-1.543,744mm,957mm)
+
+# Items set down on the walnut at 744 mm. The small tumbler and mug are hollow.
+dt_espresso = material("#172321",0.26,clearcoat=0.83,clearcoat_roughness=0.16)
+dt_clear = material("#fbfdff",0.06,transmission=0.995,ior=1.48,thickness=1.9mm)
+dt_wax = material("#fae2b9",0.58,grain=0.02,tile=[38mm,38mm])
+dt_cocoa = material("#25110c",0.22,clearcoat=0.45)
+dt_bronze = material("#887554",0.34,0.68,finish="brushed",tile=[45mm,67mm])
+dt_cork = material("#c8af97",0.74,finish="oak",grain=0.18,tile=[110mm,110mm])
+dt_moss = material("#344036",0.46,0.22)
+dt_oxford = material("#13191c",0.75,finish="fabric",grain=0.24,sheen_color="#2b323d",tile=[54mm,54mm])
+dt_marine = material("#0e1726",0.75,finish="fabric",grain=0.25,sheen_color="#323a4f",tile=[52mm,52mm])
+dt_fleece = material("#efe7db",0.93,finish="fabric",grain=0.48,tile=[175mm,175mm],normal_scale=0.9,sheen_color="#978d84")
+fn dt_wall(h,r,t) = [h*1mm,path(arc([0,0],r*1mm,-90,269.95,76),arc([0,0],(r-t)*1mm,269.95,-90,76))]
+component dt_mug():
+    dt_foot = cylinder(29mm,5mm,1.3mm).material(dt_espresso)
+    dt_belly = revolve([[29mm,3mm],[32mm,5mm],[37mm,12mm],[40mm,27mm],[41mm,37mm]],smooth=true).material(dt_espresso)
+    dt_cup = profile_loft([dt_wall(36,41,4),dt_wall(61,42,3.8),dt_wall(89,44,3.2),dt_wall(90,43.2,1.8)]).material(dt_espresso)
+    dt_ear = profile_sweep([[41mm,73mm,0],[61mm,77mm,0],[75mm,66mm,0],[73mm,49mm,0],[55mm,29mm,0],[38mm,24mm,0]],
+        [[0,[17mm,12mm]],[0.44,[13mm,10mm]],[1,[16mm,11mm]]],up=[0,0,1]).material(dt_espresso)
+    dt_contents = cylinder(38.6mm,28mm,0.7mm).offset(y=36mm).material(dt_cocoa)
+dt_black_cup = dt_mug().offset(-1.196,744mm,725mm).rotate(y=23)
+dt_tumbler_base = revolve([[28mm,0],[32mm,2mm],[35mm,8mm],[36mm,12mm]],smooth=true).offset(-1.083,744mm,785mm).material(dt_clear)
+dt_tumbler = profile_loft([dt_wall(10,35.6,2.4),dt_wall(32,42,2),dt_wall(55,43,1.6),dt_wall(92,35,1.5)]).offset(-1.083,744mm,785mm).material(dt_clear)
+dt_rim = ring(33.4mm,35.1mm,1mm,0.42mm).offset(-1.083,835.7mm,785mm).material(dt_clear)
+dt_candle = cylinder(58mm,132mm,4mm).offset(-1.538,744mm,1.137).material(dt_wax)
+dt_lid = cylinder(58.5mm,10mm,1.4mm).offset(-1.538,875mm,1.137).material(dt_cork)
+dt_medallion = cylinder(17mm,0.44mm,0.16mm).offset(-1.538,885mm,1.137).material(dt_wax)
+    .label("•  •  •",size=3mm,color="#87664b",at=[0.5,0.45],density=8500)
+    .label("—",size=2.2mm,color="#87664b",at=[0.5,0.64])
+component dt_tin():
+    dt_body = box(81mm,22mm,53mm).fillet(plan=9mm,top=2mm,bottom=3mm).material(dt_bronze)
+    dt_bead = box(84mm,3mm,56mm).fillet(plan=11mm,top=0.9mm,bottom=0.9mm).offset(y=20mm).material(dt_bronze)
+    dt_lid = box(83mm,8mm,55mm).fillet(plan=10mm,top=2mm,bottom=1mm).offset(y=22mm).material(dt_moss)
+    dt_stamp = ring(15mm,15.6mm,0.7mm).offset(y=29.5mm).material(dt_bronze)
+    dt_mark = box(18mm,0.3mm,9mm).offset(y=30mm).material(dt_moss).label("*",size=8mm,color="#c7ac82")
+dt_small_tin = dt_tin().offset(-.98,744mm,1.091).rotate(y=-17)
+component dt_case():
+    dt_sleeve = box(275mm,42mm,352mm).fillet(plan=27mm,top=12mm,bottom=15mm).material(dt_oxford)
+    dt_zip = box(277mm,6mm,354mm).fillet(plan=27mm,top=1.8mm,bottom=1.8mm).offset(y=19mm).material(gap)
+    dt_pull = box(10mm,3mm,38mm,1mm).offset(141mm,18mm,92mm).rotate(z=-7).material(nickel)
+    dt_top = box(255mm,7mm,326mm).fillet(plan=23mm,top=3mm,bottom=3mm).offset(y=36mm).material(dt_oxford)
+    dt_tag = box(25mm,1mm,9mm,0.45mm).offset(91mm,43mm,132mm).material(ink).label("•  •  •",size=3.9mm,color="#757574")
+    dt_loop = profile_sweep([[-134mm,21mm,-78mm],[-160mm,16mm,-69mm],[-180mm,4mm,-33mm],[-178mm,3mm,42mm],[-162mm,10mm,70mm],[-134mm,21mm,79mm]],
+        [[0,[7mm,24mm,2mm]],[1,[5mm,22mm,2mm]]],up=[0,1,0]).material(dt_oxford)
+dt_tablet_case = dt_case().offset(-1.243,744mm,1.045).rotate(y=-8)
+dt_scarf = patch([[[-1.458,0.776,1.119],[-1.414,0.794,1.109],[-1.358,0.769,1.12],[-1.329,0.798,1.144]],
+    [[-1.446,0.786,1.152],[-1.418,0.82,1.184],[-1.385,0.788,1.179],[-1.344,0.809,1.181]],
+    [[-1.467,0.776,1.222],[-1.412,0.801,1.218],[-1.366,0.788,1.226],[-1.312,0.794,1.212]],
+    [[-1.432,0.758,1.277],[-1.394,0.78,1.271],[-1.36,0.769,1.272],[-1.308,0.775,1.264]]],[0,-14mm,0],resolution=[33,36]).material(dt_marine)
+dt_ribbon = profile_sweep([[-1.403,.752,1.248],[-1.469,.748,1.230],[-1.480,.765,1.211],[-1.45,.782,1.191],[-1.406,.788,1.195]],
+    [[0,[15mm,3mm,1mm]],[1,[15mm,3mm,1mm]]],up=[0,0,1]).material(dt_oxford)
+dt_buckle = box(24mm,3mm,17mm,1mm).offset(-1.455,.748,1.235).rotate(y=31).material(satin)
+for dt_x,dt_z,dt_h in [[-1462,847,58],[-1401,799,48],[-1455,757,72]]:
+    dt_pot = cylinder(29mm,dt_h*1mm,2mm).offset(dt_x*1mm,744mm,dt_z*1mm).material(dt_linen)
+    dt_seal = cylinder(30mm,6mm,1mm).offset(dt_x*1mm,743mm+dt_h*1mm,dt_z*1mm).material(dt_cork)
+    dt_label = cylinder(19mm,1mm).offset(dt_x*1mm,749mm+dt_h*1mm,dt_z*1mm).material(dt_petal_blush)
+
+# Wool throw and navy carry bag slung over the near dining chair.
+component dt_wool():
+    dt_seatpad = patch([
+        [[-179mm,482mm,-143mm],[-79mm,506mm,-147mm],[29mm,521mm,-162mm],[91mm,525mm,-149mm],[185mm,486mm,-142mm]],
+        [[-206mm,504mm,-88mm],[-83mm,539mm,-82mm],[12mm,537mm,-74mm],[99mm,534mm,-77mm],[209mm,505mm,-68mm]],
+        [[-206mm,507mm,-12mm],[-109mm,533mm,-15mm],[4mm,542mm,12mm],[89mm,521mm,-1mm],[238mm,497mm,8mm]],
+        [[-226mm,504mm,84mm],[-97mm,528mm,78mm],[2mm,534mm,104mm],[103mm,539mm,87mm],[217mm,506mm,91mm]],
+        [[-167mm,492mm,168mm],[-91mm,503mm,181mm],[-12mm,521mm,202mm],[119mm,511mm,168mm],[192mm,495mm,171mm]]],
+        [0,-38mm,0],resolution=[40,42]).material(dt_fleece)
+    dt_drop = patch([
+        [[186mm,501mm,-120mm],[207mm,514mm,-50mm],[230mm,493mm,12mm],[203mm,501mm,75mm],[199mm,494mm,132mm]],
+        [[223mm,430mm,-110mm],[212mm,431mm,-54mm],[242mm,437mm,25mm],[213mm,429mm,81mm],[221mm,452mm,149mm]],
+        [[228mm,368mm,-89mm],[206mm,356mm,-28mm],[246mm,335mm,25mm],[208mm,372mm,89mm],[216mm,383mm,136mm]],
+        [[236mm,324mm,-77mm],[215mm,276mm,-15mm],[239mm,281mm,31mm],[221mm,299mm,89mm],[224mm,322mm,143mm]]],
+        [-23mm,0,0],resolution=[36,35]).material(dt_fleece)
+dt_throw_near = dt_wool().offset(-1.246,9mm,1.61)
+dt_throw_far = dt_wool().offset(-1.355,9mm,.527).rotate(y=180)
+dt_badge = material("#ac4845",0.48)
+component dt_pack():
+    dt_main = loft([[0,237mm,113mm,23mm],[11mm,273mm,130mm,24mm],[76mm,287mm,144mm,32mm],
+        [221mm,288mm,131mm,36mm],[315mm,276mm,136mm,39mm],[352mm,250mm,113mm,34mm],[366mm,207mm,91mm,35mm]],smooth=true)
+        .material(dt_marine)
+    dt_seam = box(273mm,315mm,52mm).fillet(plan=15mm,top=13mm,bottom=12mm).offset(0,21mm,-49mm).material(dt_oxford)
+    dt_outer = box(268mm,308mm,53mm,21mm).offset(0,25mm,-55mm).material(dt_marine)
+    dt_pocket = box(232mm,135mm,57mm,19mm).offset(0,33mm,-89mm).material(dt_marine)
+    dt_flip = box(233mm,25mm,61mm,8mm).offset(0,135mm,-91mm).material(dt_oxford)
+    dt_mark = cylinder(24mm,1.7mm,0.6mm).offset(0,249mm,-81mm).rotate(x=-90).material(dt_fleece)
+    dt_roundel = ring(20mm,21.5mm,1mm,0.3mm).offset(0,249mm,-82mm).rotate(x=-90).material(dt_badge)
+    dt_fox = plate(svg_path("M -11 8 Q -6 15 0 11 Q 8 15 11 8 L 15 -7 L 8 -4 Q 0 -18 -8 -4 L -15 -7 Z",scale=1mm),1mm)
+        .offset(0,249mm,-82.4mm).rotate(x=-90).material(dt_badge)
+    for dt_sign in [-1,1]:
+        dt_sleeve = box(29mm,151mm,109mm,13mm).offset(dt_sign*138mm,17mm,3mm).material(dt_marine)
+        dt_harness = profile_sweep([[dt_sign*91mm,332mm,50mm],[dt_sign*88mm,365mm,90mm],[dt_sign*99mm,350mm,126mm],
+            [dt_sign*111mm,247mm,149mm],[dt_sign*123mm,127mm,142mm],[dt_sign*119mm,60mm,107mm],[dt_sign*122mm,42mm,45mm]],
+            [[0,[27mm,7mm,1.8mm]],[0.2,[31mm,7mm,2mm]],[0.7,[24mm,6mm,2mm]],[1,[20mm,4mm,1.5mm]]],up=[1,0,0]).material(dt_oxford)
+        dt_lug = box(31mm,16mm,11mm,2mm).offset(dt_sign*123mm,118mm,140mm).rotate(x=20).material(ink)
+        dt_carry = profile_sweep([[dt_sign*64mm,331mm,dt_sign*46mm],[dt_sign*44mm,390mm,dt_sign*27mm],[0,401mm,dt_sign*11mm],
+            [-dt_sign*44mm,394mm,dt_sign*24mm],[-dt_sign*64mm,331mm,dt_sign*46mm]],
+            [[0,[7mm,20mm,2mm]],[1,[6mm,20mm,2mm]]],up=[0,0,1]).material(dt_oxford)
+dt_satchel = dt_pack().offset(-1.25,526mm,1.582).rotate(x=10,y=-6)

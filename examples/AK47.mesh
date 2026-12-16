@@ -1,0 +1,217 @@
+asset AK47:
+    # Static gallery sculpture. Coordinates in illustration space.
+    # Overall scale from the Smithsonian NMAH catalog, 1990.0512.02.
+    # https://americanhistory.si.edu/collections/object/nmah_1067460
+    # Surface variations and stamp are original artwork.
+    include "materials/factory.mesh"
+    segments = 48
+    triangle_budget = 450000
+    u = 0.8763 / 1194.1
+    # Coarse grain scatters the base reflection below the smoother topcoat.
+    walnut = material("#A74C24",0.67,finish="walnut",grain=0.41,variation=0.33,seed=82,
+        resolution=1024,normal_scale=0.36,clearcoat=0.66,clearcoat_roughness=0.225,coat_variation=0.52)
+    honey = material("#B65A27",0.61,finish="oak",grain=0.39,variation=0.21,seed=67,
+        resolution=1024,normal_scale=0.44,clearcoat=0.62,clearcoat_roughness=0.24,coat_variation=0.5)
+    darkwood = material("#89421F",0.76,finish="walnut",grain=0.51,variation=0.27,seed=107,
+        resolution=512,normal_scale=0.4,clearcoat=0.38,clearcoat_roughness=0.26,coat_variation=0.44)
+    worn = material("#52565C",0.48,0.68,finish="brushed",grain=0.17,variation=0.21,seed=72,
+        resolution=1024,tile=[17cm,17cm],scratches=[290,12mm,0.23mm,0.045mm],
+        scratch_angle=6deg,scratch_spread=31deg,scratch_roughness=0.28,oxidation=0.14,
+        edge_wear=0.56,cavity_dirt=0.66,wear_width=1.2mm,exposed_color="#B1AFA8",
+        exposed_roughness=0.28,exposed_metallic=0.94)
+    ox = material("#FFFFFF",1,0.67,albedo_map="materials/patina/oxide.png",
+        height_map="materials/patina/patina.png",normal_scale=0.76,roughness_map="materials/patina/haze.png",tile=[0.17,0.17])
+    blue = material("#DFE3E4",0.86,0.78,albedo_map="materials/patina/oxide.png",
+        height_map="materials/patina/patina.png",normal_scale=0.76,roughness_map="materials/patina/haze.png",tile=[0.17,0.17])
+    graphite = material("#9DA0A5",1,0.58,albedo_map="materials/patina/oxide.png",
+        height_map="materials/patina/patina.png",normal_scale=0.76,roughness_map="materials/patina/haze.png",tile=[0.17,0.17])
+    edge = material("#68696B",0.32,0.87)
+    fn section(x,t,b,w,r) = [x*u,rounded_rect((b-t)*u,w*u,r*u,center=[(t+b)*0.5*u,0])]
+    fn outline(d) = svg_path(d,scale=u,steps=6)
+    component relief(d,w) = plate(outline(d),w*u,bevel=0.24*u).rotate(x=90).offset(z=-0.5*w*u)
+    component rod(a,b,y,r) = cylinder(r*u,(b-a)*u,0.5*u).rotate(z=-90).offset(a*u,y*u,0)
+    component slab(x,y,z,w,h,d,r) = box(w*u,h*u,d*u,r*u).offset(x*u,(y-h/2)*u,z*u)
+    timber = profile_loft([
+        section(-591,28,149,46,21),section(-585,27,149,47,22),section(-539,22,136,48,22),
+        section(-459,14,108,47,22),section(-410,9,91,46,21),section(-395,9,86,44,20),
+        section(-384,10,82,43,20),section(-372,14,78,42,19),section(-355,15,73,41,19),
+        section(-327,11,65,41,18),section(-309,7,61,42,12),section(-292,5,57,44,9)])
+        .rotate(z=-90).material(walnut).uv("wrap",[1,0.93],rotate=90)
+    heel = profile_loft([section(-601,34,142,35,17),section(-598,29,148,44,21),section(-592,27,150,47,22),section(-590,27,150,47,22)]).rotate(z=-90).material(blue)
+    core = slab(-100,-23,0,350,68,37.4,1.9).material(ox).uv("box")
+    crown = profile_loft([section(-273,-15,-5,42,4),section(-269,-22,-5,45,8),
+        section(-251,-35,-5,47,14),section(-236,-40,-5,47,17),section(-220,-41,-5,47,17),
+        section(-25,-41,-5,47,17),section(9,-40,-5,46,17)]).rotate(z=-90).material(blue).uv("box",rotate=90)
+    fn palm(y,x,w,d,r) = [y*u,rounded_rect(w*u,d*u,r*u,center=[x*u,0])]
+    handle = profile_loft([palm(-192,-269,40,28,12),palm(-191,-268,49,33,13),palm(-189,-267,54,36,14),
+        palm(-185,-266,56,38,15),palm(-165,-257,56,38,16),palm(-125,-238,56,37,16),
+        palm(-100,-225,56,35,14),palm(-85,-220,55,35,13),palm(-75,-216,56,36,12),
+        palm(-68,-209,63,38,10),palm(-54,-211,67,39,9)]).material(darkwood).uv("wrap",[1,0.59],[0.83,0.49],rotate=90)
+    fn curve(a,b,start,end,n) = path(arc([301,55],a,start,end,steps=n),arc([301,55],b,end,start,steps=n))
+    component arc_panel(a,b,start,end,w,f) = plate(transform2(curve(a,b,start,end,24),scale=u),w*u,bevel=f*u).rotate(x=90).offset(z=-w*u/2)
+    component short_band(a,b,start,end,w,f) = plate(transform2(curve(a,b,start,end,5),scale=u),w*u,bevel=f*u).rotate(x=90).offset(z=-w*u/2)
+    crescent = arc_panel(391,283,181,137,37,2).material(blue)
+    ledge = short_band(395,279,138,136.3,44,0.58).material(ox)
+    front = profile_loft([section(72,-6,46,46,10),section(80,-6,47,50,12),section(113,-6,42,53,14),
+        section(158,-6,35,52,15),section(219,-6,35,49,14),section(264,-6,36,45,13),section(282,-6,34,44,12)]).rotate(z=-90).material(honey).uv("wrap",[1,0.69],[0.78,0.38],rotate=90)
+    topwood = profile_loft([
+        section(106,-41,-7,39,9),section(116,-42,-7,44,10),section(117,-42,-7,45,10),
+        section(121,-42,-7.6,45,10),section(125,-42,-11.4,45,10),section(129,-42,-12.5,45,10),
+        section(141,-42,-12.5,45,10),section(145,-42,-11.4,45,10),section(149,-42,-7.6,45,10),
+        section(153,-42,-7,45,10),section(162,-42,-7,44.5,10),section(166,-42,-7.6,44.5,10),
+        section(170,-42,-11.4,44.5,10),section(174,-42,-12.5,44.5,10),section(186,-42,-12.5,44.5,10),
+        section(190,-42,-11.4,44.5,10),section(194,-42,-7.6,44.5,10),section(198,-42,-7,44.5,10),
+        section(207,-42,-7,44,10),section(211,-42,-7.6,44,10),section(215,-42,-11.4,44,10),
+        section(219,-42,-12.5,44,10),section(231,-42,-12.5,44,10),section(235,-42,-11.4,44,10),
+        section(239,-42,-7.6,44,10),section(243,-42,-7,44,10),section(252,-41,-7,40,9)]).rotate(z=-90).material(honey).uv("wrap",[1,0.49],[0.58,0.71],rotate=90)
+    linework = rod(59,579,-15,9.7).material(blue)
+    upper = rod(60,369,21,9.6).material(ox)
+    bridge = relief("M345 -30 L402 -30 L418 -7 L439 7 L439 24 L369 24 L369 -5 L345 -5 Z",24).material(blue)
+    window = outline("M535 3 L544 -14 Q546 -17 549 -17 L561 -17 Q565 -17 565 -13 L566 1 Q566 4 562 4 L538 4 Z")
+    fin = plate(outline("M522 26 L522 6 L536 -19 L543 -32 L544 -40 L566 -40 L572 5 L576 8 L576 25 Z"),
+        13*u,[[[0,0],window,0,0.55*u]],bevel=0.67*u).rotate(x=90).offset(z=-6.5*u).material(ox)
+
+    # Rolled and drawn surfaces
+    fn cp(r,a,z) = [(301+cos(a)*r)*u,(-55-sin(a)*r)*u,z*u]
+    fn ellipse(t,a,b) = [t,[a*u,b*u]]
+    for s in [-1,1]:
+        for r in [297,315.5,334,352.5,371]:
+            flute = profile_sweep([cp(r,174,18*s),cp(r,166,18*s),cp(r,157,18*s),cp(r,149,18*s),cp(r,141.4,18*s)],
+                [ellipse(0,0.9,1),ellipse(0.009,3.8,8),ellipse(0.026,6,12),ellipse(0.06,6.6,12.7),
+                 ellipse(0.94,6.6,12.7),ellipse(0.974,6,12),ellipse(0.991,3.8,8),ellipse(1,0.9,1)],up=[0,0,1])
+                .material(blue).uv("box")
+        for a in [176,178]:
+            bead = slab(-36,-55-336*sin(a),s*17,89,7.5,6.6,3.1).rotate(z=a-180).material(blue)
+        for r in [287,386]:
+            seam = profile_sweep([cp(r,180,17*s),cp(r,169,17*s),cp(r,158,17*s),cp(r,146,17*s),cp(r,137.6,17*s)],
+                [ellipse(0,7,9),ellipse(1,7,9)],up=[0,0,1]).material(blue)
+    hem = short_band(392,282,139.5,137.5,41,0.24).material(graphite)
+    backfold = arc_panel(395,389,180,137.8,9,0.85).material(blue)
+    topband = short_band(393,282,181,179.1,42,0.16).material(graphite)
+    loop_outer = outline("M-194 55 L-194 61 L-181 62 C-172 65 -175 90 -163 96 C-144 103 -119 101 -106 97 Q-96 94 -96 83 L-96 56 Z")
+    loop_inner = outline("M-176 59 C-168 66 -171 88 -160 93 C-149 98 -119 98 -107 93 Q-101 90 -101 82 L-101 59 Z")
+    loop_band = plate(loop_outer,17*u,[[[0,0],loop_inner,0,0.7*u]],bevel=0.7*u)
+        .rotate(x=90).offset(z=-8.5*u).material(blue)
+    comma = relief("M-155 54 Q-137 71 -155 85 Q-157 88 -153 87 Q-134 79 -138 55 Z",9).material(ox)
+    guard_foot = slab(-137,-57,0,106,6,22,1).material(blue)
+    spur = relief("M-115 58 L-92 58 L-95 83 L-101 89 L-108 86 Z",26).material(ox)
+    tail = slab(-97,-94,0,7,27,17,1).rotate(z=13).material(blue)
+    cuff = slab(-211,-58,0,69,7,41,2.4).material(graphite)
+
+    # Layered silhouette, recessed faces and worn steel trim
+    recess = material("#17161A",0.76,0.12)
+    pewter = material("#777575",0.48,0.74,finish="brushed",grain=0.24,wear=0.25)
+    fn inset(x,y,w,h,r) = [[x*u,y*u],[w*u,h*u,r*u],3.7*u,1.58*u]
+    component boss(x,y,z,r,h,s):
+        shadow = cylinder((r+0.9)*u,1*u,0.35*u).rotate(x=90*s).offset(x*u,y*u,z*u).material(graphite)
+        dome = revolve([[r*u,0],[r*u,h*u*0.4],[r*0.94*u,h*u*0.68],[r*0.75*u,h*u*0.89],[r*0.48*u,h*u]],smooth=true)
+            .rotate(x=90*s).offset(x*u,y*u,(z+0.6*s)*u).material(blue)
+    for s in [-1,1]:
+        cheeks = plate([349*u,63*u,3.8*u],5*u,[inset(69,5*s,119,29,6)],bevel=1.05*u)
+            .rotate(x=s*90).offset(-100*u,-25*u,18.3*s*u).material(worn).uv("box").shading("machined")
+        shadowwell = slab(-31,-30,19.65*s,114,24,0.54,0.24).material(blue).uv("box")
+        fillet_strip = slab(-101,6.2,s*22.3,346,3.8,3.1,1.29).material(blue)
+        lip = slab(-101,-55.65,s*21.85,345,1.7,2.1,0.66).material(blue)
+        for x,y,r in [[-262,-8,5.7],[-247,-41,5.6],[-186,-33,5],[-147,-35,5.2],[-121,-23,4.4],[48,-9,5.2],[62,-37,5.3],[39,-36,4.7]]:
+            studs = boss(x,y,s*22.7,r,2.9,s)
+        joint = boss(-216,-13,s*22.9,10,3.5,s)
+        cap = cylinder(5.5*u,1.4*u,0.48*u).offset(-216*u,-13*u,26.8*s*u).rotate(x=90*s).material(ox)
+        footpin = boss(-104,-75,12.4*s,4.8,2.9,s)
+        smallpin = boss(-231,-111,17.2*s,6.4,1.7,s)
+        brass_rim = ring(3.9*u,5.2*u,0.84*u,0.25*u).rotate(x=90*s).offset(-231*u,-111*u,19.2*s*u).material(pewter)
+        slash = slab(-231,-111,s*19.54,6.5,1.1,1,0.25).rotate(z=-38).material(recess).detail()
+    jacket = relief("M-272 -7 L-265 -16 L-110 -16 L-110 -30 L-100 -30 L-98 -7 Z",2.4).offset(z=22.3*u).material(blue)
+    shadow_line = slab(-53,16,23,116,20,2.6,1.2).material(graphite)
+    reveal = relief("M-102 -8 L-63 -15 L-54 -29 L5 -29 L5 -8 Z",2.5).offset(z=23.2*u).material(pewter).uv("box")
+    glint = slab(-19,22,25.7,46,1.8,1.3,0.6).material(edge).detail()
+    peak = slab(-52,29,21,121,7.4,5.9,2.4).material(blue)
+    tab = profile_loft([palm(20,-55,23,13,5),palm(30,-54,18,11,4.8),palm(38,-51,14,9,4),
+        palm(43,-49,17,14,6),palm(48,-48,19,16,7),palm(0.05715/u-28.2,-48,16,14,6)]).rotate(x=90).offset(y=15*u).material(ox)
+    flank = relief("M-222 4 Q-226 14 -216 21 L-192 21 L-166 15 L-84 10 L-73 7 L-70 -4 L-210 -4 Z",3.7)
+        .offset(z=24*u).material(blue).uv("box")
+    flute_side = relief("M-202 5 L-193 11 L-89 6 L-85 1 Z",2.4).offset(z=27*u).material(ox)
+    spine = slab(-147,0.3,27.7,127,2.2,2.4,1.05).material(ox)
+    flare = slab(-80,-5,31.8,23,5,12,1.2).rotate(z=4).material(blue)
+    for n in range(6):
+        scoring = slab(-88+n*3,-5,37.6,1.4,4.3,1.2,0.54).material(ox).detail()
+    for x,y in [[-95,-20],[-99,-37]]:
+        hatch = slab(x,y,23.1,14,2.2,1.3,0.62).material(edge)
+    ledge_rear = slab(-287,-30,0,29,54,48,3.8).rotate(z=-5).material(blue)
+    latch = slab(-270,15,0,20,17,21,4).rotate(z=-31).material(ox)
+    for j in range(4):
+        latch_rib = slab(-278+1.4*j,11+2.4*j,0,4.5,1.7,19,0.66).rotate(z=-29).material(blue).detail()
+    stamp = plate([63*u,13*u,1.1*u],0.65*u,bevel=0.22*u).rotate(x=-90).offset(-35*u,-4*u,-22.94*u)
+        .material(ox).engrave("MW   047 / 01",size=7*u,depth=0.19*u,density=8200,rotate=180)
+
+    # Cut silhouette and longitudinal highlights
+    shoulder = relief("M5 -4 L5 -42 L16 -43 L19 -38 L72 -38 Q81 -56 93 -44 L100 -35 L100 3 Z",38).material(blue)
+    ridge_top = slab(49,43,0,96,6,23,1.3).rotate(z=-2.5).material(ox)
+    raised = slab(10,48,0,10,9,25,1.7).material(blue)
+    shoe = slab(39,46,0,13,11,33,1.5).material(blue)
+    for i in range(5):
+        cutline = slab(33+i*2.7,51.25,0,1.1,1.2,28,0.42).material(ox).detail()
+    for i in range(7):
+        hairline = slab(51+i*4.5,45.9-i*0.196,0,0.7,0.54,10,0.2).material(pewter).detail()
+    for s in [-1,1]:
+        crest = relief("M12 -29 L68 -29 Q75 -30 77 -38 L96 -38 L96 1 L12 1 Z",3.9).offset(z=(19*s-1.95)*u).material(ox)
+        crown_stud = boss(85,37,s*18.6,6.6,2,s)
+        hollow = cylinder(3.9*u,1.2*u,0.31*u).rotate(x=90*s).offset(85*u,37*u,s*20.8*u).material(graphite)
+        joggle = boss(58,18,s*20.2,5.2,1.8,s)
+        truss = slab(75,21,22*s,37,8,2.7,1.27).rotate(z=9).material(blue)
+    rootband = slab(74,-19,0,9.5,54,51.2,4.6).material(blue)
+    saddle = slab(103,23,0,15,39,44,7.4).material(ox)
+    saddle_seam = profile_loft([section(106,-43,-5,44,9),section(108,-44,-4,46,9),section(110,-43,-5,44,9)]).rotate(z=-90).material(blue)
+    fold_end = slab(253,23,0,15,39,43,7.3).material(blue)
+    fold_rim = profile_loft([section(246,-42,-5,43,9),section(248,-43,-4,45,9),section(250,-42,-5,43,9)]).rotate(z=-90).material(ox)
+    for x in [113,155,201,245]:
+        inlay = slab(x,7,0,17,8,32,3.8).material(honey).uv("box")
+    endband = profile_loft([section(273,-7,36,46,14),section(274,-8,37,47,14),
+        section(281,-8,37,47,14),section(285,-5,35,44,13),section(288,-3,32,41,12)]).rotate(z=-90).material(blue)
+    endbead = profile_loft([section(273,-8,37,47,14),section(274,-9,38,48,14),section(276,-9,38,48,14),
+        section(277,-8,37,47,14)]).rotate(z=-90).material(ox)
+    filigree = rod(284,554,-31,2.66).material(ox)
+    for a,b,y,r in [[262,277,18,15],[276,282,18,13.7],[336,350,18,13.7],[347,397,18,14.1],
+                      [283,303,-15,13],[365,436,-15,13.6],[428,437,-15,14.1],[518,569,-15,13.8],
+                      [526,540,-31,6.7],[548,562,-31,5.8],[569,575,-15,11.8]]:
+        insets = rod(a,b,y,r).material(blue)
+    prong = rod(563,590.2,-15,11.1).material(ox)
+    tipband = rod(572,574,-15,11.35).material(graphite)
+    tiprim = rod(589,590.7,-15,11.34).material(blue)
+    face_shadow = cylinder(7.4*u,0.76*u,0.26*u).rotate(z=-90).offset(590*u,-15*u,0).material(recess)
+    rolled_end = ring(6.7*u,9.5*u,1.3*u,0.48*u).rotate(z=-90).offset(589.7*u,-15*u,0).material(edge)
+    for a in range(8):
+        rib = rod(278,338,0,2.8).offset(278*u,(18+11*cos(a*45))*u,11*sin(a*45)*u).material(blue)
+        groove = rod(325,340,0,1.35).offset(325*u,(18+12.3*cos(a*45+22.5))*u,12.3*sin(a*45+22.5)*u).material(recess)
+    toes = slab(392,-29,0,18,13,15,2).material(ox)
+    fold = slab(408,7,0,41,13,22,6).rotate(z=-38).material(blue)
+    fin_top = cylinder(9.7*u,31*u,1*u).rotate(x=90).offset(556*u,34*u,-15.5*u).material(blue)
+    for s in [-1,1]:
+        cap_top = boss(556,34,15*s,7.1,2.2,s)
+        ear = profile_loft([palm(37,554,22,4,1.5),palm(43,554,21,4,1.6),palm(49,554,19,3.8,1.5),
+            palm(53,554,18,3.4,1.5),palm(54,554,16,2.7,1.2)]).offset(z=12*s*u).rotate(x=-4*s).material(blue)
+        for x,r in [[381,3.1],[422,3.3],[529,3],[556,3.4]]:
+            impressions = boss(x,-19,s*12.3,r,1.3,s)
+        scroll = boss(283,-3,18*s,5.7,3.1,s)
+    crest_pin = cylinder(1.63*u,9*u,0.38*u).offset(554*u,43*u,0).material(ox)
+    openfold = slab(555,39,0,20,7.5,20,3.3).material(blue)
+
+    # Small worn accents
+    leaf = slab(-303,-7,0,62,4,20,1.8).rotate(z=9).material(blue)
+    rear_leaf = slab(-309,-60.4,0,49,4,17,1.6).rotate(z=14).material(blue)
+    leaf_dot = cylinder(5*u,2.1*u,0.86*u).offset(-318*u,-9*u,0).material(ox)
+    button_back = cylinder(13*u,3.1*u,1.2*u).offset(-600*u,-90*u,0).rotate(z=90).material(blue)
+    bead_back = ring(12.8*u,14*u,2.1*u,0.45*u).offset(-600*u,-90*u,0).rotate(z=90).material(ox)
+    for y in [-50,-125]:
+        inset_back = cylinder(5.3*u,2.5*u,1*u).offset(-600*u,y*u,0).rotate(z=90).material(ox)
+        mark_back = slab(-600.9,y,0,1.3,1.5,8,0.53).rotate(x=36).material(recess)
+    loop_seat = slab(-516,-128.5,0,36,5,16,2).rotate(z=18).material(blue)
+    eye = cylinder(5*u,24*u,0.9*u).rotate(x=90).offset(-516*u,-133*u,-12*u).material(ox)
+    wire = sweep([[-516*u,-133*u,-9*u],[-516*u,-133*u,-18*u],[-520*u,-152*u,-18*u],
+        [-520*u,-152*u,18*u],[-516*u,-133*u,18*u],[-516*u,-133*u,9*u]],2.25*u,6*u).material(blue)
+    for s in [-1,1]:
+        notch = slab(-239,-54.5,s*22.2,56,1.36,2.2,0.59).material(ox).detail()
+        line = slab(-192,7.4,s*23.35,149,0.61,0.63,0.29).material(pewter).detail()
+        worn_end = slab(-65,-14.5,s*23.3,33,0.72,0.64,0.29).material(edge).detail()
+        pips = boss(-274,-48,s*22.6,3.6,1.2,s)
+        chin = boss(-98,-86,10.6*s,3.6,2,s)
+        ogee = slab(78,-19,23.5*s,2.2,34,2,0.9).material(ox)

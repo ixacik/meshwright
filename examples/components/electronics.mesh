@@ -1,0 +1,25 @@
+# Rounded slab, base at y = 0.
+component slab(w,d,r,h) = loft([[0,w,d,r],[h,w,d,r]])
+
+# USB-C tongue facing +Y, 12 contacts along Z.
+component usb_c(ink,nickel,gold):
+    tongue = slab(0.74mm,6.73mm,0.26mm,2.18mm).material(ink)
+    tip = slab(0.46mm,6.15mm,0.22mm,0.11mm).material(nickel).offset(y=2.15mm).detail()
+    contacts = box(0.84mm,1.48mm,0.185mm).material(gold).offset(0,0.25mm,-2.695mm)
+        .detail().array(12,step=[0,0,0.49mm])
+
+# Low-profile key in an XZ atlas. The centre of the atlas is [0,center_z].
+component keycap_at(x,z,w,d,y,atlas,center_z,atlas_w,atlas_d):
+    h = d/2-1.11mm
+    cap = loft([[h,w+0.13mm,d+0.13mm,1.77mm],[h+0.21mm,w+0.16mm,d+0.16mm,1.77mm],
+        [h+0.8mm,w-0.08mm,d-0.08mm,1.69mm],[h+0.98mm,w-0.42mm,d-0.42mm,1.49mm],
+        [h+1.05mm,w-0.91mm,d-0.91mm,1.27mm],[h+1.08mm,w-1.5mm,d-1.5mm,1.09mm],
+        [h+1.082mm,w-1.73mm,d-1.73mm,0.99mm]]).material(atlas)
+        .offset(x,y-h,z).uv("box",[1/atlas_w,1/atlas_d],[0.5+x/atlas_w,0.5+(z-center_z)/atlas_d])
+
+# Flush underside fastener, drive face pointing toward -Y.
+component pentalobe(alloy,ink):
+    star = svg_path("M37 0L55 40 11 35 -21 65 -30 22 -68 0 -30 -22 -21 -65 11 -35 55 -40Z",scale=0.01mm)
+    recess = cylinder(1.65mm,0.13mm).material(ink).offset(y=0.056mm)
+    head = cylinder(1.47mm,0.14mm,0.05mm).material(alloy).offset(y=0.041mm)
+    drive = plate(star,0.055mm).material(ink)

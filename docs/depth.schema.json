@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Meshwright depth review",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "center", "direction", "rim_radius", "expect"],
+  "properties": {
+    "name": {"type": "string", "pattern": "\\S"},
+    "center": {"$ref": "#/$defs/xyz"},
+    "direction": {"$ref": "#/$defs/direction"},
+    "up": {"$ref": "#/$defs/direction"},
+    "rim_radius": {"type": "number", "exclusiveMinimum": 0},
+    "radius": {"type": "number", "minimum": 0, "default": 0},
+    "expect": {"enum": ["open", "flush", "recess"]},
+    "tolerance": {"type": "number", "minimum": 0, "default": 0.00005},
+    "part": {"type": "string", "minLength": 1},
+    "min_depth": {"type": "number", "minimum": 0},
+    "max_depth": {"type": "number", "exclusiveMinimum": 0}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"expect": {"const": "open"}}},
+      "then": {"not": {"required": ["part"]}}
+    },
+    {
+      "if": {"properties": {"expect": {"const": "recess"}}},
+      "else": {"not": {"anyOf": [{"required": ["min_depth"]}, {"required": ["max_depth"]}]}}
+    }
+  ],
+  "$defs": {
+    "xyz": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+    "direction": {"$ref": "#/$defs/xyz", "not": {"const": [0, 0, 0]}}
+  }
+}

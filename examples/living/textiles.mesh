@@ -1,0 +1,21 @@
+wool = material(roughness=0.93,albedo_map="floral.png",sheen_color="#50423c",sheen_roughness=0.87)
+binding = material("#6e4939",0.86,finish="fabric",tile=[145mm,145mm])
+rug = box(1.92,8mm,1.36).fillet(plan=9mm,top=2mm,bottom=2mm).offset(1.535,0,1.755).material(wool).uv("top")
+for s in [-1,1]:
+    serge = cylinder(3mm,1.35).offset(1.535+s*.959,4mm,1.08).rotate(x=90).material(binding)
+# Low black ripstop play tunnel, three spring-bound arms.
+ripstop = material("#192321",0.76,finish="fabric",tile=[105mm,105mm],grain=0.11)
+edging = material("#88aea4",0.59,finish="fabric",tile=[93mm,93mm])
+component tube():
+    barrel = ring(116mm,119mm,365mm).rotate(x=90).offset(0,0,72mm).material(ripstop)
+    for k in range(4):
+        hoop = ring(118mm,122mm,18mm,1.3mm).rotate(x=90).offset(0,0,112mm+k*102mm).material(edging)
+        welt = ring(120mm,124mm,5mm,1.6mm).rotate(x=90).offset(0,0,119mm+k*102mm).material(edging)
+    rim = ring(115mm,124mm,10mm,4mm).rotate(x=90).offset(0,0,430mm).material(edging)
+for a in [-102,18,138]:
+    tunnel = tube().rotate(y=a).offset(1.116,.132,1.576)
+joiner = ellipsoid([159mm,123mm,159mm]).offset(1.116,9mm,1.576).material(ripstop)
+shag = material("#cbbdaa",0.98,finish="fabric",grain=0.52,tile=[155mm,155mm],normal_scale=1.5,sheen_color="#8f857d")
+fleece = material("#554d45",0.92,finish="fabric",grain=0.36,normal_scale=0.91,tile=[140mm,140mm])
+basket = ring(141mm,219mm,104mm,38mm).offset(2.746,0,1.343).material(shag)
+nest = revolve([[155mm,0],[155mm,39mm],[140mm,72mm],[105mm,76mm],[35mm,78mm]],smooth=true).offset(2.746,0,1.343).material(fleece)

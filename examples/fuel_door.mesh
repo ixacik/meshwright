@@ -1,0 +1,31 @@
+asset FuelDoor:
+    # Front view. Left has a physical groove, right has only baked PBR detail.
+    # Change these two values to compare fit on both panels.
+    radius = 72mm
+    crown = 13mm
+
+    span = 240mm
+    r = radius / span
+    h = span / 2
+    gap = 6mm
+    enamel = material("#4B7584",0.26,0.61)
+    baked = material("#4B7584",0.26,0.61,size=[span,span],density=2400,padding=4)
+        .mask("reveal",circle=[0.5,0.5],radius=radius,width=gap*0.55,feather=gap*0.75,
+              height=-1.2mm,ao=0.8,roughness=0.32,color="#416777")
+    component skin(x,n) = patch([
+        [[x-h,-h,0],[x+h,-h,0]],
+        [[x-h,0,crown],[x+h,0,crown]],
+        [[x-h,h,0],[x+h,h,0]]],[0,0,-6mm],resolution=[n,160]).uv("wrap")
+    a = 0.92388*r
+    b = 0.38268*r
+    c = 0.707107*r
+    loop = [
+        [0.5+r,0.5],[0.5+a,0.5+b],[0.5+c,0.5+c],[0.5+b,0.5+a],
+        [0.5,0.5+r],[0.5-b,0.5+a],[0.5-c,0.5+c],[0.5-a,0.5+b],
+        [0.5-r,0.5],[0.5-a,0.5-b],[0.5-c,0.5-c],[0.5-b,0.5-a],
+        [0.5,0.5-r],[0.5+b,0.5-a],[0.5+c,0.5-c],[0.5+a,0.5-b],[0.5+r,0.5]]
+    cut = skin(-h,160)
+        .screen(0.25,[0.25,0.6,1.8],1080,55deg)
+        .groove(loop,1.5mm,gap/2,metric=true,until_lod=0)
+        .material(enamel).lod_material(baked)
+    printed = skin(h,2).join("left",cut.right,"G1").material(baked)

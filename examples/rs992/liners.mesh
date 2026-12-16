@@ -1,0 +1,4 @@
+# Dark liners inside both arches. The wall curves meet the lower returns.
+fn lining(u,v,z,r) = xyz(512,mix(134,2*r+29,v),z+(2*u-1)*sqrt((r+30)*(r+30)-pow(mix(134,2*r+29,v)-r,2)))
+fn well(u,v,z,r,rw,a) = xyz(mix(490,930,u),r+(rw+1)*sin(0.023+89.954*v+a),z-(rw+1)*cos(0.023+89.954*v+a))
+fn endwall(u,v,z,r) = xyz(mix(491,928,u),mix(sill_h(z),r+5,v),z)

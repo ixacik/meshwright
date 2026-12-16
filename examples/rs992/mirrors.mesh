@@ -1,0 +1,27 @@
+# Twin-foot mirror. Each station gives centre, half width, parting height and two asymmetric reaches.
+housing_stations = [[1670,873,6,946,2,2],[1670.6,873.5,15,945.8,5.2,4.4],[1672,874,26,945.5,9.3,7.3],
+    [1674,875,36,945,13,10],[1685,879,68,943,26,17],[1714,884,100,940,47,30],
+    [1755,889,119,937,63,38],[1798,891,122,935,70,42],[1823,892,121,934,70,41],[1830,892,120,934,69,40]]
+top_arc = transform2(spline2([[-100,0],[-95,32],[-77,68],[-42,91],[3,100],[48,95],[83,71],[97.7,34],[100,0]],steps=4,tangents=[[0,31],[0,-28]]),scale=0.01)
+lower_arc = transform2(spline2([[-100,0],[-89,-42],[-68,-79],[-42,-97],[4,-100],[51,-89],[86,-57],[98,-21],[100,0]],steps=4,tangents=[[0,-44],[0,19]]),scale=0.01)
+fn mi_station(i,p,x,w,y,h) = [x-890+w*p[i][0],y-940+h*p[i][1]+0.03*w*p[i][0]]*1mm
+fn outline_at(s,p,j) = sample(mi_station,0,32,32,p,pchip(housing_stations,s,1),pchip(housing_stations,s,2),pchip(housing_stations,s,3),pchip(housing_stations,s,j))
+fn mi_link(u,a,b) = mix(a,b,u)
+fn mi_closed(p) = cat(p,sample(mi_link,0.1,0.9,8,p[32],p[0]))
+fn mi_section(t,p,j) = [160mm*t*t,mi_closed(outline_at(1670+160*t*t,p,j))]
+contour = cat(outline_at(1830,top_arc,4),flip(slice(outline_at(1830,lower_arc,5),1,32)))
+bezel_path = cat(slice(contour,47,64),slice(contour,0,47))
+mi_roll = [[0,2],[1,5],[3,7],[7,8],[10,6],[11,3]]
+fn recess(d) = transform2(bezel_path,scale=[1-d/94,1-d/58],offset=[0,d*8mm/58])
+fn mi_point(t,p,d) = [890mm+p[t][0],940mm+p[t][1],456mm-d*1mm]
+fn mi_loop(p,d) = sample(mi_point,0,64,64,cat(p,[p[0]]),d)
+fn mi_lip(t) = mi_loop(recess(mi_roll[t][0]),mi_roll[t][1])
+mi_blade = [[0,[44mm,46mm,9mm]],[0.333,[20mm,28mm,8mm]],[0.667,[15mm,23mm,6mm]],[1,[26mm,35mm,8mm]]]
+component housing(p,j) = profile_loft(sample(mi_section,0,1,37,p,j),smooth=false).offset(xyz(890,940,1670)).rotate(x=-90)
+mirror(x):
+    for j in [0,1]:
+        mirror_stem = profile_sweep([xyz(765,829,1730+j*46),xyz(789,852,1734+j*53),xyz(817,889,1737+j*66),xyz(855,914,1748+j*55)],mi_blade,up=[0,0,1]).material(piano)
+    mirror_cap = housing(top_arc,4).material(chalk)
+    mirror_housing = housing(lower_arc,5).material(piano)
+    mirror_return = panel(sample(mi_lip,0,5,5),[0,0,9mm]).material(piano)
+    mirror_silver = profile_loft([[0,recess(9)],[3mm,recess(10)]],smooth=false).offset(xyz(890,940,1830)).rotate(x=-90).material(reflector_chrome)

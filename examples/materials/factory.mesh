@@ -1,0 +1,9 @@
+# Shared library. Paths here resolve from this file.
+enamel = material("#307783", 0.32, 0.06, finish="cast", wear=0.54, grain=0.07, dust=0.18, seed=19)
+trim = material("#1D3942", 0.4, 0.26, finish="paint", wear=0.46, seed=7, resolution=256)
+steel = material("#D8DADF", 0.26, 0.94, finish="brushed", grain=0.22, resolution=512)
+black = material("#232528", 0.68, grain=0.2, resolution=128)
+brass = material("#E3AC60", 0.31, 0.91, finish="brushed", resolution=256)
+plate = material(albedo_map="plate.png", height_map="plate.png", normal_scale=0.56,
+                 metallic_map="plate.png", roughness=0.44)
+component hex_head(r, h) = cylinder(r, h, sides=6).fillet(r/9).material(steel).uv("box", [14,14])

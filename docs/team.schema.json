@@ -1,0 +1,19 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "type":"object","additionalProperties":false,"required":["sections"],
+  "properties":{
+    "shared":{"$ref":"#/$defs/strings"},
+    "sections":{"type":"array","minItems":1,"maxItems":128,"items":{
+      "type":"object","additionalProperties":false,"required":["name","files","triangles"],
+      "properties":{
+        "name":{"type":"string","minLength":1},
+        "files":{"$ref":"#/$defs/strings","minItems":1},
+        "needs":{"$ref":"#/$defs/strings"},
+        "exports":{"$ref":"#/$defs/strings"},
+        "triangles":{"type":"integer","minimum":1},
+        "bounds":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}}}
+      }
+    }}
+  },
+  "$defs":{"strings":{"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1}}}
+}

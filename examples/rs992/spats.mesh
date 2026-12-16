@@ -1,0 +1,22 @@
+# Airfoil sections with swept centreline, washout and rolled tip.
+fn fin_point(a,x,z,r,b) = [1mm*(x+r*(1-0.18*cos(a))*sin(a)+4*sq(sin(a))-4*cos(a)),1mm*(2286-z+b*cos(a))]
+fn fin_slice(y,x,z,r,b) = [y*1mm,path_sample(fin_point,0,360,40,x,z,r,b)]
+fn fin_row(t,x,z,h,b,s,dx) = fin_slice(mix(128,h,t),x+dx*t-5*sin(180*t),z+s*t+5*sin(180*t),8.5-2*t, b*(1-0.24*t-0.25*t*t))
+fn fin_cap(a,x,z,h,b,s,dx) = fin_slice(h+13*sin(a),x+dx,z+s,1.9+4.6*cos(a), b*(0.06+0.45*cos(a)))
+fn fin_bank(x,z,h,b,s,dx) = cat(sample(fin_row,0,1,24,x,z,h,b,s,dx),sample(fin_cap,10,90,8,x,z,h,b,s,dx))
+# A swept lip rolls the foot of the blade into the adjoining floor panel.
+fn shoe_point(a,x,z,w,d) = [(x+0.5*w*sin(a)*(1+0.4*sq(cos(a)))-4*cos(a))*1mm,(2286-z+0.5*d*cos(a)*(1+0.42*sq(sin(a))))*1mm]
+fn shoe_ring(y,x,z,w,d) = [1mm*y,path_sample(shoe_point,0,360,48,x,z,w,d)]
+fn foot_stack(x,z,w,d) = [shoe_ring(113,x,z,w-12,d-12),shoe_ring(114,x,z,w-5,d-5),shoe_ring(116,x,z,w-1,d-1),shoe_ring(119,x,z,w,d),shoe_ring(125,x,z,w,d),shoe_ring(130,x,z,w-3,d-3),shoe_ring(132,x,z,w-6,d-6),shoe_ring(133,x,z,w-10,d-10)]
+fn skirt_pt(v,u) = xyz(mix(733,915-19*sin(180*u),v),139+14*v+10*sin(180*u),mix(1365,3051,u))
+mirror(x):
+    for s,r,rw in [[982,350,375],[3439,367,394]]:
+        arch_liner = skin(grid_sample(lining,16,44,s,r),[-28,0,0],wheel_well_felt)
+        for t in [-1,1]:
+            arch_well = skin(grid_sample(well,8,36,s,r,rw,45*(t+1)),[0,6,-3*t],wheel_well_felt)
+            arch_end = panel(grid_sample(endwall,1,1,s+t*rw,r),[0,0,-6mm*t]).material(ink)
+    for x,z,h,b,s,dx,m,w,d in [[952,489,443,88,60,-34,939,60,189],[968,1430,534,72,-38,-36,931,102,157],[970,3936,568,84,-58,-17,892,186,181]]:
+        aero = profile_loft(fin_bank(x,z,h,b,s,dx),smooth=false).material(twill)
+        apron = profile_loft(foot_stack(m,z,w,d),smooth=false).material(grained_plastic)
+    skirt = skin(grid_sample(skirt_pt,5,34),[0,-44,0],twill)
+

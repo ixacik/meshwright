@@ -1,0 +1,22 @@
+asset AutomotiveSwatches:
+    include "materials/automotive.mesh"
+    segments = 48
+    component coupon() = box(120mm,90mm,22mm,10mm).rotate(x=-10deg)
+    sample_1 = coupon().material(gloss_solid_red).offset(-345mm,112mm,0)
+    sample_2 = coupon().material(metallic_blue).offset(-207mm,112mm,0)
+    sample_3 = coupon().material(tyre_rubber).offset(-69mm,112mm,0)
+    sample_4 = coupon().material(tyre_tread).offset(69mm,112mm,0)
+    sample_5 = coupon().material(wheel_well_felt).offset(207mm,112mm,0)
+    sample_6 = coupon().material(seal_rubber).offset(345mm,112mm,0)
+    sample_7 = coupon().material(brushed_aluminium).offset(-345mm,0mm,0)
+    sample_8 = coupon().material(polished_aluminium).offset(-207mm,0mm,0)
+    sample_9 = coupon().material(carbon_twill).offset(-69mm,0mm,0)
+    sample_10 = coupon().material(grained_plastic).offset(69mm,0mm,0)
+    sample_11 = coupon().material(black_alcantara).offset(207mm,0mm,0)
+    sample_12 = coupon().material(red_automotive_weave).offset(345mm,0mm,0)
+    sample_13 = coupon().material(windscreen).offset(-345mm,-112mm,0)
+    sample_14 = coupon().material(headlight_lens).offset(-207mm,-112mm,0)
+    sample_15 = coupon().material(reflector_chrome).offset(-69mm,-112mm,0)
+    sample_16 = coupon().material(caliper_red).offset(69mm,-112mm,0)
+    sample_17 = coupon().material(brake_iron).offset(207mm,-112mm,0)
+    sample_18 = coupon().material(fluted_lens).offset(345mm,-112mm,0)

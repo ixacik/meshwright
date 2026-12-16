@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="416" viewBox="0 0 1024 416">
+  <rect width="1024" height="416" fill="#d4cdb0"/>
+  <rect x="18" y="18" width="988" height="380" rx="14" fill="#182326"/>
+  <g fill="#e7dfc3" font-family="Helvetica, sans-serif">
+    <text x="106" y="127" font-size="94" font-weight="bold" letter-spacing="9">RELAY</text>
+    <text x="915" y="116" text-anchor="end" font-size="54" letter-spacing="5">TYPE  M132</text>
+    <path d="M92 159H932 M92 265H932 M358 159V365 M673 159V365" stroke="#e7dfc3" stroke-width="5"/>
+    <g font-size="48" text-anchor="middle">
+      <text x="223" y="232">7.5 kW</text><text x="516" y="232">400 V</text><text x="802" y="232">50 Hz</text>
+      <text x="223" y="337">3 PH</text><text x="516" y="337">1450 rpm</text><text x="802" y="337">IP 55</text>
+    </g>
+  </g>
+</svg>

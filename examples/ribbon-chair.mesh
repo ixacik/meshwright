@@ -1,0 +1,35 @@
+asset RibbonChair:
+    # Centreline of a continuous upholstered sling, from the front edge to the headrest.
+    segments = 48
+    triangle_budget = 90000
+    seat_width = 580mm
+    upholstery = material("#BC5838",0.7,finish="fabric",grain=0.11,normal_scale=0.34,
+        sheen_color="#BD8376",sheen_roughness=0.75,tile=[95mm,95mm])
+    frame = material("#382521",0.32,0.12,clearcoat=0.35,clearcoat_roughness=0.24)
+    bronze = material("#D79D68",0.35,0.82)
+    rubber = material("#232222",0.67)
+    spine = [[0,430mm,252mm],[0,443mm,210mm],[0,446mm,151mm],
+        [0,414mm,34mm],[0,406mm,-54mm],[0,428mm,-137mm],[0,487mm,-194mm],
+        [0,615mm,-234mm],[0,745mm,-289mm],[0,818mm,-314mm],[0,857mm,-319mm]]
+    fn sling(w,thickness,lift) = mirror2(path(
+        bezier([[0,thickness/2],[w*0.34,thickness/2],[w*0.5-thickness/2,thickness/2+lift]],steps=10),
+        arc([w*0.5-thickness/2,lift],thickness/2,90,-90,12),
+        bezier([[w*0.5-thickness/2,-thickness/2+lift],[w*0.34,-thickness/2],[0,-thickness/2]],steps=10)
+        ),"x",join=true)
+    shell = profile_sweep(spine,[
+        [0,sling(seat_width-66mm,12mm,16mm)],[0.06,sling(seat_width,55mm,26mm)],
+        [0.33,sling(seat_width,72mm,48mm)],[0.52,sling(seat_width-24mm,56mm,38mm)],
+        [0.73,sling(seat_width-45mm,67mm,54mm)],[0.93,sling(seat_width-12mm,62mm,51mm)],
+        [1,sling(seat_width-97mm,14mm,35mm)]],up=[1,0,0]).material(upholstery)
+    mirror(x):
+        runner = sweep([[179mm,383mm,167mm],[148mm,356mm,31mm],[143mm,350mm,-105mm],
+            [169mm,402mm,-166mm]],19mm,46mm).material(frame)
+        mount = cylinder(16mm,42mm,2mm).material(frame).offset(148mm,356mm,31mm)
+        for side in [-1,1]:
+            leg = profile_sweep([[229mm,8mm,side*217mm],[191mm,235mm,side*166mm],
+                [158mm,358mm,side*125mm]],[[0,[26mm,24mm]],[0.76,[36mm,44mm]],
+                [1,[39mm,60mm]]],up=[1,0,0]).material(frame)
+            ferrule = cylinder(14mm,16mm,1.3mm).offset(229mm,4mm,side*217mm).material(bronze)
+            glide = cylinder(12.5mm,5mm,1.5mm).offset(229mm,0,side*217mm).material(rubber)
+    for z in [-115mm,112mm]:
+        brace = cylinder(13mm,333mm,2mm).material(bronze).rotate(z=-90deg).offset(-166.5mm,357mm,z)

@@ -1,0 +1,10 @@
+asset Detached:
+    paint = material()
+    # The appearance of contact along the first half conceals the divergent ends.
+    left = panel([[[-1,0,1],[0,0,1]],[[-1,0,-1],[0,0,-1]]], [0,-5mm,0]).material(paint)
+    right = panel([
+        [[0,0,1],[1,0,1]],
+        [[0,0,0],[1,0,0]],
+        [[4mm,0,-1],[1,0,-1]]
+    ], [0,-5mm,0]).material(paint)
+    check(left.right, right.left, tolerance=0.05mm)

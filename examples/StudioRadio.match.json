@@ -1,0 +1,21 @@
+{
+  "target_px": 0.75, "max_landmark_px": 1, "require_holdout": true,
+  "views": [
+    {"name":"Front","camera":{
+      "projection":"orthographic","position":[0,0.115,1],"target":[0,0.115,0],"width":800,"span":0.4,
+      "landmarks":[
+        {"name":"Dial", "anchor":"window.center","pixel":[542,374]},
+        {"name":"Audio", "anchor":"speaker.center","pixel":[260,442]},
+        {"name":"Port", "anchor":"port.top","pixel":[630,536]},
+        {"name":"Strap start","anchor":"strap.start","pixel":[224,268]},
+        {"name":"Strap end","anchor":"strap.end","pixel":[576,268]}
+      ]}},
+    {"name":"Oblique","holdout":true,"camera":{
+      "projection":"orthographic","position":[0.5,0.115,0.8660254],"target":[0,0.115,0],"width":800,"span":0.4,
+      "landmarks":[
+        {"name":"Dial", "anchor":"window.center","pixel":[460,374]},
+        {"name":"Audio", "anchor":"speaker.center","pixel":[217,442]},
+        {"name":"Port", "anchor":"port.top","pixel":[537,536]}
+      ]}}
+  ]
+}

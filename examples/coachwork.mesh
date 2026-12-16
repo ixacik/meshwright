@@ -1,0 +1,14 @@
+asset Coachwork:
+    # The same control moves the lip, liner and shut line at all LODs.
+    crown = 340mm
+    flare = 60mm
+    paint = material("#6D8496",0.26,0.42,clearcoat=1,clearcoat_roughness=0.11)
+    rubber = material("#262529",0.76)
+    lip = [[-460mm,0,0],[-310mm,200mm,30mm],[0,crown,flare],[310mm,200mm,30mm],[460mm,0,0]]
+    waist = [[-460mm,420mm,20mm],[-268mm,480mm,40mm],[0,510mm,53mm],[268mm,480mm,40mm],[460mm,420mm,20mm]]
+    belt = [[-460mm,720mm,-25mm],[-230mm,730mm,-12mm],[0,740mm,0],[230mm,730mm,-12mm],[460mm,720mm,-25mm]]
+    hatch = [[0.59,0.54],[0.8,0.54],[0.83,0.61],[0.83,0.83],[0.8,0.9],[0.59,0.9],[0.56,0.83],[0.56,0.61]]
+    quarter = patch([lip,waist,belt],[0,0,-3mm],resolution=[96,48],normal_offset=true)
+        .return_edge("arch","front",depth=24mm,radius=4mm,liner=rubber,length=290mm,clearance=32mm,floor_height=-85mm)
+        .extract_region("door",hatch,gap=3mm,return_edge=12mm,edge_radius=1.5mm,seal=rubber)
+        .source("coachwork:lip").material(paint)

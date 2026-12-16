@@ -1,0 +1,97 @@
+# Leap 462, black frame. Horizontal sections through the LiveBack shell.
+onyx = material("#17181b",0.39,finish="molded",grain=0.052,normal_scale=0.23,tile=[38mm,38mm])
+graphite = material("#242528",0.36,0.12)
+woven = material("#16171a",0.83,finish="fabric",grain=0.18,normal_scale=0.54,sheen_color="#36363a",sheen_roughness=0.74,tile=[70mm,70mm])
+pads = material("#212225",0.51,finish="leather",grain=0.09,normal_scale=0.17,tile=[55mm,55mm])
+fn bow(w,t,c,b) = mirror2(path(
+    bezier([[0,c+t],[w*0.52,c+t],[w-t,c+b+t]],steps=18),
+    arc([w-t,c+b],t,90,-90,10),
+    bezier([[w-t,c+b-t],[w*0.52,c-t],[0,c-t]],steps=18)),"x",join=true)
+fn cush(y,w,t,c,b) = [y*1mm,bow(w*1mm,t*1mm,c*1mm,b*1mm)]
+component caster_leg():
+    spoke = profile_loft([[24mm,rounded_rect(54mm,63mm,6mm,center=[0,-136mm])],
+        [83mm,rounded_rect(47mm,56mm,6mm,center=[0,-129mm])],
+        [275mm,rounded_rect(30mm,34mm,5mm,center=[0,-100mm])],
+        [319mm,rounded_rect(29mm,33mm,6mm,center=[0,-92mm])],
+        [333mm,rounded_rect(27mm,32mm,7mm,center=[0,-88mm])],
+        [341mm,rounded_rect(13mm,18mm,5mm,center=[0,-86mm])]]).rotate(x=90).material(onyx)
+    socket = cylinder(14mm,32mm,3mm).offset(0,62mm,326mm).material(onyx)
+    swivel = cylinder(9mm,30mm,1mm).offset(0,37mm,326mm).material(graphite)
+    fork = box(17mm,39mm,43mm,6mm).offset(0,19mm,337mm).material(onyx)
+    for s in [-1,1]:
+        wheel = cylinder(30mm,17mm,3mm).rotate(z=-90).offset(s*17mm-8.5mm,30mm,349mm).material(seal_rubber)
+        disc = cylinder(23mm,17.8mm,1.9mm).rotate(z=-90).offset(s*17mm-8.9mm,30mm,349mm).material(onyx)
+        axle = cylinder(8mm,18.6mm,1mm).rotate(z=-90).offset(s*17mm-9.3mm,30mm,349mm).material(graphite)
+component leap():
+    lumbar = profile_loft([
+        cush(462,130,5,-219,39),cush(467,157,12,-219,46),cush(486,181,20,-219,54),
+        cush(531,190,24,-205,57),cush(603,197,25,-178,52),cush(646,204,25,-176,52),
+        cush(716,217,24,-194,52),cush(809,228,23,-232,56),cush(914,223,21,-273,56),
+        cush(993,209,18,-302,52),cush(1021,191,16,-312,42),cush(1040,153,13,-318,29),
+        cush(1050,91,9,-321,9),cush(1053,39,4,-323,2)]).material(woven)
+    seat = profile_loft([
+        cush(-219,112,4,-439,-11),cush(-210,157,19,-437,-19),cush(-180,207,31,-436,-25),
+        cush(-113,230,34,-434,-27),cush(-32,240,34,-430,-25),cush(65,245,34,-434,-20),
+        cush(153,244,36,-438,-11),cush(204,236,36,-434,-4),cush(235,219,28,-426,-2),
+        cush(249,183,17,-420,0),cush(253,128,5,-418,0)]).rotate(x=90).material(woven)
+    pan = profile_loft([cush(-200,119,4,-414,-10),cush(-151,191,8,-401,-20),
+        cush(-50,218,10,-393,-23),cush(81,222,10,-399,-17),cush(187,218,8,-398,-4),
+        cush(219,192,6,-397,-1),cush(232,154,3,-397,0)]).rotate(x=90).material(onyx)
+    casework = loft([[305mm,148mm,141mm,38mm],[329mm,210mm,239mm,45mm],
+        [376mm,311mm,269mm,44mm],[403mm,331mm,284mm,48mm]],smooth=true).material(onyx)
+    piston = cylinder(14mm,146mm,0.9mm).offset(y=171mm).material(nickel)
+    sleeve = cylinder(25mm,180mm,1mm).offset(y=49mm).material(onyx)
+    boss = cylinder(41mm,106mm,4mm).offset(y=72mm).material(onyx)
+    for a in range(0,360,72):
+        leg = caster_leg().rotate(y=a+14)
+    shield = profile_loft([cush(683,210,6,-214,55),cush(714,217,7,-222,55),
+        cush(808,227,7,-260,57),cush(914,223,6,-298,56),cush(994,207,6,-324,52),
+        cush(1023,188,5,-332,42),cush(1041,150,4,-334,28),cush(1050,85,3,-331,8)]).material(onyx)
+    tail = profile_loft([cush(424,99,5,-251,17),cush(437,151,9,-256,42),
+        cush(472,175,9,-249,51),cush(515,188,7,-238,56),cush(545,191,7,-227,55)]).material(onyx)
+    for i,c,k in [[0,-226,-220],[1,-219,-214],[2,-213,-209],[3,-208,-206],[4,-206,-205],[5,-205,-206],[6,-206,-209],[7,-209,-214]]:
+        blade = profile_loft([cush(547+17*i,192+i*2.35,6,c,55),cush(562+17*i,194+i*2.35,6,k,55)]).material(onyx)
+    mirror(x):
+        flange = profile_sweep([[176mm,498mm,-192mm],[186mm,575mm,-168mm],
+            [191mm,620mm,-159mm],[202mm,692mm,-169mm],[209mm,748mm,-193mm]],
+            [[0,[29mm,18mm]],[1,[30mm,20mm]]],up=[1,0,0]).material(onyx)
+        tab = box(17mm,53mm,33mm,8mm).offset(203mm,582mm,-158mm).material(graphite)
+        joint = profile_sweep([[101mm,352mm,26mm],[202mm,362mm,-18mm],[250mm,367mm,-31mm]],
+            [[0,[48mm,79mm,11mm]],[1,[52mm,67mm,11mm]]],up=[0,1,0]).material(onyx)
+        forearm = profile_sweep([[245mm,302mm,-53mm],[257mm,401mm,-26mm],[271mm,494mm,2mm]],
+            [[0,[39mm,60mm,17mm]],[0.06,[57mm,82mm,21mm]],[0.96,[55mm,81mm,20mm]],[1,[51mm,77mm,18mm]]],up=[1,0,0]).material(onyx)
+        slider = profile_sweep([[271mm,489mm,2mm],[274mm,613mm,37mm]],
+            [[0,[31mm,52mm,9mm]],[1,[31mm,52mm,9mm]]],up=[1,0,0]).material(graphite)
+        catch = box(9mm,39mm,23mm,4mm).offset(289mm,552mm,25mm).rotate(x=16).material(ink)
+        ledge = loft([[601mm,37mm,58mm,12mm],[620mm,46mm,85mm,17mm],[639mm,73mm,173mm,29mm]],smooth=true).offset(272mm,0,38mm).material(onyx)
+        track = box(83mm,14mm,209mm).fillet(plan=38mm,top=3mm,bottom=4mm).offset(268mm,635mm,49mm).material(onyx)
+        pad = loft([[646mm,85mm,229mm,37mm],[649mm,96mm,248mm,44mm],[660mm,96mm,251mm,44mm],
+            [668mm,89mm,243mm,41mm],[673mm,70mm,220mm,32mm],[676mm,43mm,164mm,20mm]],smooth=true).offset(268mm,0,49mm).material(pads)
+        link = profile_sweep([[119mm,373mm,-47mm],[191mm,412mm,-123mm],[204mm,447mm,-154mm]],
+            [[0,[49mm,63mm,12mm]],[1,[44mm,61mm,15mm]]],up=[1,0,0]).material(onyx)
+        outrigger = profile_sweep([[210mm,447mm,-119mm],[202mm,455mm,-201mm],
+            [187mm,464mm,-253mm],[167mm,473mm,-284mm],[145mm,488mm,-295mm]],
+            [[0,[33mm,75mm,11mm]],[0.68,[26mm,68mm,10mm]],[1,[23mm,55mm,9mm]]],up=[1,0,0]).material(graphite)
+        hoop = profile_sweep([[147mm,474mm,-295mm],[147mm,521mm,-294mm],[154mm,612mm,-271mm],
+            [163mm,686mm,-273mm],[168mm,755mm,-294mm],[164mm,798mm,-314mm],
+            [153mm,817mm,-322mm],[126mm,829mm,-328mm],[80mm,834mm,-335mm],[0,837mm,-341mm]],
+            [[0,[25mm,31mm]],[0.24,[22mm,18mm]],[0.67,[24mm,17mm]],[1,[26mm,19mm]]],up=[1,0,0]).material(graphite)
+        coupling = cylinder(38mm,53mm,4mm).rotate(z=-90).offset(176mm,447mm,-127mm).material(onyx)
+        cover = cylinder(30mm,8mm,3mm).rotate(z=-90).offset(226mm,447mm,-127mm).material(graphite)
+        knob = cylinder(26mm,37mm,5mm).rotate(z=-90).offset(163mm,351mm,94mm).material(onyx)
+        control = cylinder(11mm,99mm,2mm).rotate(z=-90).offset(75mm,351mm,94mm).material(ink)
+    recline = cylinder(28mm,17mm,4mm).rotate(z=-90).offset(233mm,447mm,-127mm).material(ink)
+    spine = box(150mm,33mm,87mm,11mm).offset(0,813mm,-298mm).rotate(x=-5).material(onyx)
+    bridge_base = box(308mm,41mm,64mm,17mm).offset(0,455mm,-266mm).material(onyx)
+    toggle = sweep([[55mm,331mm,40mm],[116mm,317mm,63mm],[158mm,314mm,78mm]],5mm,18mm).material(onyx)
+    paddle = box(49mm,12mm,36mm,5mm).offset(158mm,308mm,78mm).material(onyx)
+    # Upholstered headrest visible from the entrance in the walkthrough.
+    neckclip = box(69mm,97mm,33mm,6mm).offset(0,946mm,-324mm).rotate(x=-10).material(onyx)
+    post = profile_sweep([[0,1009mm,-344mm],[0,1054mm,-364mm],[0,1117mm,-371mm],[0,1140mm,-352mm]],
+        [[0,[45mm,15mm,5mm]],[1,[37mm,18mm,6mm]]],up=[1,0,0]).material(graphite)
+    pivot = cylinder(24mm,84mm,4mm).offset(-42mm,1139mm,-365mm).rotate(z=-90).material(onyx)
+    plate = profile_loft([cush(1063,72,5,-354,8),cush(1079,118,7,-361,18),cush(1140,144,9,-364,31),
+        cush(1199,133,8,-359,25),cush(1222,81,4,-352,10)]).material(onyx)
+    rest = profile_loft([cush(1059,61,6,-346,6),cush(1072,111,19,-340,21),cush(1100,141,29,-332,29),
+        cush(1150,148,34,-328,34),cush(1194,139,31,-329,30),cush(1219,102,18,-335,20),
+        cush(1227,45,8,-341,4)]).material(woven)

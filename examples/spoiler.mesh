@@ -1,0 +1,16 @@
+asset Spoiler:
+    # A single crowned roof turns up at the trailing edge. The first three
+    # sections stay fixed while the rear section sets the kick.
+    kick = 36mm
+    paint = material("#274A62",0.26,0.55,clearcoat=1,clearcoat_roughness=0.1)
+    roof = patch([
+        [[-690mm,-81mm,420mm],[-555mm,-9mm,420mm],[0,41mm,420mm],[555mm,-9mm,420mm],[690mm,-81mm,420mm]],
+        [[-682mm,-84mm,208mm],[-546mm,-14mm,208mm],[0,36mm,208mm],[546mm,-14mm,208mm],[682mm,-84mm,208mm]],
+        [[-670mm,-98mm,1mm],[-540mm,-28mm,0],[0,21mm,-4mm],[540mm,-28mm,0],[670mm,-98mm,1mm]],
+        [[-659mm,-119mm,-147mm],[-537mm,-49mm,-162mm],[0,0,-178mm],[537mm,-49mm,-162mm],[659mm,-119mm,-147mm]],
+        [[-655mm,-134mm,-230mm],[-535mm,-62mm,-267mm],[0,-13mm,-299mm],[535mm,-62mm,-267mm],[655mm,-134mm,-230mm]],
+        [[-658mm,-137mm,-304mm],[-544mm,kick-80mm,-340mm],[0,kick-20mm,-391mm],[544mm,kick-80mm,-340mm],[658mm,-137mm,-304mm]]
+    ],[0,-11mm,0],normal_offset=true,resolution=[96,80])
+        .ridge([[0.08,0],[0.085,0.45],[0.09,0.8],[0.105,1]],[0,2mm,9mm,15mm],115mm,
+               metric=true,mirror=true)
+        .material(paint)

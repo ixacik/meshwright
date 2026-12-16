@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Meshwright exterior review",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "zones": {"type":"array","maxItems":64,"items":{"$ref":"#/$defs/zone"}},
+    "guides": {"type":"object","additionalProperties":{"type":"string"}},
+    "seams": {"$ref":"#/$defs/pairs"},
+    "smooth": {"type":"array","items":{"$ref":"#/$defs/smooth"}},
+    "profiles": {"type":"array","items":{"$ref":"#/$defs/profile"}},
+    "row_profiles": {"type":"array","items":{"$ref":"#/$defs/row_profile"}},
+    "access": {"type":"array","items":{"$ref":"#/$defs/access"}},
+    "alignments": {"type":"array","items":{"$ref":"#/$defs/alignment"}},
+    "rails": {"type":"array","items":{"$ref":"#/$defs/rail"}},
+    "sculpts": {"type":"array","items":{"type":"object","additionalProperties":false,
+      "required":["part","stroke"],"properties":{
+        "part":{"type":"string","minLength":1},"stroke":{"type":"integer","minimum":1},
+        "min_vertices":{"type":"integer","minimum":1,"default":1},
+        "min_displacement":{"type":"number","minimum":0,"default":0}
+      }}},
+    "bends": {"type":"array","maxItems":64,"items":{"$ref":"#/$defs/bend"}},
+    "depths": {"type":"array","maxItems":64,"items":{"$ref":"depth.schema.json"}},
+    "clearance_groups":{"type":"array","items":{"$ref":"#/$defs/clearance_group"}},
+    "contact": {"$ref":"#/$defs/pairs"},
+    "separate": {"$ref":"#/$defs/pairs"},
+    "free_edges": {"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1}},
+    "no_self_intersections": {"type":"array","items":{"type":"string","minLength":1}},
+    "reference_plan": {"type":"string","minLength":1},
+    "scan_geometry": {"type":"boolean","default":true},
+    "sections": {"type":"array","items":{"$ref":"#/$defs/section"}}
+  },
+  "$defs": {
+    "axis": {"enum":["x","y","z"]},
+    "pair":{"type":"array","minItems":2,"maxItems":2,"uniqueItems":true,"items":{"type":"string","minLength":1}},
+    "pairs":{"type":"array","items":{"$ref":"#/$defs/pair"}},
+    "sag":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}},
+    "inclination":{"type":"number","minimum":0,"maximum":90},
+    "profile":{
+      "type":"object","additionalProperties":false,"required":["name","parts"],
+      "oneOf":[{"required":["fraction"]},{"required":["half_span"]}],
+      "anyOf":[{"required":["max_roll_deg"]},{"required":["sag"]},{"required":["max_asymmetry"]}],
+      "properties":{
+        "name":{"type":"string","minLength":1},
+        "parts":{"$ref":"#/$defs/patterns"},
+        "exclude":{"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1}},
+        "axis":{"enum":["x","z"],"default":"x"},
+        "fraction":{"type":"number","exclusiveMinimum":0,"maximum":1},
+        "half_span":{"type":"number","exclusiveMinimum":0},
+        "max_roll_deg":{"$ref":"#/$defs/inclination"},
+        "max_asymmetry":{"type":"number","minimum":0},
+        "sag":{"$ref":"#/$defs/sag"}
+      }
+    },
+    "row_profile":{
+      "type":"object","additionalProperties":false,"required":["name","frame","axis","parts","sag"],
+      "properties":{
+        "name":{"type":"string","minLength":1},
+        "frame":{"type":"string","minLength":1},
+        "parts":{"$ref":"#/$defs/patterns"},
+        "axis":{"enum":["x","z"]},
+        "max_tangent_deg":{"$ref":"#/$defs/inclination"},
+        "sag":{"$ref":"#/$defs/sag"}
+      }
+    },
+    "access":{
+      "type":"object","additionalProperties":false,"required":["name","parts","size","depth"],
+      "properties":{
+        "name":{"type":"string","minLength":1},
+        "parts":{"$ref":"#/$defs/patterns"},
+        "against":{"$ref":"#/$defs/patterns"},
+        "exclude":{"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1}},
+        "size":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","exclusiveMinimum":0}},
+        "depth":{"type":"number","exclusiveMinimum":0},
+        "offset":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"},"default":[0,0,0]},
+        "visible":{"type":"boolean","default":false}
+      }
+    },
+    "patterns":{"type":"array","minItems":1,"items":{"type":"string","minLength":1}},
+    "clearance_group":{
+      "type":"object","additionalProperties":false,"required":["name","parts","against"],
+      "properties":{
+        "name":{"type":"string","minLength":1},
+        "parts":{"$ref":"#/$defs/patterns"},"against":{"$ref":"#/$defs/patterns"},
+        "exclude":{"$ref":"#/$defs/pairs"},
+        "tolerance":{"type":"number","minimum":0,"default":0.00005}
+      }
+    },
+    "angle":{"type":"number","minimum":0,"maximum":180},
+    "smooth":{
+      "type":"object","additionalProperties":false,"required":["edges","max_angle"],
+      "properties":{"edges":{"$ref":"#/$defs/pair"},"max_angle":{"$ref":"#/$defs/angle"}}
+    },
+    "bend":{
+      "type":"object","additionalProperties":false,"required":["name","frame","points","toward"],
+      "properties":{
+        "name":{"type":"string","minLength":1},
+        "frame":{"type":"string","minLength":1},
+        "points":{"type":"array","minItems":3,"maxItems":3,"uniqueItems":true,
+          "items":{"type":"string","pattern":"^[^.]+[.].+$"}},
+        "toward":{"enum":["+x","-x","+y","-y","+z","-z"]},
+        "min_rise":{"type":"number","minimum":0,"default":0}
+      }
+    },
+    "rail":{
+      "type":"object","additionalProperties":false,"required":["edge","axes"],
+      "properties":{
+        "edge":{"type":"string","minLength":1},
+        "axes":{"type":"array","minItems":2,"maxItems":2,"uniqueItems":true,"items":{"$ref":"#/$defs/axis"}},
+        "span":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","minimum":0,"maximum":1},"default":[0,1]},
+        "max_inflections":{"type":"integer","minimum":0,"default":0},
+        "tolerance_deg":{"$ref":"#/$defs/angle","default":0.05}
+      }
+    },
+    "selectors": {"type":"array","items":{"type":"string","minLength":1,"pattern":"^[^*]*[*]?$"}},
+    "zone": {
+      "type":"object","additionalProperties":false,
+      "required":["name","view"],
+      "properties":{
+        "name":{"type":"string","minLength":1},
+        "view":{"$ref":"view.schema.json"},
+        "allow":{"$ref":"#/$defs/selectors"},
+        "deny":{"$ref":"#/$defs/selectors"},
+        "related":{"type":"array","items":{"type":"string"}},
+        "min_pixels":{"type":"integer","minimum":1,"default":1},
+        "scan_gaps":{"type":"boolean","default":false},
+        "through_glass":{"type":"boolean","default":false}
+      },
+      "not":{"required":["allow","deny"],"properties":{"allow":{"minItems":1},"deny":{"minItems":1}}}
+    },
+    "alignment":{
+      "type":"object","additionalProperties":false,"required":["name","host","body","tolerance"],
+      "oneOf":[{"required":["ink"]},{"required":["against"]}],
+      "dependentRequired":{"threshold":["ink"]},
+      "properties":{
+        "name":{"type":"string","minLength":1},"host":{"type":"string","minLength":1},
+        "body":{"$ref":"#/$defs/patterns"},"decoration":{"$ref":"#/$defs/patterns"},"against":{"$ref":"#/$defs/patterns"},
+        "ink":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","minimum":0,"maximum":1}}},
+        "axis":{"enum":["x","z"],"default":"z"},"threshold":{"type":"number","minimum":0,"maximum":1,"default":0.5},
+        "offset":{"type":"number","default":0},"tolerance":{"type":"number","minimum":0}
+      }
+    },
+    "section":{
+      "type":"object","additionalProperties":false,
+      "required":["lower","upper","plane","at","axis","max_gap"],
+      "properties":{
+        "lower":{"type":"string"},"upper":{"type":"string"},
+        "plane":{"$ref":"#/$defs/axis"},"at":{"type":"number"},
+        "axis":{"$ref":"#/$defs/axis"},"max_gap":{"type":"number","minimum":0}
+      }
+    }
+  }
+}

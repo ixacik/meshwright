@@ -1,0 +1,37 @@
+# Meshwright automotive library. Pigments use sRGB. Dimensions are in metres.
+gloss_solid_red = material("#D82018",0.31,finish="paint",grain=0.02,normal_scale=0.18,clearcoat=1,clearcoat_roughness=0.115,tile=[50mm,50mm],orange_peel=0.16,
+    source="Meshwright automotive library",version="1")
+metallic_blue = material("#23518A",0.3,0.42,finish="metallic_flake",normal_scale=0.5,clearcoat=1,clearcoat_roughness=0.095,tile=[15mm,15mm],orange_peel=0.08,
+    source="Meshwright automotive library",version="1")
+tyre_rubber = material("#242527",0.64,finish="molded",grain=0.17,normal_scale=0.38,tile=[70mm,70mm],
+    source="Meshwright automotive library",version="1")
+tyre_tread = material("#303133",0.72,finish="tread",grain=0.18,tile=[240mm,120mm],resolution=1024,
+    source="Meshwright automotive library",version="1")
+wheel_well_felt = material("#242628",0.91,finish="suede",grain=0.3,tile=[55mm,55mm],sheen_color="#2D3034",sheen_roughness=0.93,
+    source="Meshwright automotive library",version="1")
+seal_rubber = material("#17181A",0.58,finish="molded",grain=0.08,normal_scale=0.21,resolution=256,tile=[35mm,35mm],
+    source="Meshwright automotive library",version="1")
+brushed_aluminium = material("#D3D7DA",0.29,1,finish="brushed",grain=0.16,normal_scale=0.25,tile=[95mm,95mm],anisotropy=0.64,
+    source="Meshwright automotive library",version="1")
+polished_aluminium = material("#E3E4E6",0.14,1,finish="brushed",grain=0.02,normal_scale=0.045,tile=[55mm,55mm],anisotropy=0.18,
+    source="Meshwright automotive library",version="1")
+carbon_twill = material("#43464D",0.35,0.12,finish="carbon_fiber",normal_scale=0.4,clearcoat=0.91,clearcoat_roughness=0.19,tile=[48mm,48mm],anisotropy=0.18,
+    source="Meshwright automotive library",version="1")
+grained_plastic = material("#28292D",0.49,finish="molded",grain=0.14,tile=[43mm,43mm],
+    source="Meshwright automotive library",version="1")
+black_alcantara = material("#24252C",0.86,finish="suede",grain=0.22,tile=[38mm,38mm],sheen_color="#606066",sheen_roughness=0.72,anisotropy=0.16,
+    source="Meshwright automotive library",version="1")
+red_automotive_weave = material("#A51E1F",0.8,finish="fabric",grain=0.16,tile=[21mm,21mm],sheen_color="#9F5242",sheen_roughness=0.83,
+    source="Meshwright automotive library",version="1")
+windscreen = material("#FFFFFF",0.045,transmission=0.99,ior=1.52,thickness=5mm,tint="#95D5C9",attenuation_distance=35mm,
+    source="Meshwright automotive library",version="1")
+headlight_lens = material("#FFFFFF",0.065,transmission=0.99,ior=1.5,thickness=3mm,tint="#D6F1F7",attenuation_distance=50mm,
+    source="Meshwright automotive library",version="1")
+reflector_chrome = material("#DBDDDF",0.08,1,
+    source="Meshwright automotive library",version="1")
+caliper_red = material("#B72213",0.42,0.04,finish="cast",normal_scale=0.3,clearcoat=0.55,clearcoat_roughness=0.24,tile=[80mm,80mm],
+    source="Meshwright automotive library",version="1")
+brake_iron = material("#999895",0.4,0.88,finish="brushed",grain=0.2,normal_scale=0.35,tile=[65mm,65mm],anisotropy=0.48,
+    source="Meshwright automotive library",version="1")
+fluted_lens = material("#FFFFFF",0.084,finish="fluted_lens",transmission=0.98,ior=1.5,thickness=3mm,tile=[24mm,24mm],normal_scale=0.55,
+    source="Meshwright automotive library",version="1")

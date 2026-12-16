@@ -1,0 +1,22 @@
+{
+  "projection": "orthographic",
+  "position": [
+    2,
+    0.97,
+    2
+  ],
+  "target": [
+    0.88,
+    0.94,
+    0.52
+  ],
+  "width": 740,
+  "span": 0.45,
+  "crop": [
+    0,
+    125,
+    740,
+    490
+  ],
+  "studio_radius": 5
+}

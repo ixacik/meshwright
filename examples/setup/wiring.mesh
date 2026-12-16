@@ -1,0 +1,11 @@
+for x in [-524mm,-396mm,-315mm]:
+    outlet = box(80mm,85mm,23mm,8mm).offset(x,196mm,-386mm).material(porcelain)
+    receptacle = cylinder(24mm,3mm,1mm).rotate(x=90).offset(x,238mm,-375mm).material(trim)
+    for s in [-1,1]:
+        pinhole = cylinder(2.6mm,1mm).rotate(x=90).offset(x+s*9.5mm,238mm,-372mm).material(ink)
+plug = cylinder(19mm,34mm,2mm).rotate(x=90).offset(-524mm,238mm,-372mm).material(ink)
+mains = sweep([[-524mm,238mm,-338mm],[-528mm,227mm,-313mm],[-548mm,12mm,-292mm],
+    [-461mm,4mm,-204mm],[-394mm,4mm,-225mm],[-301mm,4mm,-297mm],[-180mm,4mm,-169mm],[5mm,4mm,-108mm],[420mm,4mm,-105mm],[532mm,9mm,-148mm],[537mm,61mm,-215mm],[514mm,79mm,-234mm]],3.8mm,20mm).material(ink)
+signal = sweep([[-26mm,619mm,-377mm],[-63mm,348mm,-372mm],[-162mm,172mm,-356mm],[-247mm,166mm,-284mm],[-267mm,245mm,-266mm],[-223mm,277mm,-319mm],[-135mm,270mm,-362mm]],3.6mm,30mm).material(ink)
+lead = sweep([[461mm,913mm,-322mm],[523mm,863mm,-289mm],[536mm,752mm,-366mm],[525mm,542mm,-359mm],[539mm,392mm,-289mm],[542mm,4mm,-184mm],[485mm,3mm,245mm],[396mm,3mm,272mm],[335mm,3mm,229mm]],1.9mm,29mm).material(trim)
+endcap = box(9mm,6mm,22mm,1.5mm).offset(337mm,0,229mm).rotate(y=56).material(porcelain)

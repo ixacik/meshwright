@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Meshwright · Live review</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color: #172126;
+        font:
+          13px -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+        --line: #16263020;
+        --muted: #60717b;
+        --green: #047557;
+        --paper: #fbfcfd;
+      }
+      body {
+        margin: 0;
+        background: linear-gradient(#f4f6f9, #c8ced6);
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      header,
+      footer,
+      nav,
+      .group,
+      button,
+      .tools,
+      strong,
+      .row,
+      #status,
+      #detail,
+      .caption {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      footer {
+        padding: 0 20px;
+        gap: 14px;
+        flex-shrink: 0;
+        background: var(--paper);
+      }
+      header {
+        height: 56px;
+        border-bottom: 1px solid var(--line);
+        z-index: 1;
+      }
+      strong {
+        font-size: 16px;
+        letter-spacing: -0.7px;
+        gap: 8px;
+      }
+      nav {
+        flex: 1;
+        overflow: auto;
+        gap: 4px;
+        scrollbar-width: none;
+        padding-left: 14px;
+        border-left: 1px solid var(--line);
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+        accent-color: var(--green);
+      }
+      button,
+      select {
+        background: transparent;
+        font-weight: 500;
+        cursor: pointer;
+        border: none;
+        padding: 0 12px;
+        border-radius: 7px;
+        height: 32px;
+        white-space: nowrap;
+        justify-content: center;
+        gap: 7px;
+      }
+      button:disabled,
+      select:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      button:hover,
+      select:hover {
+        background: #1521310b;
+      }
+      button[aria-pressed='true'] {
+        color: white;
+        background: #202a30;
+      }
+      nav button[aria-pressed='true'] {
+        color: #102227;
+        background: #e4eaed;
+      }
+      .icon {
+        padding: 0;
+        width: 32px;
+        flex: none;
+      }
+      svg {
+        width: 17px;
+        height: 17px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      strong svg {
+        width: 23px;
+        height: 23px;
+        stroke-width: 2.4;
+      }
+      main,
+      #stage {
+        flex: 1;
+        min-height: 0;
+        min-width: 0;
+        position: relative;
+      }
+      main {
+        display: flex;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: grab;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      .caption {
+        position: absolute;
+        top: 15px;
+        left: 20px;
+        right: 20px;
+        color: #51616d;
+        font-variant-numeric: tabular-nums;
+        gap: 16px;
+        pointer-events: none;
+        text-shadow: 0 0 5px white;
+        font-size: 12px;
+      }
+      #progress {
+        margin-left: auto;
+      }
+      #detail {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 15px;
+        justify-content: center;
+        gap: 8px;
+        width: fit-content;
+        max-width: 96%;
+        margin: auto;
+        border-radius: 10px;
+        box-shadow: 0 4px 15px #17253615;
+        background: #fffffff5;
+        padding: 6px 6px 6px 14px;
+        color: #27323e;
+      }
+      #detail span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #detail button {
+        background: #ecf0f3;
+        font-size: 12px;
+        height: 27px;
+      }
+      #notice {
+        position: absolute;
+        inset: 40% 5% auto;
+        text-align: center;
+        font-size: 15px;
+        line-height: 1.6;
+        margin: auto;
+        max-width: 620px;
+        width: fit-content;
+        background: #fffffff5;
+        border-radius: 14px;
+        padding: 14px 22px;
+        box-shadow: 0 4px 24px #17253612;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+        max-height: 45%;
+        overflow: auto;
+      }
+      #notice.error {
+        top: 48px;
+        color: #a13721;
+        text-align: left;
+        font-size: 13px;
+        border: 1px solid #d6523930;
+      }
+      .tools {
+        gap: 10px;
+        justify-content: center;
+        padding: 11px 8px;
+        background: var(--paper);
+        border-top: 1px solid var(--line);
+        flex-wrap: wrap;
+      }
+      .group {
+        background: #eef1f4;
+        border-radius: 10px;
+        padding: 3px;
+        gap: 2px;
+      }
+      select {
+        max-width: 145px;
+      }
+      footer {
+        padding-bottom: 12px;
+        justify-content: center;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      #status {
+        gap: 7px;
+        white-space: nowrap;
+        font-size: 12px;
+        color: #42505f;
+        font-weight: 500;
+      }
+      #status:before {
+        content: '';
+        height: 7px;
+        width: 7px;
+        border-radius: 50%;
+        background: #df9624;
+        box-shadow: 0 0 0 3px #df96241a;
+      }
+      #status[data-kind='live']:before {
+        background: #0d9c71;
+        box-shadow: 0 0 0 3px #0d9c711a;
+      }
+      #status[data-kind='error']:before {
+        background: #d65239;
+        box-shadow: 0 0 0 3px #d652391a;
+      }
+      aside {
+        width: 282px;
+        max-width: 92vw;
+        overflow: auto;
+        padding: 0 16px;
+        background: var(--paper);
+        border-left: 1px solid var(--line);
+        font-size: 12px;
+      }
+      .row {
+        justify-content: space-between;
+        gap: 8px;
+        margin: 9px 0;
+      }
+      aside .row:first-child {
+        margin-top: 12px;
+      }
+      aside p {
+        color: var(--muted);
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+        white-space: pre-line;
+      }
+      aside button,
+      aside select,
+      aside input[type='search'] {
+        background: #eaf0f3;
+      }
+      aside input[type='range'] {
+        width: 118px;
+      }
+      input[type='search'] {
+        border: 0;
+        border-radius: 7px;
+        padding: 9px;
+        width: 100%;
+      }
+      h2 {
+        font-size: 13px;
+        letter-spacing: -0.2px;
+        margin: 0;
+      }
+      section {
+        padding: 14px 0;
+        border-top: 1px solid var(--line);
+      }
+      section h2 {
+        margin-bottom: 10px;
+      }
+      #parts {
+        max-height: 195px;
+        overflow: auto;
+        margin-top: 8px;
+      }
+      #parts button,
+      #issues button,
+      #pins button {
+        font-size: 12px;
+        display: block;
+        text-align: left;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        width: 100%;
+        padding: 6px 9px;
+        margin: 3px 0;
+        background: #eff2f5;
+      }
+      #issues button,
+      #pins button {
+        white-space: normal;
+        height: auto;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+      }
+      #parts button[aria-pressed='true'] {
+        color: #04644a;
+        background: #d8f2e9;
+      }
+      #issues button {
+        background: #fff0dd;
+        color: #7e4205;
+      }
+      #pins button.missing {
+        color: #a13721;
+      }
+      #removePins {
+        margin-top: 6px;
+        font-size: 11px;
+      }
+      #stage {
+        container-type: size;
+        overflow: hidden;
+      }
+      #framing {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+      }
+      #sculptPoints, #guides, #before {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      #wipe {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 22px;
+        margin-left: -11px;
+        cursor: ew-resize;
+        touch-action: none;
+        background: linear-gradient(90deg, transparent 10px, #fff 10px 12px, transparent 12px);
+        filter: drop-shadow(0 1px 3px #16263055);
+      }
+      #wipe::after {
+        content: "↔";
+        position: absolute;
+        top: 50%;
+        width: 24px;
+        line-height: 24px;
+        text-align: center;
+        border-radius: 50%;
+        background: #fff;
+      }
+      #wipe span {
+        position: absolute;
+        top: 42px;
+        padding: 3px 6px;
+        font-size: 11px;
+        color: #fff;
+        background: #202a30;
+        border-radius: 5px;
+      }
+      #wipe span:first-child { right: 18px; }
+      #wipe span:last-child { left: 18px; }
+      #inspection button { padding: 0 9px; height: 28px; }
+      #inspection .row > button { flex: 1; }
+      #inspection .row { margin: 6px 0; gap: 5px; }
+      #inspection p { margin: 7px 0; font-variant-numeric: tabular-nums; }
+      #inspection summary { font-weight: 600; cursor: pointer; margin: 10px 0; }
+      #inspection button:disabled { opacity: .48; }
+      #inspection button[aria-pressed=true] { background: var(--green); }
+      #inspection #measureError { color: #a13721; }
+      #planJson {
+        max-height: 180px;
+        margin: 8px 0;
+        padding: 8px;
+        font-size: 11px;
+        background: #e9eef2;
+        border-radius: 6px;
+        overflow: auto;
+      }
+      #inspection #witness { padding: 9px; background: #fff0dd; border-radius: 7px; }
+      #witness p { color: #7e4205; }
+      #coverage { font-variant-numeric: tabular-nums; }
+      #trace {
+        color: var(--green);
+        font-weight: 500;
+        text-underline-offset: 3px;
+      }
+      #marks { max-height: 120px; overflow-y: auto; }
+      #marks button { display:block; margin:4px 0; width:100%; overflow:hidden; text-overflow:ellipsis; }
+      #overlay input[type=number] { width:82px; padding:5px; border:1px solid var(--line); border-radius:6px; }
+      #formReview button, #evidence button { padding:0 8px; font-size:12px; }
+      #formReview canvas { height:auto; border-radius:7px; background:#1b303a; cursor:default; margin:7px 0; }
+      #strokeSelect { max-width:100%; }
+      #evidence details { padding:10px; margin:6px 0; background:#f0f5f6; border-left:3px solid #87979e; border-radius:6px; overflow-wrap:anywhere; }
+      #evidence details[data-state=failed] {border-color:#d35923;}
+      #evidence details[data-state=passed] {border-color:#138171;}
+      #evidence .proofImage { width:100%; height:auto; margin:6px 0; padding:6px; cursor:zoom-in; }
+      #evidence img {width:100%;display:block;max-height:232px;object-fit:contain;}
+      #proofDialog {max-width:92vw; max-height:93vh; border:0; border-radius:12px; padding:16px;}
+      #proofDialog::backdrop {background:#182538aa;}
+      #proofDialog img {max-width:85vw; max-height:68vh;display:block;margin:auto;}
+      #proofDialog p, #evidence p, #sectionHint {white-space:pre-line;}
+      #overlay button { padding:0 7px; font-size:12px; }
+      #overlay select { max-width:142px; }
+      #reference {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 850px) {
+        aside {
+          position: absolute;
+          inset: 0 0 0 auto;
+          z-index: 1;
+          box-shadow: -4px 0 16px #1323380a;
+        }
+        header {
+          gap: 7px;
+          padding: 0 10px;
+        }
+        strong span,
+        footer,
+        #expand {
+          display: none !important;
+        }
+        .tools {
+          gap: 5px;
+          padding: 7px 4px;
+        }
+        button,
+        select {
+          font-size: 12px;
+          padding: 0 7px;
+        }
+        .group {
+          padding: 2px;
+        }
+        select {
+          max-width: 115px;
+        }
+        nav {
+          padding-left: 6px;
+        }
+      }
+      @media (max-width: 500px) {
+        #stats {
+          font-size: 10px;
+        }
+        #status {
+          font-size: 0;
+        }
+        .caption {
+          left: 10px;
+          right: 10px;
+        }
+        header {
+          height: 48px;
+        }
+        #share span {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 19V5l10 10L22 5v14M7 19V5l5 5 5-5v14" /></svg
+        ><span>Meshwright</span></strong
+      >
+      <nav aria-label="Models"></nav>
+      <span id="status">Connecting</span>
+      <button
+        id="share"
+        title="Copy link with camera, lighting and selection"
+        aria-label="Copy view link"
+      >
+        <svg viewBox="0 0 24 24">
+          <path d="M10 14l4-4M7 11l-2 2a4 4 0 0 0 6 6l3-3M10 8l3-3a4 4 0 0 1 6 6l-2 2" /></svg
+        ><span>Copy view</span>
+      </button>
+      <button id="save" class="icon" title="Save frame as PNG" aria-label="Save frame">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 7h4l2-3h6l2 3h4v13H3Z" />
+          <circle cx="12" cy="13" r="4" />
+        </svg>
+      </button>
+      <button id="expand" class="icon" aria-label="Toggle fullscreen" title="Fullscreen" hidden>
+        <svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" /></svg>
+      </button>
+      <button id="inspect" class="icon" aria-pressed="false" aria-label="Inspector" title="Inspector (I)">
+        <svg viewBox="0 0 24 24">
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <path d="M14 4v16" />
+        </svg>
+      </button>
+    </header>
+    <main>
+      <div id="stage">
+        <div id="framing">
+          <canvas
+            aria-label="3D model. Drag to orbit, shift-drag to pan and scroll or pinch to zoom."
+          ></canvas>
+          <canvas id="before" hidden></canvas>
+          <div id="wipe" role="slider" aria-label="Before and after divider" tabindex="0"
+            aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden>
+            <span>Before</span><span>Live</span>
+          </div>
+          <canvas id="sculptPoints" hidden></canvas>
+          <canvas id="guides" hidden></canvas>
+          <canvas id="reference" hidden></canvas>
+        </div>
+        <div class="caption"><span id="stats"></span><span id="progress"></span></div>
+        <div id="detail" hidden>
+          <span></span><button id="measure" hidden>Measure</button><button id="pin">Pin</button><button id="copy">Copy details</button
+          ><button id="clear" aria-label="Clear selection">✕</button>
+        </div>
+        <div id="notice" role="status">Connecting to Meshwright…</div>
+      </div>
+      <aside hidden>
+        <div class="row">
+          <h2>Inspector</h2>
+          <button class="icon" id="close" aria-label="Close inspector">✕</button>
+        </div>
+        <p id="info"></p>
+        <p id="upgrade" hidden>Restart with ./mw live --restart and refresh for inspection tools.</p>
+        <section id="inspection" hidden>
+          <h2>Inspection</h2>
+          <div id="witness" hidden>
+            <p id="failure"></p>
+            <div class="row"><button id="focusOnly" aria-pressed="false">Only affected</button>
+              <button id="unfocus">Dismiss</button></div>
+          </div>
+          <div class="row">
+            <button id="bounds" aria-pressed="false">Bounds</button>
+            <button id="ruler" aria-pressed="false">Ruler</button>
+            <button id="curvature">Curvature</button>
+          </div>
+          <p id="dimensions"></p>
+          <div class="row">
+            <button id="hold">Set datum</button><button id="dropDatum">Clear datum</button>
+          </div>
+          <p id="alignment"></p>
+          <p id="readout"></p>
+          <details id="testEditor">
+            <summary>Review tests</summary>
+            <p id="testHint"></p>
+            <p>Set a datum and choose a second part to check for crossings.</p>
+            <div class="row">
+              <button id="see">Must see</button><button id="separate">Must stay clear</button>
+            </div>
+            <p id="testList"></p>
+            <details id="planPreview" hidden>
+              <summary>Preview plan JSON</summary>
+              <pre id="planJson"></pre>
+            </details>
+            <div class="row"><button id="downloadPlan">Export plan</button><button id="undoRule">Undo last</button></div>
+          </details>
+          <details id="compareTools">
+            <summary>Compare revisions</summary>
+            <p id="compareInfo">Capture the current view before editing. Drag the divider to compare.</p>
+            <div class="row"><button id="capture">Capture</button><button id="realign">Match view</button><button id="forget">Clear</button></div>
+          </details>
+          <p id="measureError" role="status"></p>
+        </section>
+        <section id="formReview" hidden>
+          <div class="row"><h2>Form study</h2><button id="sweepLight" aria-pressed="false">Sweep light</button></div>
+          <div class="row"><button id="clayStudy">Clay</button><button id="openSlice">Section</button>
+            <select id="sliceAxis" aria-label="Section axis"><option>X</option><option>Y</option><option>Z</option></select>
+            <label>Flip <input id="flipCut" type="checkbox"/></label></div>
+          <div id="sectionPlot" hidden>
+            <canvas id="sectionChart" width="560" height="302" aria-label="Section profile"></canvas>
+            <p id="sectionHint"></p>
+            <div class="row"><button id="pinSlice">Pin section</button><button id="clearSlice">Clear pin</button></div>
+          </div>
+          <div id="strokeInfo" hidden>
+            <div class="row"><select id="strokeSelect" aria-label="Sculpt stroke"></select><button id="focusStroke">Focus</button></div>
+            <label class="row">Show moved vertices<input type="checkbox" id="witnessToggle"/></label>
+            <p id="strokeCount"></p>
+            <details><summary>Before and after</summary><p>Amber before · teal after · local sections</p><div id="profiles"></div></details>
+          </div>
+        </section>
+        <section>
+          <h2>Navigation</h2>
+          <label class="row"
+            >Scroll<select id="wheelAction">
+              <option value="zoom">Zoom</option>
+              <option value="orbit">Orbit</option>
+            </select></label
+          >
+          <label class="row"
+            >Zoom speed<output id="speedLabel" for="wheelSpeed">100%</output
+            ><input id="wheelSpeed" type="range" min="10" max="200" step="5" value="100"
+          /></label>
+          <label class="row">Reverse wheel zoom<input type="checkbox" id="wheelReverse" /></label>
+        </section>
+        <section>
+          <div class="row"><h2>Lighting</h2><button id="resetLight">Reset</button></div>
+          <label class="row"
+            >Environment<select id="environment">
+              <option>Studio HDR</option>
+              <option>Daylight</option>
+              <option>Night</option>
+              <option disabled>Custom HDR</option>
+              <option>Loft HDR</option>
+              <option>Classic studio</option>
+            </select></label
+          >
+          <label class="row"
+            >Rotation<input id="rotation" type="range" min="-180" max="180" value="0"
+          /></label>
+          <small id="hdrStatus" role="status" hidden></small>
+          <label class="row">Key light<output id="keyValue">100%</output>
+            <input id="keyPower" type="range" min="0" max="2" step=".05" value="1" /></label>
+          <label class="row">Light radius<output id="radiusValue">3.2°</output>
+            <input id="softness" type="range" min="0" max=".28" step=".005" value=".055" /></label>
+          <label class="row">Occlusion<output id="aoValue">100%</output>
+            <input id="ao" type="range" min="0" max="2" step=".05" value="1" /></label>
+          <label class="row"
+            >Exposure<output id="ev">0 EV</output
+            ><input id="exposure" type="range" min="-16" max="16" step=".1" value="0"
+          /></label>
+          <div class="row">
+            <button id="addHDR">Load HDR</button><button id="addImage">Overlay photo</button>
+          </div>
+          <input id="hdr" type="file" accept=".hdr" hidden /><input
+            id="image"
+            type="file"
+            accept="image/*"
+            hidden
+          />
+        </section>
+        <section id="overlay" hidden>
+          <div class="row"><h2>Reference photo</h2><button id="removePhoto">Remove</button></div>
+          <label class="row">Drag<select id="photoTool">
+            <option value="orbit">Model</option><option value="pan">Photo</option><option value="mark">Landmarks</option>
+          </select></label>
+          <label class="row">Opacity<input type="range" id="opacity" min="0" max="1" step=".01" value=".45" /></label>
+          <label class="row">Scale<input type="range" id="photoSize" min=".05" max="4" step=".01" value="1" /></label>
+          <label class="row">Roll<input type="range" id="photoRoll" min="-180" max="180" step=".1" value="0" /></label>
+          <div class="row"><button id="resetPhoto">Reset alignment</button></div>
+          <p id="photoHint"></p>
+          <input type="search" id="anchor" aria-label="Model anchor" placeholder="Part anchor, e.g. body.center" />
+          <div id="marks"></div>
+          <div class="row"><button id="updateMark">Update anchor</button><button id="dropMark">Delete mark</button></div>
+          <div class="row"><button id="saveMarks">Camera JSON</button><button id="savePhoto">Aligned PNG</button></div>
+          <details open>
+            <summary>Build comparison</summary>
+            <input id="referenceName" aria-label="Reference view name" type="search" placeholder="View name, e.g. Front" maxlength="64"/>
+            <label class="row">Hold out of fitting<input id="holdout" type="checkbox"/></label>
+            <button id="captureReference">Capture view</button>
+            <div id="capturedViews"></div>
+            <label class="row">RMS limit (px)<input id="rmsLimit" type="number" min="0" step="any" value="2"/></label>
+            <label class="row">Worst mark (px)<input id="peakLimit" type="number" min="0" step="any" value="4"/></label>
+            <label class="row">Require holdout<input id="requireHeld" type="checkbox"/></label>
+            <button id="exportMatch">Save match plan</button>
+            <p id="matchHint" role="status"></p>
+          </details>
+        </section>
+        <section>
+          <h2>Geometry</h2>
+          <label class="row"
+            >Camera<select id="lens">
+              <option>Orthographic</option>
+              <option>Perspective</option>
+            </select></label
+          >
+          <div class="row">
+            <a id="trace" hidden href="trace.html" target="_blank" rel="noopener">Trace photo ↗</a>
+          </div>
+          <label id="level" class="row" hidden
+            >Detail<select id="lod">
+              <option>LOD 0</option>
+              <option>LOD 1</option>
+              <option>LOD 2</option>
+            </select></label
+          >
+          <div class="row">
+            <button id="fit">Fit view</button><button id="spin" hidden>Play motion</button>
+          </div>
+          <input
+            type="search"
+            placeholder="Find part or material"
+            aria-label="Find part or material"
+            id="find"
+          />
+          <div id="parts"></div>
+          <p id="selection"></p>
+        </section>
+        <section>
+          <div class="row">
+            <h2>Checks</h2>
+            <button id="audit" hidden>Review exterior</button>
+          </div>
+          <p id="coverage"></p>
+          <div id="evidence"></div>
+          <p id="checks"></p>
+          <div id="issues"></div>
+        </section>
+        <section id="notes" hidden>
+          <h2>Pinned views</h2>
+          <div id="pins"></div>
+          <button id="removePins">Clear pins</button>
+        </section>
+      </aside>
+    </main>
+    <dialog id="proofDialog"><form method="dialog"><button>Close</button></form><img alt="Review evidence"/><p></p></dialog>
+    <div class="tools">
+      <div class="group" id="modes" aria-label="Review mode">
+        <button aria-pressed="true">Realtime</button><button>Design</button><button>Photography</button>
+      </div>
+      <div class="group" id="passes" hidden>
+        <select id="pass" aria-label="Surface pass">
+          <option value="1">Clay</option>
+          <option value="5">Zebra</option>
+          <option value="6">Curvature</option>
+          <option value="17">Seams</option>
+          <option value="16">Gloss black</option>
+          <option value="15">Section</option>
+          <option value="2">Normals</option>
+          <option value="3">Wireframe</option>
+          <option value="7">UV checker</option>
+          <option value="18">Lightmap UV</option>
+          <option value="8">Albedo</option>
+          <option value="9">Roughness</option>
+          <option value="10">Metallic</option>
+          <option value="11">Occlusion</option>
+          <option value="12">Emission</option>
+          <option value="13">Part IDs</option>
+          <option value="14">Silhouette</option>
+        </select>
+        <input
+          type="range"
+          id="cut"
+          aria-label="Section position"
+          min="0"
+          max="1"
+          step=".001"
+          value=".5"
+          hidden
+        />
+      </div>
+      <div class="group">
+        <select id="angles" aria-label="Camera angle">
+          <option>3/4 view</option>
+          <option>Front</option>
+          <option>Right</option>
+          <option>Back</option>
+          <option>Left</option>
+          <option>Top</option>
+          <option hidden>Custom</option>
+          <option>Bottom</option>
+        </select>
+        <button id="camera" title="Load saved camera JSON">Load view</button
+        ><input id="cameraFile" type="file" accept=".json,application/json" hidden />
+        <button id="reset" title="Reset view (R)" aria-label="Reset view">
+          <svg viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8 8 0 1 1 2 7" /></svg>
+        </button>
+      </div>
+    </div>
+    <footer>
+      Drag to orbit · Shift-drag to pan · Scroll or pinch to zoom · Click to inspect · Double-click to
+      isolate · Esc to return
+    </footer>
+    <script type="module" src="viewer.js"></script>
+  </body>
+</html>

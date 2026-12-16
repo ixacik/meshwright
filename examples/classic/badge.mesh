@@ -1,0 +1,13 @@
+# Cloisonne badge. The two outlines follow the mark on the compact MacBook example.
+enamel = material("#63b345",0.26,0.22,clearcoat=0.66,size=[10mm,9.3mm],resolution=512)
+    .mask("yellow",rect=[[0,0.22],[1,1]],color="#ffbb19")
+    .mask("orange",rect=[[0,0.376],[1,1]],color="#fb6b13")
+    .mask("red",rect=[[0,0.532],[1,1]],color="#df1933")
+    .mask("purple",rect=[[0,0.688],[1,1]],color="#9d338b")
+    .mask("blue",rect=[[0,0.844],[1,1]],color="#1396cf")
+leaf_green = material("#68af44",0.25,0.21,clearcoat=0.6)
+fn fruit(s) = svg_path("M 0 -2.6 C 1.1 -2.6 2.85 -4.25 4.65 -1.86 C 2.9 -.76 3.04 1.67 5 2.49 C 4.55 3.94 3.08 6.27 1.99 6.13 C 1.26 6.12 .87 5.65 0 5.65 C -.85 5.65 -1.23 6.13 -2 6.13 C -3.32 6.13 -5.02 2.67 -5 .54 C -5 -1.87 -3.63 -3.19 -2.06 -3.19 C -1.18 -3.19 -.46 -2.6 0 -2.6 Z",scale=s,steps=6)
+fn leaf(s) = svg_path("M 0 -3.35 C -.13 -4.76 1.13 -6.03 2.44 -6.16 C 2.55 -4.85 1.43 -3.28 0 -3.35 Z",scale=s)
+component badge(s):
+    apple = plate(fruit(s),0.38*s,bevel=0.055*s).material(enamel).uv("top")
+    sprig = plate(leaf(s),0.38*s,bevel=0.038*s).material(leaf_green)

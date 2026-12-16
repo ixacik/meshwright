@@ -1,0 +1,46 @@
+{
+  "guides": {
+    "LForeBrow": "examples/f40/design.py:90 arc() controls the outer opening",
+    "LFrontLiner": "examples/f40/design.py:314 derive the liner mouth from arc()",
+    "Bonnet": "examples/f40/design.py:130 bonnet()"
+  },
+  "sections": [
+    {"plane":"z","at":1.5,"axis":"y","lower":"LFrontLiner","upper":"LForeBrow","max_gap":0.001}
+  ],
+  "seams": [
+    ["Bonnet.front","NoseHeader.rear"],
+    ["EngineDeck.front","TailHeader.rear"]
+  ],
+  "zones": [
+    {
+      "name":"Left front arch, 275 mm ahead of axle",
+      "view":{"position":[1.2,0.54,1.5],"target":[0.94,0.54,1.5],"projection":"orthographic","span":0.121,"width":121,"crop":[60,60,1,1]},
+      "allow":["LForeBrow","LFrontLiner","LFrontTyre*"],
+      "related":["LForeBrow","LFrontLiner"]
+    },
+    {
+      "name":"Left arch side",
+      "view":{"position":[1.2,0.34,1.225],"target":[0.94,0.34,1.225],"projection":"orthographic","span":0.72,"width":540},
+      "deny":["LRadiator*"],
+      "related":["LForeBrow","LFrontLiner"]
+    },
+    {
+      "name":"Left arch from tyre height",
+      "view":{"position":[1.7,0.12,1.225],"target":[0.94,0.34,1.225],"projection":"orthographic","span":0.72,"width":540},
+      "deny":["LRadiator*"],
+      "related":["LForeBrow","LFrontLiner"]
+    },
+    {
+      "name":"Left arch from above",
+      "view":{"position":[1.7,0.58,1.225],"target":[0.94,0.34,1.225],"projection":"orthographic","span":0.72,"width":540,"crop":[1,100,538,440]},
+      "deny":["LRadiator*"],
+      "related":["LForeBrow","LFrontLiner"]
+    },
+    {
+      "name":"Left arch grazing from rear",
+      "view":{"position":[1.2,0.34,0.62],"target":[0.94,0.34,1.225],"projection":"orthographic","span":0.72,"width":540,"crop":[155,0,230,540]},
+      "deny":["LRadiator*"],
+      "related":["LForeBrow","LFrontLiner"]
+    }
+  ]
+}

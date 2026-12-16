@@ -1,0 +1,267 @@
+{
+  "zones": [
+    {
+      "name": "Top of printer socket, rear orthographic",
+      "view": {
+        "position": [
+          -0.055,
+          0.0225,
+          -0.4
+        ],
+        "target": [
+          -0.055,
+          0.0225,
+          -0.13
+        ],
+        "projection": "orthographic",
+        "span": 0.0201,
+        "width": 201,
+        "crop": [
+          91,
+          46,
+          19,
+          10
+        ]
+      },
+      "allow": [
+        "plinth_io_printer*"
+      ],
+      "related": [
+        "computer_housing"
+      ]
+    },
+    {
+      "name": "Key roll",
+      "view": {
+        "projection": "orthographic",
+        "position": [
+          -0.063,
+          0.024,
+          0.764
+        ],
+        "target": [
+          -0.063,
+          0.024,
+          0.284
+        ],
+        "width": 1080,
+        "span": 0.345,
+        "crop": [
+          0,
+          482,
+          1080,
+          116
+        ],
+        "light": [
+          -0.25,
+          0.67,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "Typing arc",
+      "view": {
+        "projection": "orthographic",
+        "position": [
+          -0.504,
+          0.019,
+          0.235
+        ],
+        "target": [
+          -0.024,
+          0.019,
+          0.235
+        ],
+        "width": 880,
+        "span": 0.173,
+        "crop": [
+          0,
+          308,
+          880,
+          264
+        ],
+        "light": [
+          -1.25,
+          0.67,
+          0.16
+        ]
+      }
+    },
+    {
+      "name": "Rear connector row",
+      "view": {
+        "projection": "orthographic",
+        "position": [
+          0.0,
+          0.0225,
+          -0.617
+        ],
+        "target": [
+          0,
+          0.0225,
+          -0.137
+        ],
+        "width": 1120,
+        "span": 0.229,
+        "crop": [
+          0,
+          482,
+          1120,
+          156
+        ],
+        "light": [
+          -0.25,
+          0.67,
+          -0.84
+        ]
+      }
+    },
+    {
+      "name": "Badge alignment",
+      "view": {
+        "projection": "orthographic",
+        "position": [
+          -0.066,
+          0.08912126,
+          0.61834216
+        ],
+        "target": [
+          -0.066,
+          0.064,
+          0.139
+        ],
+        "width": 800,
+        "span": 0.083,
+        "crop": [
+          0,
+          288,
+          800,
+          224
+        ],
+        "light": [
+          -0.25,
+          0.67,
+          1.1586295
+        ]
+      }
+    }
+  ],
+  "clearance_groups": [
+    {
+      "name": "Rear connector row and upper enclosure",
+      "parts": [
+        "plinth_io_*"
+      ],
+      "against": [
+        "computer_housing"
+      ]
+    },
+    {
+      "name": "Adjacent caps",
+      "parts": [
+        "deck_key_*_crown"
+      ],
+      "against": [
+        "deck_key_*_crown"
+      ]
+    }
+  ],
+  "scan_geometry": false,
+  "profiles": [
+    {
+      "name": "Regular caps",
+      "parts": [
+        "deck_key_*_crown"
+      ],
+      "exclude": [
+        "deck_key_56_crown"
+      ],
+      "axis": "x",
+      "fraction": 0.55,
+      "max_roll_deg": 0.5,
+      "max_asymmetry": 0.0001,
+      "sag": [
+        3e-05,
+        0.001
+      ]
+    },
+    {
+      "name": "Space bar",
+      "parts": [
+        "deck_key_56_crown"
+      ],
+      "half_span": 0.05,
+      "max_roll_deg": 0.5,
+      "sag": [
+        -0.002,
+        -0.0001
+      ]
+    }
+  ],
+  "row_profiles": [
+    {
+      "name": "Typing arc",
+      "frame": "deck_tray",
+      "axis": "z",
+      "parts": [
+        "deck_key_0_crown",
+        "deck_key_14_crown",
+        "deck_key_28_crown",
+        "deck_key_41_crown",
+        "deck_key_53_crown"
+      ],
+      "sag": [
+        0.001,
+        0.004
+      ],
+      "max_tangent_deg": 1
+    }
+  ],
+  "access": [
+    {
+      "name": "Printer plug",
+      "parts": [
+        "plinth_io_printer_socket"
+      ],
+      "size": [
+        0.012,
+        0.012
+      ],
+      "depth": 0.025,
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "against": [
+        "computer_housing",
+        "plinth_shell"
+      ],
+      "visible": true
+    }
+  ],
+  "alignments": [
+    {
+      "name": "fruit vs wordmark",
+      "host": "computer_mask",
+      "body": [
+        "computer_medallion_apple"
+      ],
+      "decoration": [
+        "computer_medallion_sprig"
+      ],
+      "ink": [
+        [
+          0.145,
+          0.88
+        ],
+        [
+          0.348,
+          0.95
+        ]
+      ],
+      "tolerance": 0.00035
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "position": [2.65,-0.23,1.89],
+  "target": [0.83,0.36,1.252],
+  "projection": "perspective",
+  "width": 880,
+  "fov": 32,
+  "light": [0.38,0.8,0.5]
+}

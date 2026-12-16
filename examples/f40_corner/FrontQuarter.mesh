@@ -1,0 +1,109 @@
+asset FrontQuarter:
+    # Front-left clamshell in the coordinates of examples/f40. The axle is fixed.
+    fender = 948mm
+    arch_radius = 350mm
+    lamp_tip = 0.705
+    crown = 627mm
+    # A swept, mostly level landing on the outboard side of the bonnet.
+    shelf_rise = 54mm
+    bend_width = 58mm
+    break_line = [[0.388,0],[0.386,0.2],[0.38,0.42],[0.372,0.7],[0.36,1]]
+    segments = 96
+    triangle_budget = 470000
+    include "../materials/automotive.mesh"
+    recess = material("#560A08",0.47)
+    lamphouse = material("#1C1D22",0.49,0.12,resolution=256)
+    void = material("#09090B",0.81)
+    grille = material("#1D2023",0.56,0.37,size=[572mm,165mm],density=1900,padding=0)
+        .mask("perforation",circle=[0.5,0.5],color="#060606",radius=5.8mm,repeat=[39,11],ao=0.16,height=-1.3mm,feather=1.5mm)
+
+    # Seven stations. A single shared point at each guide intersection.
+    c0 = [0,413mm,2178mm]
+    c1 = [0,494mm,1985mm]
+    c2 = [0,570mm,1776mm]
+    c3 = [0,crown,1574mm]
+    c4 = [0,646mm,1380mm]
+    c5 = [0,662mm,1194mm]
+    c6 = [0,687mm,1048mm]
+    centre = [c0,c1,c2,c3,c4,c5,c6]
+    v0 = [422mm,411mm,2152mm]
+    v1 = [428mm,503mm,1954mm]
+    v2 = [431mm,578mm,1740mm]
+    v3 = [439mm,630mm,1530mm]
+    v4 = [450mm,649mm,1324mm]
+    v5 = [462mm,667mm,1128mm]
+    v6 = [470mm,694mm,985mm]
+    valley = [v0,v1,v2,v3,v4,v5,v6]
+    k0 = [761mm,418mm,2077mm]
+    k1 = [785mm,525mm,1882mm]
+    k2 = [fender-144mm,603mm,1660mm]
+    k3 = [fender-141mm,644mm,1440mm]
+    k4 = [fender-138mm,663mm,1230mm]
+    k5 = [fender-141mm,677mm,1020mm]
+    k6 = [fender-152mm,710mm,825mm]
+    crest = [k0,k1,k2,k3,k4,k5,k6]
+    e0 = [883mm,405mm,1990mm]
+    e1 = [918mm,495mm,1785mm]
+    e2 = [fender-14mm,570mm,1575mm]
+    e3 = [fender-8mm,622mm,1365mm]
+    e4 = [fender-7mm,644mm,1155mm]
+    e5 = [fender-14mm,647mm,945mm]
+    e6 = [916mm,675mm,735mm]
+    rail = [e0,e1,e2,e3,e4,e5,e6]
+
+    nose = [c0,[214mm,412mm,2172mm],v0,[610mm,412mm,2124mm],k0,[844mm,417mm,2038mm],e0]
+    lamps = [c1,[213mm,495mm,1978mm],v1,[612mm,513mm,1922mm],k1,[876mm,526mm,1834mm],e1]
+    brow = [c2,[220mm,572mm,1768mm],v2,[621mm,590mm,1709mm],k2,[fender-55mm,600mm,1616mm],e2]
+    shoulder = [c3,[221mm,crown+1mm,1565mm],v3,[623mm,637mm,1490mm],k3,[fender-46mm,645mm,1396mm],e3]
+    axle = [c4,[227mm,647mm,1367mm],v4,[633mm,655mm,1280mm],k4,[fender-46mm,660mm,1190mm],e4]
+    vent = [c5,[236mm,663mm,1175mm],v5,[635mm,671mm,1077mm],k5,[fender-48mm,668mm,982mm],e5]
+    cowl = [c6,[235mm,688mm,1034mm],v6,[627mm,701mm,921mm],k6,[878mm,701mm,778mm],e6]
+
+    # Apertures are drawn in the same design domain. No world-space lamp mounts.
+    lens_outline = [[0.426,0.033],[0.666,0.033],[lamp_tip,0.047],[lamp_tip,0.178],[0.445,0.178],[0.426,0.163]]
+    lid_outline = [[0.439,0.2],[0.705,0.2],[0.69,0.387],[0.436,0.387]]
+    duct = [[0.192,0.097],[0.226,0.097],[0.245,0.168],[0.286,0.237],[0.287,0.262],
+            [0.132,0.262],[0.133,0.237],[0.174,0.168]]
+    outlet = [[0.016,0.569],[0.304,0.569],[0.311,0.577],[0.314,0.798],[0.308,0.806],[0.016,0.806]]
+    # Bend the skin before cutting the apertures. The lid, glass and
+    # flank all inherit the formed surface, including changes to the rise.
+    rise = [0mm,39mm,shelf_rise,53mm,47mm,32mm,0mm]
+    bonnet = network_surface([centre,valley,crest,rail],[nose,lamps,brow,shoulder,axle,vent,cowl],
+                             back=[0,-6mm,0],resolution=[192,144],continuity="G2")
+        .shoulder(break_line,rise,bend_width,round=0.32)
+        .turn_edge("right",[0.35,-1,0],90mm)
+        .region("lamp",lens_outline,depth=82mm,lip=5mm,edge_radius=2mm,gasket=5mm,clearance=0.1mm,
+                thickness=3mm,rim=gloss_solid_red,wall=grained_plastic,seal=seal_rubber,
+                floor=lamphouse,cover=headlight_lens,tolerance=0.3mm)
+        .extract_region("lid",lid_outline,gap=3mm,return_edge=15mm,edge_radius=1.2mm,seal=seal_rubber)
+        .region("naca",duct,depth=37mm,lip=4mm,edge_radius=1.3mm,rim=gloss_solid_red,wall=recess,floor=void)
+        .region("radiator",outlet,depth=62mm,lip=5mm,edge_radius=2mm,rim=gloss_solid_red,wall=recess,floor=void)
+        .material(gloss_solid_red)
+
+    # Derived clamshell side, with a returned wheel cut. Span extends over both
+    # lower returns to avoid hairline gaps next to the mouth.
+    zf = 1225mm+arch_radius
+    zr = 1225mm-arch_radius
+    tip = [886mm,374mm,1990mm]
+    tail = [920mm,374mm,735mm]
+    lip = [tip,[914mm,374mm,1880mm],[928mm,374mm,1780mm],[fender-11mm,374mm,1670mm],
+           [fender-5mm,375mm,zf],[fender,494mm,1225mm+arch_radius*0.924],
+           [fender+3mm,581mm,1225mm+arch_radius*0.718],[fender+5mm,624mm,1225mm+arch_radius*0.47],
+           [fender+5mm,650mm,1225mm+arch_radius*0.24],
+           [fender+5mm,661mm,1225mm],
+           [fender+4mm,650mm,1225mm-arch_radius*0.24],
+           [fender+2mm,624mm,1225mm-arch_radius*0.47],
+           [fender,581mm,1225mm-arch_radius*0.718],[fender-5mm,494mm,1225mm-arch_radius*0.924],
+           [fender-11mm,375mm,zr],tail]
+    flank = surface(lip,bonnet.right,[tip,e0],[tail,e6],[-6mm,0,0],resolution=[144,48])
+        .join("rear",bonnet.right,"G2",width=36mm)
+        .region("gill_a",[[0.059,0.19],[0.076,0.19],[0.09,0.80],[0.073,0.80]],depth=20mm,lip=2mm,wall=recess,floor=void)
+        .region("gill_b",[[0.13,0.18],[0.147,0.18],[0.161,0.78],[0.144,0.78]],depth=20mm,lip=2mm,wall=recess,floor=void)
+        .region("gill_c",[[0.2,0.17],[0.217,0.17],[0.231,0.73],[0.214,0.73]],depth=20mm,lip=2mm,wall=recess,floor=void)
+        .return_edge("arch","front",depth=24mm,radius=3.5mm,liner=wheel_well_felt,length=319mm,
+                     floor_height=114mm,span=[0.25,0.95833333],
+                     tyre=[[797mm,314mm,1225mm],314mm,245mm,10mm])
+        .material(gloss_solid_red)
+    include "nose.mesh"
+    include "optics.mesh"
+    include "wheel.mesh"

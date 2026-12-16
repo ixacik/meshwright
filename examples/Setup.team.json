@@ -1,0 +1,12 @@
+{
+  "shared":["materials/electronics.mesh"],
+  "sections":[
+    {"name":"shell","files":["setup/room.mesh","living/window.mesh"],"triangles":450000},
+    {"name":"workstation","files":["setup/leap.mesh","setup/desk.mesh","setup/display.mesh","setup/controls.mesh","setup/wiring.mesh","setup/systems.mesh","setup/strat.mesh","setup/desktop.mesh"],"needs":["shell"],"triangles":630000,"exports":["desk.top","face.top","series_housing.center"]},
+    {"name":"daybed","files":["living/daybed.mesh"],"triangles":550000},
+    {"name":"media","files":["living/media.mesh"],"triangles":450000},
+    {"name":"dining","files":["living/dining.mesh"],"triangles":450000},
+    {"name":"laundry","files":["living/laundry.mesh"],"triangles":440000},
+    {"name":"textiles","files":["living/textiles.mesh"],"needs":["shell"],"triangles":520000}
+  ]
+}

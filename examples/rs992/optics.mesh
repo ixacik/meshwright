@@ -1,0 +1,57 @@
+# Optical axis is world +Z. Position comes from the moving socket, with the
+# barrel shifted vertically to clear the inside of the actual cover.
+fn lifted(p,d) = on_deck(p[0],p[1],d)
+fn lamp(u,v,d) = lifted(socket_uv(u,v),d)
+fn bezel_pt(u,v,profile) = lamp(profile[round(v*(len(profile)-1))][0]*cos(360*u),profile[round(v*(len(profile)-1))][0]*sin(360*u),profile[round(v*(len(profile)-1))][1])
+fn disk(u,v) = (2*u-1)*sqrt(1-0.5*sq(2*v-1))
+fn lens_uv(u,v) = lamp(0.951*u,0.951*v,19*(1-u*u-v*v)-2)
+fn cap_uv(u,v) = lens_uv(disk(u,v),disk(v,u))
+fn bucket_pt(u,v) = lamp(0.88*disk(u,v),0.88*disk(v,u),-60-51*(1-sq(disk(u,v))-sq(disk(v,u))))
+lens_grid = grid_sample(cap_uv,32,32)
+aim_ref = lamp(0,0,0)
+fn rim_elevation(a,r,z) = intersect_grid(lens_grid,[aim_ref[0]+r*1mm*sin(a),0,aim_ref[2]-z*1mm],[0,1,0])[0][1]-r*1mm*cos(a)
+fn rim_min(r,z) = min_value(path_sample(rim_elevation,0,360,72,r,z))
+optic_clearance = 6mm
+optic_y = min(min(rim_min(58,38),rim_min(51,32)),min(rim_min(44,25),rim_min(38,25)))-3mm-optic_clearance
+fn hub_pos(z) = [aim_ref[0],optic_y,aim_ref[2]-z*1mm]
+fn projection(u,v) = [33mm*disk(u,v),33mm*disk(v,u),16mm*(1-sq(disk(u,v))-sq(disk(v,u)))]
+fn led_pt(a,b,x,y,w,h,d) = lamp(x+w*a,y+h*b+0.016*a,d-6*a*a-3*b*b)
+fn led_grid(u,v,x,y,w,h,d) = led_pt((2*u-1)*sqrt(1-0.73*pow(2*v-1,6)),2*v-1,x,y,w,h,d)
+mirror(x):
+    socket = panel(grid_sample(bezel_pt,100,5,[[1,-9],[0.94,-7],[0.91,-10],[0.84,-33],[0.79,-37],[0.68,-86]]),[0,-4mm,0]).material(piano)
+    bezels = panel(grid_sample(bezel_pt,100,3,[[0.92,-9],[0.895,-11],[0.855,-19],[0.842,-25]]),[0,-4mm,0]).material(darkalloy)
+    light_ring = panel(grid_sample(bezel_pt,100,2,[[0.883,-11],[0.868,-13],[0.864,-17]]),[0,-4mm,0]).material(polished_aluminium)
+    bucket = panel(grid_sample(bucket_pt,30,30),[0,-6mm,0]).material(ink)
+    cover = panel(lens_grid,[0,-3mm,0]).material(headlight_lens)
+    barrel = ring(39mm,58mm,109mm,2mm).material(meshblack).rotate(x=90).offset(hub_pos(147))
+    bezel_mid = ring(37mm,51mm,19mm,2mm).material(darkalloy).rotate(x=90).offset(hub_pos(51))
+    bezel_front = ring(36mm,44mm,17mm,2mm).material(polished_aluminium).rotate(x=90).offset(hub_pos(42))
+    shadow_ring = ring(32mm,38mm,19mm,2mm).material(piano).rotate(x=90).offset(hub_pos(44))
+    optic = panel(grid_sample(projection,22,22),[0,0,-14mm]).material(projector).offset(hub_pos(25))
+    for cx,cy in [[-0.48,0.46],[0.48,0.46],[-0.49,-0.41],[0.49,-0.41]]:
+        lamp_base = panel(grid_sample(led_grid,8,9,cx,cy,0.206,0.125,-29),[0,-26mm,0]).material(darkalloy)
+        lamp_trim = panel(grid_sample(led_grid,8,9,cx,cy,0.17,0.094,-23),[0,-26mm,0]).material(polished_aluminium)
+        running_light = panel(grid_sample(led_grid,8,9,cx,cy,0.135,0.059,-18),[0,-26mm,0]).material(drl)
+# Curved extraction ramp, variable vanes, hood return line.
+fn ramp_pt(u,v) = lifted(hood_uv(u,v),-95+95*smoothstep(0.26,1.02,v)-8*sin(180*u))
+fn ramp_grid(u,v) = ramp_pt(0.002+0.996*u,0.35+0.65*v)
+guide_section = [[-0.015,-0.2],[-0.012,0.03],[-0.001,0.23],[0.017,0.84],[0.024,0.97],[0.033,1],[0.046,0.95],[0.058,0.79],[0.067,0.42],[0.069,-0.46]]
+fn rail_u(v,w,r) = w*(0.35+0.65*r)+0.021+0.046*gauss((v-0.048)/0.042)+0.052*gauss((v-0.952)/0.045)
+fn vane_point(v,p,j,d,r) = lifted(hood_uv(j+d*rail_u(v,p[0],r),v),1.5+p[1]*(2+(53-29*j)*r)-6*(1-smoothstep(0,0.065,min(v,1-v))))
+fn vane_grid(u,v,j,d) = vane_point(0.048+0.904*v,guide_section[round(9*u)],j,d,pow(sin(180*(0.048+0.904*v)),1.35))
+fn hood_side(u,v) = on_deck(68+1239*v,0.483+0.126*v+0.0036*u,2.2)
+fn hood_lip(u,v) = on_deck(66+4*v,0.97*u-0.485,1.6)
+mirror(x):
+    duct = panel(grid_sample(ramp_grid,24,39),[0,-7mm,0],lod_error=body_lod).material(duct_carbon)
+    for j,d in [[0,1],[1,-1]]:
+        guide = panel(grid_sample(vane_grid,9,87,j,d),[0,-9mm,0]).material(twill)
+    hood_gap = panel(grid_sample(hood_side,1,109),[0,-3mm,0]).material(seal_rubber)
+bonnet_edge = panel(grid_sample(hood_lip,47,1),[0,-3mm,0]).material(seal_rubber)
+shield = [[0,0.05],[0.14,0.57],[0.35,0.91],[0.53,0.98],[0.94,1],[1,0.57]]
+fn crest_pt(u,v,w,d) = on_deck(202+shield[round(v*5)][0]*87,w*(2*u-1)*shield[round(v*5)][1]/890,d)
+fn enamel_pt(u,v,z) = on_deck(z+6*v,0.056*u-0.028,8)
+crest = panel(grid_sample(crest_pt,6,5,35,3),[0,-5mm,0]).material(piano)
+shield_base = panel(grid_sample(crest_pt,6,5,32,6),[0,-5mm,0]).material(brass)
+for z in [234,260]:
+    enamel = panel(grid_sample(enamel_pt,1,1,z),[0,-3mm,0]).material(ruby).detail()
+shield_band = panel(grid_sample(enamel_pt,1,1,247),[0,-3mm,0]).material(piano).detail()

@@ -1,0 +1,72 @@
+# Roll the front wheelhouse into the shared fairing. Follow the actual shoulder
+# samples through the first arc and continue on the nominal deck after the crown.
+fn cheek_pt(u,v) = grid_at(fore_flank,1-u,v*29/84)
+marker_rail = [[431,469],[443,459],[496,459],[552,465],[578,476],[579,485],[566,491],[522,490],[462,482],[443,480]]
+fn indicator_uv(z,y) = [(y-135)/(side_h(z)-135),(nominal(z)-55)/(arch_start-55)]
+fn marker_uv(i) = indicator_uv(marker_rail[i][0],marker_rail[i][1])
+marker = sample(marker_uv,0,9,9)
+fn arch_lo(z,r,c,d) = r+sqrt(max(0,d*d-sq(z-c)))
+fn fair_arch(u,v,z,p) = grid_at(fore_flank,u*max(0,(ymm(p)-arch_lo(z,350,982,375))/(side_h(z)-135)),v)
+fn fair_arch_pt(u,v) = fair_arch(1-u,(29+v*55)/84,station_z(interp(long_knot,29+v*55),1),grid_at(fore_flank,0,(29+v*55)/84))
+fn side_arc_pt(u,a,r,c,d) = side_xyz(c-d*cos(a),mix(r+d*sin(a),side_h(c-d*cos(a)),u),0)
+fn arc_tail(u,v) = side_arc_pt(u,mix(atan2(sqrt(375*375-118*118),-118),180,v),350,982,375)
+fn rear_arch(u,v) = side_arc_pt(u,v*180,367,3439,394)
+fn rear_cheek(u,v) = grid_at(aft_flank,1-u,1-v)
+front_arch = cat(grid_sample(fair_arch_pt,16,55),slice(grid_sample(arc_tail,16,29),1,30))
+fn flange(a,b,r,z,rad) = side_xyz(z+(rad+b)*cos(a),r+(rad+b)*sin(a),2.5*sin(b*180/16))
+fn flange_pt(u,v,r,z,rad) = flange(mix(1,179,v),interp([[0,0],[0.25,3],[0.5,7],[0.75,11],[1,16]],u),r,z,rad)
+fn sill_pt(u,v) = xyz(mix(742,flank(1370+1682*v,187)+9,u),170+28*u*u,1370+1682*v)
+fn shut_pt(u,y,keys) = side_xyz(pchip(keys,y)+4*u-2,y,2.1)
+fn shut_grid(u,v,keys) = shut_pt(u,mix(224,keys[len(keys)-1][0],pow(v,1.5)),keys)
+fn rocker_pt(u,v) = side_xyz(1574+760*u,222+4*v,2)
+fn jamb_pt(t,d,z,k) = deck(z+(1-t)*k+d,t)+[2.2mm*smoothstep(0.927,0.987,t),1.9mm*smoothstep(1,0.966,t),0]
+fn jamb_grid(u,v,z,k,stop) = jamb_pt(mix(stop,1,u),4*v-2,z,k)
+lead_rail = [[224,1574],[361,1543],[541,1534],[716,1551],[side_h(1552)+2,1552]]
+rear_rail = [[224,2333],[231,2395],[255,2493],[328,2582],[573,2690],[716,2696],[side_h(2693)+2,2693]]
+port_haunch0 = panel(grid_sample(cheek_pt,29,29),[-6mm,0,0],lod_error=body_lod).material(chalk)
+    .region("port_repeater",marker,smooth=true,depth=16mm,lip=1.2mm,edge_radius=0.7mm,gasket=0.8mm,rim=piano,wall=darkalloy,seal=seal_rubber,floor=amber,cover=fluted_lens,thickness=3mm,flush=0.8mm)
+fn opposite_pt(u,v) = cheek_pt(u,v)*[-1,1,1]
+star_haunch0 = panel(grid_sample(opposite_pt,29,29),[6mm,0,0],lod_error=body_lod).material(chalk)
+    .region("star_repeater",marker,smooth=true,depth=16mm,lip=1.2mm,edge_radius=0.7mm,gasket=0.8mm,rim=piano,wall=darkalloy,seal=seal_rubber,floor=amber,cover=fluted_lens,thickness=3mm,flush=0.8mm)
+mirror(x):
+    haunch1 = panel(front_arch,[-10mm,0,0],lod_error=body_lod).material(chalk)
+    haunch3 = panel(grid_sample(rear_arch,15,60),[-13mm,0,0],lod_error=body_lod).material(chalk)
+    haunch4 = panel(grid_sample(rear_cheek,29,42),[-6mm,0,0],lod_error=body_lod).material(chalk)
+    sill = panel(grid_sample(sill_pt,6,47),[0,-42mm,0]).material(chalk)
+    leading = panel(grid_sample(shut_grid,1,79,lead_rail),[-4mm,0,0]).material(seal_rubber)
+    trailing = panel(grid_sample(shut_grid,1,79,rear_rail),[-4mm,0,0]).material(seal_rubber)
+    rocker_seam = panel(grid_sample(rocker_pt,34,1),[-4mm,0,0]).material(seal_rubber)
+    for z,k,stop in [[1552,-214,0.84],[2693,-115,0.85]]:
+        jamb = panel(grid_sample(jamb_grid,40,1,z,k,stop),[-3mm,-4mm,0]).material(seal_rubber)
+    for r,z,rad in [[350,982,375],[367,3439,394]]:
+        arch = panel(grid_sample(flange_pt,4,80,r,z,rad),[-7mm,0,0]).material(chalk)
+    for z in [2434,2584]:
+        latch = cylinder(6mm,20mm,1mm,sides=18).offset(side_xyz(z,691+(z-2434)*0.03,-24)).rotate(z=-90deg).material(meshblack)
+# Maintain reading order on both sides.
+fn paint_uv(z,y) = [(z-1357)/1688,(261+y*1.17+0.026*(z-1560)-154)/(side_h(z)-154)]
+fn stripe_pt(j,i,q) = paint_uv(2263+q*(glyph(i,j)[0]-291)*1.8,glyph(i,j)[1])
+fn stripe(i,q) = sample(stripe_pt,0,len(glyphs[i])-1,len(glyphs[i])-1,i,q)
+fn waist_pt(u,v,q) = side_xyz(1357+1688*u,mix(154,side_h(1357+1688*u),v),0)*[q,1,1]
+fn lower_uv(i,p) = [(p[i][0]-1357)/1688,(p[i][1]-154)/(side_h(p[i][0])-154)]
+intake = sample(lower_uv,0,9,9,[[2804,510],[2808,553],[2880,698],[2926,739],[2989,745],[3014,731],[3014,696],[2967,619],[2866,521],[2822,498]])
+handle = sample(lower_uv,0,9,9,[[2395,685],[2413,672],[2491,673],[2588,677],[2616,685],[2623,699],[2608,711],[2550,714],[2429,708],[2401,701]])
+decal_port = sample(stripe,0,4,4,1)
+livery_port = material("#F2F1EE",0.26,0.06,clearcoat=1,clearcoat_roughness=0.105,size=[1688mm,610mm],resolution=2048)
+    .mask("band",polygon=[[0.131517,0.165196],[0.936611,0.207792],[0.939810,0.343775],[0.127251,0.312111]],color="#C51625")
+    .polygons("keyline",polygon=decal_port,color="#C51625",width=22mm)
+    .polygons("outline",polygon=decal_port,color="#F2F1EE",width=8mm)
+    .polygons("front",polygon=slice(decal_port,0,3),color="#F2F1EE")
+    .polygons("rear",polygon=slice(decal_port,3,5),color="#C51625")
+port_haunch2 = panel(grid_sample(waist_pt,90,42,1),[-7mm,0,0],lod_error=body_lod).material(livery_port).uv("wrap")
+    .region("port_intake",intake,smooth=true,depth=64mm,lip=6mm,edge_radius=3mm,gasket=3mm,rim=chalk,wall=piano,floor=intake_mesh,seal=piano)
+    .region("port_handle",handle,smooth=true,depth=21mm,lip=2mm,edge_radius=1mm,gasket=2mm,clearance=1mm,thickness=7mm,flush=1mm,rim=chalk,seal=piano,wall=ink,floor=ink,cover=chalk)
+decal_star = sample(stripe,0,4,4,-1)
+livery_star = material("#F2F1EE",0.26,0.06,clearcoat=1,clearcoat_roughness=0.105,size=[1688mm,610mm],resolution=2048)
+    .mask("band",polygon=[[0.941943,0.207935],[0.136848,0.165771],[0.133649,0.312994],[0.946209,0.343778]],color="#C51625")
+    .polygons("keyline",polygon=decal_star,color="#C51625",width=22mm)
+    .polygons("outline",polygon=decal_star,color="#F2F1EE",width=8mm)
+    .polygons("front",polygon=slice(decal_star,0,3),color="#F2F1EE")
+    .polygons("rear",polygon=slice(decal_star,3,5),color="#C51625")
+star_haunch2 = panel(grid_sample(waist_pt,90,42,-1),[7mm,0,0],lod_error=body_lod).material(livery_star).uv("wrap")
+    .region("star_intake",intake,smooth=true,depth=64mm,lip=6mm,edge_radius=3mm,gasket=3mm,rim=chalk,wall=piano,floor=intake_mesh,seal=piano)
+    .region("star_handle",handle,smooth=true,depth=21mm,lip=2mm,edge_radius=1mm,gasket=2mm,clearance=1mm,thickness=7mm,flush=1mm,rim=chalk,seal=piano,wall=ink,floor=ink,cover=chalk)

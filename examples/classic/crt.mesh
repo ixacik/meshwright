@@ -1,0 +1,22 @@
+# Double curvature of the cold phosphor face behind the chamfer.
+fn tube_row(y,h) = [[-97mm,y,h-7.5mm],[-72.75mm,y,h-4.2mm],[-48.5mm,y,h-1.86mm],[-24.25mm,y,h-0.46mm],
+    [0,y,h],[24.25mm,y,h-0.46mm],[48.5mm,y,h-1.86mm],[72.75mm,y,h-4.2mm],[97mm,y,h-7.5mm]]
+phosphor = material("#303b37",0.205,clearcoat=0.32,clearcoat_roughness=0.16,size=[194mm,158mm],resolution=1024)
+    .mask("falloff",gradient=[[0.5,0.3],[0.5,1]],color="#111917",opacity=0.67)
+    .mask("edge",rect=[[0.015,0.014],[0.985,0.986]],width=8mm,color="#080d0c",feather=18mm,opacity=0.87)
+component crt() = patch([tube_row(-79mm,-9.6mm),tube_row(-59.25mm,-7.55mm),tube_row(-39.5mm,-6.12mm),
+    tube_row(-19.75mm,-5.27mm),tube_row(0,-5mm),tube_row(19.75mm,-5.27mm),tube_row(39.5mm,-6.12mm),
+    tube_row(59.25mm,-7.55mm),tube_row(79mm,-9.6mm)],[0,0,-8mm],resolution=[68,56]).material(phosphor).uv("wrap")
+
+# Constant radius section across the drafted bezel, from its outer roll to the inner throat.
+fn quadrant(x,y,r,z) = [[0,y,z],[x-r,y,z],[x-r*0.80491,y-r*0.01921,z],
+    [x-r*0.61732,y-r*0.07612,z],[x-r*0.44443,y-r*0.16853,z],
+    [x-r*0.29289,y-r*0.29289,z],[x-r*0.16853,y-r*0.44443,z],
+    [x-r*0.07612,y-r*0.61732,z],[x-r*0.01921,y-r*0.80491,z],[x,y-r,z],[x,0,z]]
+fn bezel_row(d,r,z) = quadrant(102mm-d,83mm-d,r,z)
+component funnel():
+    mirror(x):
+        mirror(y):
+            cheek = panel([bezel_row(-0.2mm,6.8mm,-0.05mm),bezel_row(0.65mm,6.75mm,-0.23mm),
+                bezel_row(1.34mm,6.7mm,-0.68mm),bezel_row(7.87mm,6.3mm,-8.7mm),
+                bezel_row(8.32mm,6.2mm,-9.6mm),bezel_row(8.5mm,6.2mm,-10.65mm)],[0,0,-12mm]).material(platinum)
