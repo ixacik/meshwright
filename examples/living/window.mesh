@@ -1,32 +1,65 @@
 # Three tall panes above the white convector. The upper glass looks out into night.
-nightpane = material("#161a25",0.087,0.66,clearcoat=0.94,clearcoat_roughness=0.07,albedo_map="../setup/cutaway.png",alpha_cutoff=0.5)
+nightpane = material("#161a25",.16,ior=1.52,albedo_map="../setup/cutaway.png",alpha_cutoff=0.5)
 pleat = material("#e7e5d9",0.84,finish="fabric",grain=0.11,tile=[100mm,100mm],normal_scale=0.15)
 window_header = box(.32,70mm,3.383).offset(3.19,2.55,1.2885).rotate(z=90).material(inside).uv("top")
-window_apron = box(.07,.53,3.383).offset(3.155,0,1.2885).material(trim)
+window_apron = box(.07,.53,3.383).offset(3.155,0,1.2885).material(matte_trim)
 for z in [-.162,2.739]:
-    pier = box(70mm,1.86,.482).offset(3.155,.53,z).material(plaster)
-    reveal = box(139mm,1.86,82mm,3mm).offset(3.127,.53,z+(.0+1.2885-z)*.1917).material(trim)
+    pier = box(70mm,1.86,.482).offset(3.155,.53,z).material(plaster).uv("box")
+    reveal = box(139mm,1.86,82mm,3mm).offset(3.127,.53,z+(.0+1.2885-z)*.1917).material(matte_trim)
 for y in [.547,2.35]:
-    casing = box(124mm,84mm,2.417,2mm).offset(3.125,y-.042,1.2885).material(trim)
+    casing = box(124mm,84mm,2.417,2mm).offset(3.125,y-.042,1.2885).material(matte_trim)
+# Stop the cap at each casing and shorten the boards under the sill.
+for z in [-.1825,2.7595]:
+    pier_boards = panel_run(.441,3,.942).rotate(y=-90).offset(3.12,0,z)
+    for h,t,d in rail_profile:
+        pier_rail = box(d*1mm,t*1mm,.441,2mm).offset(3.12-d*.5mm,h*1mm,z).material(matte_trim)
+apron_boards = panel_run(2.501,16,.493).rotate(y=-90).offset(3.12,0,1.2885)
+for z in [.108,2.469]:
+    for h,t,d in [[0,96,23],[94,12,17]]:
+        apron_rail = box(d*1mm,t*1mm,.14,2mm).offset(3.12-d*.5mm,h*1mm,z).material(matte_trim)
 for z in [.867,1.71]:
-    mullion = box(108mm,1.73,71mm,3mm).offset(3.132,.585,z).material(trim)
-    nosing = box(18mm,1.73,53mm,3mm).offset(3.072,.585,z).material(trim)
+    mullion = box(108mm,1.73,71mm,3mm).offset(3.132,.585,z).material(matte_trim)
+    nosing = box(18mm,1.73,53mm,3mm).offset(3.072,.585,z).material(matte_trim)
 for z,w in [[.493,.69],[1.2885,.789],[2.084,.69]]:
     pane = box(1.737,8mm,w).rotate(z=90).offset(3.155,1.4485,z).material(nightpane).uv("top")
     for s in [-1,1]:
-        bead = box(31mm,1.735,17mm,2mm).offset(3.133,.58,z+s*(w/2-.006)).material(trim)
-        rail_lip = box(31mm,17mm,w,2mm).offset(3.133,1.44+s*.854,z).material(trim)
-sill = box(242mm,34mm,2.488,6mm).offset(3.061,.493,1.2885).material(trim)
-shade_top = box(32mm,19mm,2.343,2mm).offset(3.037,1.734,1.2885).material(trim)
-shade_base = box(30mm,22mm,2.343,2mm).offset(3.037,.538,1.2885).material(trim)
+        bead = box(31mm,1.735,17mm,2mm).offset(3.133,.58,z+s*(w/2-.006)).material(matte_trim)
+        rubber = box(6mm,1.695,5mm).offset(3.144,.595,z+s*(w/2-.016)).material(recess_abs)
+        return_seal = box(6mm,5mm,w-34mm).offset(3.144,1.446+s*.838,z).material(recess_abs)
+        rail_lip = box(31mm,17mm,w,2mm).offset(3.133,1.44+s*.854,z).material(matte_trim)
+sill = box(242mm,34mm,2.488,6mm).offset(3.061,.493,1.2885).material(matte_trim)
+sill_edge = box(16mm,11mm,2.46,2mm).offset(2.957,.484,1.2885).material(matte_trim)
+sill_joint = box(9mm,3mm,2.44).offset(2.965,.491,1.2885).material(back_abs)
+shade_top = box(32mm,19mm,2.343,2mm).offset(3.037,1.734,1.2885).material(matte_trim)
+shade_base = box(30mm,22mm,2.343,2mm).offset(3.037,.538,1.2885).material(matte_trim)
 flute = extrude([[0,0],[9mm,10.5mm],[10.4mm,10.5mm],[1.4mm,0]],2.342,plane="xy").offset(3.029,.559,.1175).material(pleat).array(56,[0,21mm,0])
 flute_b = extrude([[9mm,0],[0,10.5mm],[1.4mm,10.5mm],[10.4mm,0]],2.342,plane="xy").offset(3.029,.5695,.1175).material(pleat).array(56,[0,21mm,0])
 for z in [.126,2.449]:
-    thread = cylinder(.85mm,1.79).offset(3.033,.535,z).material(trim)
-    clip = box(62mm,12mm,22mm,2mm).offset(3.052,2.306,z).material(trim)
-heater = box(116mm,378mm,2.218,6mm).offset(3.046,.078,1.2885).material(trim)
-slots = box(4mm,109mm,1.91).offset(2.987,.18,1.2885).material(ink)
-louvre = box(14mm,10mm,1.913,2mm).offset(2.982,.176,1.2885).rotate(z=-11).material(trim).array(8,[0,15mm,0])
-for z in [.256,2.32]:
-    leg = box(112mm,83mm,64mm,3mm).offset(3.047,0,z).material(trim)
-    pipe = cylinder(11mm,232mm).offset(3.099,0,z+.115).material(satin)
+    thread = cylinder(.85mm,1.79).offset(3.033,.535,z).material(matte_trim)
+    clip = box(62mm,12mm,22mm,2mm).offset(3.052,2.306,z).material(matte_trim)
+    cord_guide = cylinder(4.5mm,13mm,1mm,sides=16).offset(3.033,2.293,z).material(back_abs)
+    anchor = plate([23mm,15mm,3mm],6mm,bevel=1mm).offset(3.033,.527,z).material(back_abs)
+    cap_top = box(34mm,21mm,7mm,2mm).offset(3.037,1.733,z).material(back_abs)
+    cap_base = box(32mm,24mm,7mm,2mm).offset(3.037,.537,z).material(back_abs)
+for z in [.718,1.859]:
+    blind_tab = plate([[0,0],[4mm,0],[4mm,12mm],[-13mm,18mm],[-16mm,17mm],[-16mm,15mm],[0,10mm]],44mm,plane="xy")
+        .offset(3.022,1.738,z-.022).material(matte_trim)
+# Folded enamel casing with an open louvre recess and a slotted top return.
+radiator_white = material("#e8e5dc",.49,finish="paint",grain=.045,normal_scale=.15,tile=[80mm,80mm])
+heater = box(378mm,116mm,2.218).fillet(plan=7mm,top=6mm,bottom=3mm)
+    .pocket("vent",[123mm,1.924,6mm],28mm,at=[-29mm,0],bevel=2mm)
+    .rotate(z=90).offset(3.104,.267,1.2885).material(radiator_white)
+slots = plate([122mm,1.923,5.6mm],2mm).rotate(z=90).offset(3.016,.238,1.2885).material(recess_abs)
+louvre = plate([[0,0],[28mm,5mm],[28mm,7mm],[1mm,2.4mm],[0,2mm]],1.919,plane="xy")
+    .offset(2.985,.181,.329).material(radiator_white).array(8,[0,15mm,0])
+for z in [.338,.81,1.2885,1.767,2.239]:
+    vent_web = box(21mm,122mm,3mm).offset(3.004,.177,z).material(satin)
+grate = plate([76mm,2.095,4mm],1.6mm,bevel=.6mm).offset(3.047,.456,1.2885).material(recess_abs)
+fin = plate([78mm,9mm,2mm],2mm,bevel=.55mm).offset(3.047,.4576,.246).material(radiator_white).array(123,[0,0,17mm])
+for s in [-1,1]:
+    vent_border = box(5mm,4mm,2.106,1mm).offset(3.047+s*.039,.456,1.2885).material(radiator_white)
+    end_trim = box(112mm,370mm,4mm,1.5mm).offset(3.046,.082,1.2885+s*1.11).material(back_abs)
+    leg = box(112mm,78mm,64mm,3mm).offset(3.047,0,1.2885+s*1.032).material(radiator_white)
+    pipe = cylinder(11mm,78mm,sides=24).offset(3.085,0,1.2885+s*.932).material(satin)
+    pipe_shoe = cylinder(23mm,6mm,1.8mm,sides=24).offset(3.085,0,1.2885+s*.932).material(radiator_white)
+    pipe_union = cylinder(17mm,17mm,sides=6).offset(3.085,.06,1.2885+s*.932).material(nickel)

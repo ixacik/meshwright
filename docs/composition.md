@@ -65,7 +65,7 @@ Use this placement on rigid parts or assemblies. Place radial copies and compute
         dot = cylinder(0.5mm,0.1mm).offset(row[0],1mm,i*1mm).material(gold)
 ```
 
-Lists support zero-based indexing including `rows[i][0]`. Use `range(stop)`, `range(start,stop,step)` with integer bounds and an exclusive stop, `len(list)` or `enumerate(list)`. Strings iterate by Unicode character. Declarations inside a loop receive their zero-based iteration number even for negative steps. Nested loops append successive indices. Use bare names for local references and quoted anchor strings for literal IDs. Assembly member names start with the call ID, so the first pin in the second socket above is `port_1_pin_0`. Use a member such as `lid_frame.top` for attachments outside the component.
+Lists support zero-based indexing including `rows[i][0]`. Use `range(stop)`, `range(start,stop,step)` with integer bounds and an exclusive stop, `len(list)` or `enumerate(list)`. Strings iterate by Unicode character. Part and material names receive their zero-based iteration number even for negative steps. Expression values stay local to the block. You can reuse a temporary such as `t` in independent loops without reserving `t_0`. A duplicate declaration in one block is an error. Nested loops append successive indices. Use bare names for local references and quoted anchor strings for literal IDs. Assembly member names start with the call ID, so the first pin in the second socket above is `port_1_pin_0`. Use a member such as `lid_frame.top` for attachments outside the component.
 
 Define components and include files at module scope. An indented component may contain local constants, materials, checks, nested calls and forward member attachments. The call accepts `.offset`, `.rotate`, `.follow`, `.pivot`, `.attach`, `.material` (override all members), `.detail`, `.hinge` and a final array or grid. Place unattached root members in local space. Children attached to members inherit their parents' transforms. An external attachment written inside a component keeps that external frame. Attach radial patterns to a local root before rotating the component.
 
@@ -76,7 +76,7 @@ A one-line component can wrap a single part or specialize an assembly. It accept
     bank = narrow().offset(x=-12mm).array(3,[12mm,0,0])
 ```
 
-Expansion is deterministic and bounded to 16 nested blocks, 4,096 iterations or copies per pattern, 65,536 expansion steps and the compiler's scene limit of 4,096 instances. Large repeating graphic details are usually cheaper as material masks.
+Scene size is governed by geometry cost. The compiler accepts up to 3 million triangles per detail level, including repeated geometry. Both JSON and .mesh can describe more than 4,096 instances. Source expansion allows 16 nested blocks and 65,536 evaluation steps shared across loops, patterns and declarations. Large repeating graphic details are usually cheaper as material masks.
 
 ## Reflection
 

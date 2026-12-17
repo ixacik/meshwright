@@ -30,7 +30,17 @@ pub(super) fn apply(t: &mut Textures, m: &Material, grooves: Option<Image>) {
             .collect();
         t.coat = Some(Image::new(n, n, data));
     }
-    let alter_base = m.variation > 0. || m.oxidation > 0.;
+    let oxidation = if m.oxidation_exposure {
+        0.
+    } else {
+        m.oxidation
+    };
+    let oxide = m
+        .oxidation_tint
+        .as_deref()
+        .map(crate::spec::hex_linear)
+        .unwrap_or(Vec3::new(0.145, 0.038, 0.009));
+    let alter_base = m.variation > 0. || oxidation > 0.;
     let score_base = m.clearcoat == 0. && grooves.is_some();
     if !alter_base && !score_base {
         return;
@@ -54,14 +64,14 @@ pub(super) fn apply(t: &mut Textures, m: &Material, grooves: Option<Image>) {
                 data.y += tone * 0.84;
                 // Independent, sharp-edged oxide islands. The rim becomes porous
                 // and diffuse before the dark orange core obscures the substrate.
-                let bloom = if m.oxidation > 0. {
+                let bloom = if oxidation > 0. {
                     let pattern = mottling + noise(31) * 0.16 + noise(174) * 0.21;
-                    ((pattern + m.oxidation * 0.58 - 0.4) * 18.).clamp(0., 1.)
-                        * (m.oxidation * 5.).min(1.)
+                    ((pattern + oxidation * 0.58 - 0.4) * 18.).clamp(0., 1.)
+                        * (oxidation * 5.).min(1.)
                 } else {
                     0.
                 };
-                let rust = Vec3::new(0.145, 0.038, 0.009) * (1.08 + noise(117) + noise(9) * 0.84);
+                let rust = oxide * (1.08 + noise(117) + noise(9) * 0.84);
                 data = data.lerp(
                     Vec3::new(data.x * 0.83, 0.77 + noise(69) * 0.17, 0.035),
                     bloom,
@@ -77,7 +87,7 @@ pub(super) fn apply(t: &mut Textures, m: &Material, grooves: Option<Image>) {
     if alter_base {
         t.albedo = Some(Image::new(n, n, albedo));
         t.color = Vec3::ONE;
-        t.occlusion |= m.oxidation > 0.;
+        t.occlusion |= oxidation > 0.;
     }
     t.orm = Some(Image::new(n, n, orm));
     t.rough = 1.;

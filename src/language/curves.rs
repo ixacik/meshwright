@@ -444,6 +444,7 @@ mod svg;
 // also bounds nested helpers that repeatedly duplicate their input arrays.
 #[derive(Default)]
 pub(super) struct Budget {
+    pub(super) surface: Option<std::cell::RefCell<Option<super::provenance::Samples>>>,
     pub(super) cache: super::math::cache::Cache,
     pub(super) live: Option<super::eval_cache::Pass>,
     pub(super) calls: std::cell::Cell<usize>,
@@ -459,7 +460,7 @@ impl Budget {
         self.query_points.set(total);
         Ok(())
     }
-    fn charge(&self, value: &Value, name: &str) -> Result<()> {
+    pub(super) fn charge(&self, value: &Value, name: &str) -> Result<()> {
         let total = self.values.get().saturating_add(size(value));
         if total > 8_388_608 {
             return Err(format!("function output limit exceeded in {name}"));
@@ -578,17 +579,7 @@ pub(super) fn invoke(
         budget.charge(&found, name)?;
         return Ok(found);
     }
-    let mut body = Parser {
-        vars: p.vars,
-        components: p.components,
-        functions: budget,
-        bindings: Some(args),
-        calls: p.calls + 1,
-        tokens: &function.body,
-    };
-    let value = body
-        .expr(0, depth + 1)
-        .and_then(|v| body.end().map(|_| v))
+    let value = super::functions::evaluate(p, name, function, args, depth)
         .map_err(|e| format!("in {name}: {e}"))?;
     budget.charge(&value, name)?;
     if let Some(key) = key {

@@ -66,6 +66,15 @@ test('orbit target stays fixed through zoom, reversal, and rotation in both proj
     }
 });
 
+test('a saved fan close-up separates the grille from the blades inside an animated room', () => {
+  const model = { center: [0, 0, 0], span: 14, animated: true };
+  const cam = Camera.fromView({ position: [0, 0, 0.7], target: model.center });
+  const m = cam.projection(model, 1);
+  const depth = z => .5 + .5 * (m[10] * z + m[14]) / (m[11] * z + m[15]);
+  assert.ok(depth(.68) > 0 && depth(-6) < 1);
+  assert.ok((depth(0) - depth(.0001)) * 2 ** 24 > 4);
+});
+
 test('perspective inspection reserves depth precision for thin surface details', () => {
   const model = { center: [0, 0, 0], span: 1 };
   const cam = Object.assign(new Camera(), {

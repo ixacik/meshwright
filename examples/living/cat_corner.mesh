@@ -1,0 +1,164 @@
+# The two long-pile nests share the same fibre maps. Stray hairs are alpha
+# tested in separate layers so the rims stay fuzzy at grazing angles.
+shag = material("#ffe7c8",.96,albedo_map="tuft.png",height_map="tuft.png",normal_scale=1.6,tile=[158mm,158mm],sheen_color="#987c65")
+oat_ends = material("#ffeed5",.98,albedo_map="tuft_ends.png",alpha_cutoff=.51,double_sided=true,tile=[158mm,158mm])
+ct_navy = material("#3c4554",.98,albedo_map="tuft.png",height_map="tuft.png",normal_scale=1.6,tile=[153mm,153mm],sheen_color="#252a35")
+blue_ends = material("#495464",.97,albedo_map="tuft_ends.png",alpha_cutoff=.51,double_sided=true,tile=[153mm,153mm])
+ct_oat_flyaways = material("#ffeedc",.96,albedo_map="fringe.png",alpha_cutoff=.52,double_sided=true)
+ct_slate_flyaways = material("#485463",.96,albedo_map="fringe.png",alpha_cutoff=.52,double_sided=true)
+include "bolsters.mesh"
+
+ct_velvet = material("#b5a4a0",.94,albedo_map="tuft.png",height_map="tuft.png",normal_scale=.84,sheen_color="#8c7779",tile=[27mm,27mm])
+ct_sisal = material("#dbaf71",.89,albedo_map="sisal.png",height_map="sisal.png",normal_scale=1.35)
+ct_lining = material("#483e3b",.95,finish="fabric",tile=[64mm,64mm])
+ct_wool = material("#dbc2a0",.93,albedo_map="tuft.png",height_map="tuft.png",normal_scale=1.16,sheen_color="#aa927a",tile=[69mm,69mm])
+ct_cream = material("#fff1da",.9,finish="fabric",grain=.18,tile=[27mm,27mm])
+ct_thread = material("#38201c",.7)
+# Carpet-covered den with a through opening into a lined sleeping compartment.
+component ct_tree():
+    sole = box(335mm,19mm,363mm,6mm).material(ct_velvet).uv("box")
+    pad = box(297mm,23mm,317mm,9mm).offset(y=17mm).material(ct_lining)
+    back = box(330mm,248mm,19mm,6mm).offset(0,12mm,169mm).material(ct_velvet).uv("box")
+    for s in [-1,1]:
+        side = box(19mm,248mm,340mm,5mm).offset(s*157mm,12mm,-1mm).material(ct_velvet).uv("box")
+    arch = plate([337mm,267mm,12mm],24mm,cuts=[[[0,-12mm],[207mm,214mm,101mm],0,5mm]],bevel=5mm)
+        .rotate(x=90).offset(0,134mm,-184mm).material(ct_velvet).uv("box")
+    deck = box(342mm,31mm,373mm,10mm).offset(y=253mm).material(ct_velvet).uv("box")
+    for x,z in [[113,-112],[-111,-90],[41,114]]:
+        post = cylinder(38mm,354mm,2mm,sides=32).offset(x*1mm,282mm,z*1mm).material(ct_sisal).uv("wrap",[3,10])
+        for h in [281mm,628mm]:
+            welt = cylinder(39mm,7mm,2mm,sides=32).offset(x*1mm,h,z*1mm).material(ct_velvet).uv("box")
+    landing = box(358mm,26mm,390mm,9mm).offset(y=633mm).material(ct_velvet).uv("box")
+    washer = cylinder(10mm,2.4mm,.44mm,sides=18).offset(-111mm,659mm,-90mm).material(nickel)
+    bolt = cylinder(3.8mm,22mm,sides=12).attach(washer.top).material(metal)
+ct_tower = ct_tree().offset(2918mm,0,2720mm)
+
+# Low lofted lobes for stuffed paws, ears, pads and embroidered features.
+fn ct_oval(a,b) = [[a,0],[.866*a,-.5*b],[.5*a,-.866*b],[0,-b],[-.5*a,-.866*b],[-.866*a,-.5*b],[-a,0],[-.866*a,.5*b],[-.5*a,.866*b],[0,b],[.5*a,.866*b],[.866*a,.5*b]]
+component ct_soft(x,y,z,m) = profile_loft([[0,ct_oval(.22*x,.22*z)],[y*.29,ct_oval(.81*x,.81*z)],[y,ct_oval(x,z)],[y*1.72,ct_oval(.79*x,.79*z)],[y*2,ct_oval(.17*x,.17*z)]]).material(m).uv("box")
+ct_knit = material("#e4d3b6",.95,albedo_map="sisal.png",height_map="sisal.png",normal_scale=.74,tile=[39mm,39mm])
+component ct_lamb():
+    tummy = ct_soft(68mm,58mm,89mm,ct_wool).offset(0,6mm,14mm)
+    jumper = profile_loft([[0,ct_oval(68mm,56mm)],[10mm,ct_oval(70mm,57mm)],[61mm,ct_oval(67mm,57mm)],[74mm,ct_oval(64mm,54mm)]])
+        .rotate(x=90).offset(0,65mm,2mm).material(ct_knit).uv("box")
+    chest = ct_soft(61mm,61mm,49mm,ct_wool).offset(0,3mm,-46mm)
+    head = ct_soft(49mm,52mm,45mm,ct_wool).offset(0,57mm,-68mm)
+    muzzle = ct_soft(38mm,29mm,22mm,ct_cream).offset(0,67mm,-98mm)
+    tuft = ct_soft(39mm,22mm,26mm,ct_wool).offset(0,109mm,-89mm)
+    tail = ct_soft(14mm,16mm,17mm,ct_wool).offset(0,84mm,96mm)
+    for s in [-1,1]:
+        ear = profile_loft([[0,ct_oval(11mm,7mm)],[18mm,ct_oval(19mm,10mm)],[41mm,ct_oval(15mm,8mm)],[58mm,ct_oval(3mm,3mm)]])
+            .rotate(z=-s*72).offset(s*32mm,134mm,-72mm).material(ct_wool).uv("box")
+        hind = ct_soft(25mm,25mm,43mm,ct_wool).offset(s*44mm,0,66mm)
+        fore = ct_soft(29mm,29mm,42mm,ct_wool).offset(s*51mm,0,-66mm)
+        eye = ct_soft(3.9mm,5mm,3.8mm,ct_thread).offset(s*26mm,94mm,-114mm)
+        stitch = sweep([[0,91mm,-120mm],[s*7mm,94mm,-119.8mm],[s*13mm,101mm,-118.5mm]],.92mm,2mm).material(ct_thread)
+    mouth = sweep([[-7mm,82mm,-117mm],[0,83mm,-118mm],[7mm,82mm,-117mm]],.84mm,1.3mm).material(ct_thread)
+    join = cylinder(.85mm,9mm,sides=8).rotate(x=-12).offset(0,83mm,-118mm).material(ct_thread)
+ct_sheep = ct_lamb().rotate(y=24).offset(2937mm,659mm,2756mm)
+ct_brown = material("#885438",.93,albedo_map="tuft.png",height_map="tuft.png",tile=[41mm,41mm])
+ct_fox = ct_soft(67mm,39mm,79mm,ct_brown).offset(2918mm,284mm,2736mm)
+for ct_s in [-1,1]:
+    ct_paw = ct_soft(16mm,14mm,36mm,ct_cream).offset(2918mm+ct_s*31mm,284mm,2665mm)
+    ct_ear = ct_soft(17mm,26mm,11mm,ct_brown).offset(2918mm+ct_s*32mm,330mm,2683mm).rotate(z=-ct_s*33)
+ct_snout = ct_soft(23mm,16mm,29mm,ct_cream).offset(2918mm,291mm,2659mm)
+ct_nose = ct_soft(6mm,4mm,5mm,ct_thread).offset(2918mm,308mm,2631mm)
+
+# Tall expanded-foam roll and the heap of toys between it and the cabinet.
+ct_foam = material("#323237",.74,albedo_map="epp.png",height_map="epp.png",normal_scale=1.3,tile=[52mm,52mm])
+ct_roller = revolve([[68mm,0],[75mm,4mm],[77mm,11mm],[77mm,941mm],[76mm,948mm],[70mm,953mm],[63mm,954mm]],smooth=true)
+    .offset(2660mm,0,2781mm).material(ct_foam).uv("box")
+ct_stamp = cylinder(62mm,1.8mm,.7mm).offset(2660mm,953mm,2781mm).material(ct_foam).uv("box")
+ct_stamp_rim = ring(64mm,66mm,2.1mm,.6mm).offset(2660mm,953mm,2781mm).material(ct_foam).uv("box")
+ct_canvas_body = material("#efe7db",.88,finish="fabric",grain=.19,tile=[28mm,28mm])
+ct_canvas_trim = material("#faf3e6",.83,finish="fabric",grain=.2,tile=[28mm,28mm])
+ct_patchwork = material(roughness=.91,albedo_map="longcat.png",sheen_color="#dbac9c",sheen_roughness=.91)
+ct_pink = material("#ec9fa8",.86,finish="fabric",tile=[18mm,18mm],grain=.12)
+ct_berry = material("#af5465",.8)
+ct_red = material("#ce231e",.91,finish="fabric",grain=.22,tile=[27mm,27mm])
+ct_sun = material("#e7cb21",.78,finish="fabric",tile=[80mm,80mm])
+ct_teal = material("#405569",.76)
+ct_wrapper = material(roughness=.8,albedo_map="ciao.png")
+include "toy_cloth.mesh"
+component ct_bag():
+    floor = box(198mm,14mm,268mm,6mm).material(ct_canvas_body)
+    contents = box(182mm,94mm,253mm,19mm).offset(y=13mm).material(ct_teal)
+    sack = ct_canvas()
+    envelope = box(116mm,103mm,11mm,3mm).offset(35mm,54mm,-126mm).rotate(x=13,z=-12).material(ct_sun)
+    hem = box(116mm,9mm,12mm,2mm).offset(56mm,152mm,-103mm).rotate(x=13,z=-12).material(edging)
+    red_cushion = ct_soft(107mm,101mm,129mm,ct_red).offset(-6mm,99mm,18mm)
+    handle = profile_sweep([[-63mm,131mm,-143mm],[-63mm,155mm,-155mm],[-53mm,124mm,-179mm],[-38mm,42mm,-196mm],
+        [3mm,8mm,-221mm],[66mm,7mm,-212mm],[95mm,49mm,-175mm],[81mm,118mm,-146mm],[62mm,112mm,-138mm]],
+        [[0,[24mm,2mm,.8mm]],[1,[24mm,2mm,.8mm]]],up=[1,0,0],twist=54deg).material(ct_canvas_trim)
+    cord = sweep([[9mm,118mm,-132mm],[21mm,138mm,-160mm],[22mm,32mm,-181mm],[42mm,6mm,-205mm],
+        [81mm,8mm,-191mm],[53mm,81mm,-167mm],[43mm,128mm,-154mm]],2.6mm,10mm).material(matte_ink)
+    puppy = ct_soft(44mm,43mm,49mm,ct_cream).offset(68mm,242mm,-61mm)
+    for s in [-1,1]:
+        eye = ct_soft(5mm,6mm,4mm,ct_thread).offset(68mm+s*17mm,282mm,-106mm)
+        ear = ct_soft(14mm,23mm,17mm,ct_brown).offset(68mm+s*35mm,268mm,-70mm)
+    nose = ct_soft(8mm,7mm,8mm,matte_ink).offset(68mm,265mm,-108mm)
+    band = box(113mm,10mm,11mm,2mm).offset(-45mm,113mm,-126mm).material(ct_red)
+    parcel = box(110mm,29mm,52mm,5mm).offset(-42mm,110mm,-102mm).rotate(z=6).material(ct_teal)
+ct_tote = ct_bag().offset(2533mm,0,2566mm)
+component ct_sachet() = box(191mm,22mm,48mm,6mm).rotate(x=-90,y=180).material(ct_wrapper).uv("top")
+component ct_plush():
+    body = ct_pillow()
+    for s in [-1,1]:
+        foot = profile_sweep([[s*35mm,73mm,-52mm],[s*42mm,44mm,-84mm],[s*48mm,18mm,-113mm],[s*56mm,-14mm,-148mm]],
+            [[0,ct_oval(21mm,20mm)],[.32,ct_oval(28mm,25mm)],[.8,ct_oval(22mm,21mm)],[1,ct_oval(17mm,17mm)]],up=[1,0,0]).material(ct_pink)
+        toe = ct_soft(22mm,20mm,20mm,ct_cream).offset(s*56mm,-37mm,-145mm)
+        paw = ct_soft(23mm,69mm,27mm,ct_pink).offset(s*76mm,456mm,-76mm).rotate(x=-18)
+        mitten = ct_soft(23mm,30mm,22mm,ct_cream).offset(s*76mm,553mm,-112mm)
+        pad = ct_soft(9mm,7mm,4mm,ct_berry).offset(s*76mm,572mm,-132mm)
+        for n in [-1,0,1]:
+            digit = ct_soft(3.4mm,4mm,3mm,ct_berry).offset(s*76mm+n*9mm,588mm,-131mm)
+        ear = profile_loft([[0,ct_oval(39mm,25mm)],[16mm,ct_oval(34mm,23mm)],[45mm,ct_oval(19mm,14mm)],[63mm,ct_oval(4mm,4mm)]])
+            .rotate(z=-s*34).offset(s*60mm,696mm,-48mm).material(ct_pink)
+        eyelid = sweep([[s*19mm,649mm,-134mm],[s*33mm,646mm,-130mm],[s*49mm,652mm,-122mm]],2.5mm,6mm).material(ct_thread)
+    nose = ct_soft(6mm,4mm,4mm,ct_berry).offset(0,631mm,-137mm)
+    packet = ct_sachet().rotate(x=18,z=9).offset(-2mm,745mm,-9mm)
+ct_longcat = ct_plush().offset(2513mm,282mm,2620mm)
+
+# Short boxed return and mitred chair rail at the blind end of the TV wall.
+ct_return = box(154mm,1.788,53mm).offset(3041mm,950mm,2943.5mm).material(plaster).uv("box")
+ct_boards = box(154mm,950mm,53mm).offset(3041mm,0,2943.5mm).material(matte_trim)
+ct_groove = box(2mm,821mm,2mm).offset(3079mm,95mm,2916.5mm).material(joint_paint)
+for h,t,d in rail_profile:
+    ct_crown = box((154+d)*1mm,t*1mm,d*1mm,1.85mm).offset((3041-d*.5)*1mm,h*1mm,(2917-d*.5)*1mm).material(matte_trim)
+    ct_mitre = box(d*1mm,t*1mm,54mm,1.85mm).offset((2964-d*.5)*1mm,h*1mm,2944mm).material(matte_trim)
+ct_draw = sweep([[3032mm,1698mm,2453mm],[3014mm,1439mm,2456mm],[2981mm,858mm,2457mm],
+    [2925mm,171mm,2460mm],[2914mm,61mm,2452mm],[2869mm,11mm,2441mm]],.68mm,22mm).material(matte_trim)
+ct_toggle = cylinder(4.9mm,16mm,1mm,sides=12).offset(2991mm,1022mm,2456mm).material(nickel)
+for z in [1.587,2.351]:
+    ct_tape = cylinder(.85mm,1.182,sides=6).offset(3.0288,.554,z).material(matte_trim)
+    ct_stitch = cylinder(1.34mm,2mm,sides=6).rotate(z=90).offset(3.030,.559,z).material(ct_lining).array(56,[0,21mm,0])
+
+# Corrugated pad with dipped ends, a worn trough and torn kraft flecks.
+ct_kraft = material("#c8a47f",.98,albedo_map="flute_card.png",height_map="flute_card.png",normal_scale=2,tile=[69mm,69mm])
+ct_card = material("#ba8d70",.9,grain=.17,tile=[45mm,45mm])
+ct_blue = material("#69a6c1",.93,albedo_map="tuft.png",height_map="tuft.png",tile=[47mm,47mm])
+component ct_board():
+    base = box(185mm,9mm,394mm,4mm).material(ct_card)
+    block = box(181mm,24mm,390mm,4mm).offset(y=8mm).material(ct_kraft).uv("box")
+    pad = patch([
+        [[-88mm,49mm,-193mm],[-44mm,44mm,-193mm],[0,41mm,-193mm],[44mm,46mm,-193mm],[88mm,52mm,-193mm]],
+        [[-91mm,52mm,-121mm],[-44mm,43mm,-121mm],[0,39mm,-121mm],[44mm,44mm,-121mm],[91mm,57mm,-121mm]],
+        [[-85mm,45mm,0],[-45mm,38mm,0],[0,36mm,0],[44mm,39mm,0],[90mm,48mm,0]],
+        [[-91mm,55mm,111mm],[-44mm,46mm,111mm],[0,40mm,111mm],[44mm,41mm,111mm],[91mm,57mm,111mm]],
+        [[-89mm,50mm,193mm],[-44mm,45mm,193mm],[0,43mm,193mm],[44mm,47mm,193mm],[89mm,52mm,193mm]]
+    ],[0,-27mm,0],resolution=[14,23]).material(ct_kraft).uv("box")
+    for n in range(44):
+        tear = box((6+3*sin(n*71))*1mm,22mm,4mm).rotate(x=19*sin(34*n),z=27*cos(n*17))
+            .offset((-85+2*sin(n*113))*1mm,(36-2*cos(n*9))*1mm,(n*8.6-184)*1mm).material(ct_kraft).uv("box")
+    for n in range(19):
+        crumb = box((4+2*sin(131*n))*1mm,2.3mm,2.6mm).rotate(y=74*n)
+            .offset((-119-32*cos(n*39))*1mm,0,(n*20-160)*1mm).material(ct_card)
+ct_scratcher = ct_board().offset(2861mm,0,1783mm)
+component ct_bunny():
+    belly = ct_soft(17mm,17mm,19mm,ct_blue)
+    head = ct_soft(15mm,14mm,14mm,ct_blue).offset(0,7mm,-18mm)
+    for s in [-1,1]:
+        ear = ct_soft(5mm,18mm,4mm,ct_blue).rotate(x=62,z=s*11).offset(s*5mm,28mm,-15mm)
+        centre = ct_soft(2.6mm,14mm,2mm,ct_cream).rotate(x=62,z=s*11).offset(s*5.6mm,32mm,-14mm)
+        eye = ct_soft(2mm,2mm,2mm,matte_ink).offset(s*9mm,23mm,-28mm)
+ct_rabbit = ct_bunny().rotate(y=-26).offset(2688mm,0,1648mm)

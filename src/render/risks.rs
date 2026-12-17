@@ -51,6 +51,7 @@ fn frame(
         position: target + eye * distance,
         up,
         projection: Projection::Orthographic,
+        clip_at_eye: false,
         width: WIDTH,
         span,
         fov: 45.,

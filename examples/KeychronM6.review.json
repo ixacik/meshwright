@@ -1,0 +1,15 @@
+{
+  "zones": [
+    {"name":"Left click","view":{"position":[-0.012,0.12,-0.035],"target":[-0.012,0.02,-0.035],"up":[0,0,-1],"projection":"orthographic","span":0.008,"width":65},"allow":["m6_primary"]},
+    {"name":"Right click","view":{"position":[0.017,0.12,-0.035],"target":[0.017,0.02,-0.035],"up":[0,0,-1],"projection":"orthographic","span":0.008,"width":65},"allow":["m6_secondary"]},
+    {"name":"Scroll wheel","view":{"position":[0.003,0.12,-0.038],"target":[0.003,0.02,-0.038],"up":[0,0,-1],"projection":"orthographic","span":0.005,"width":65},"allow":["m6_wheel","m6_crown","m6_flute*"]},
+    {"name":"Mode key","view":{"position":[0.003,0.12,-0.018],"target":[0.003,0.02,-0.018],"up":[0,0,-1],"projection":"orthographic","span":0.003,"width":65},"allow":["m6_mode"]},
+    {"name":"Side roller","view":{"position":[-0.1,0.0318,0],"target":[0,0.0318,0],"projection":"orthographic","span":0.006,"width":65},"allow":["m6_sidewheel","m6_grip*"]}
+  ],
+  "contact":[["m6_sole","m6_belly"],["m6_sole","m6_front_foot"],["m6_sole","m6_rear_foot"],["m6_primary","m6_belly"],["m6_secondary","m6_belly"]],
+  "clearance_groups":[
+    {"name":"Scroll wheel travel","parts":["m6_wheel"],"against":["m6_primary","m6_secondary","m6_mode"]},
+    {"name":"Thumb wheel travel","parts":["m6_sidewheel"],"against":["m6_nav_*"]}
+  ],
+  "no_self_intersections":["m6_belly","m6_primary","m6_secondary"]
+}

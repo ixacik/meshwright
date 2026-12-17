@@ -357,7 +357,7 @@ fn intersects([a, b, c]: [DVec3; 3]) -> bool {
     interior
 }
 
-fn split(m: &mut Mesh, edges: &BTreeMap<(usize, usize), usize>) {
+pub(super) fn split(m: &mut Mesh, edges: &BTreeMap<(usize, usize), usize>) {
     let triangles = std::mem::take(&mut m.triangles);
     let uv = std::mem::take(&mut m.uv);
     let wrapped = std::mem::take(&mut m.wrapped);

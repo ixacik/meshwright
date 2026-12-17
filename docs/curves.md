@@ -13,7 +13,34 @@ asset Buttons:
         part = button(18mm+i*1mm).offset(x=i*20mm)
 ```
 
-A function body is a single expression. Define functions at module scope and pass every parameter, using positional or named arguments. Functions can return numbers, strings and arrays, including nested sections and paths. For a solid or assembly use a [component](composition.md). Arguments shadow global names inside the function. Calls can nest up to 16 levels. A parse allows 2,097,152 evaluated user function calls and 8,388,608 returned values counting array entries. The sampler reuses repeated scalar evaluations and decoded station columns within a run.
+A function body can be one expression or an indented block ending in `return`. Define functions at module scope and pass every parameter, using positional or named arguments. Functions can return numbers, strings and arrays, including nested sections and paths. For a solid or assembly use a [component](composition.md). Arguments shadow global names inside the function. Calls can nest up to 16 levels. A parse allows 2,097,152 evaluated user function calls and 8,388,608 local and returned values counting array entries. The sampler reuses repeated scalar evaluations and decoded station columns within a run.
+
+## Sculpt a closed surface from a function
+
+Keep a few dimensions and a displacement formula in the file. The compiler samples each horizontal ring around U, joins the rows along V and closes both caps. This example keeps the waist and the position of each fold editable.
+
+```python
+asset Pleats:
+    copper = material("#689C90",0.58,0.12)
+    depth = 14mm
+    fn relief(x,y):
+        t = [x,y]
+        return depth*gauss(t,[0.25,0.5],[0.2,0.1])
+    fn pleat(u,v,w):
+        a = 360*u
+        r = w
+        r += relief(sin(a),v)
+        r += 5mm*cos(4*a+v*60)
+        return [r*cos(a), v, -r*sin(a)]
+    robe = parametric(pleat,64,16,args=[1],lod_error=[6mm,30mm]).material(copper)
+```
+
+- A block `fn` accepts up to 256 assignments followed by one `return`. Each call has its own locals, which can shadow globals. Use `+=`, `-=`, `*=` and `/=` on an existing local or parameter. These blocks work in all samplers. A failing expression reports the function and local line. Fixed-grid surfaces evaluate independent rings in parallel.
+- `gauss(x,center,width)` gives `exp(-pow((x-center)/width,2))` for scalar inputs. Pass vectors of 2–4 components for an elliptical falloff. Squared distances add across axes. Widths must be positive. Use one width for all axes or one per coordinate.
+- `parametric(f,u=16,v=8,tolerance=...,turn=45deg,lod_error=...,args=[],wrap="u")` calls `f(u,v,...)` returning XYZ. Extra arguments follow u and v. Interval counts span [0,1]. Alternatively, pass strictly increasing parameter lists in your own units, such as `[0,90,180,270,360]` for U and `[0,25mm,1m]` for V. U endpoints must coincide to within one part per billion of the ring span or 1 nanometre, whichever is larger. Each ring must be simple with constant Y, and Y must increase with V. Use `panel(grid_sample(...),back)` for open surfaces.
+- Omit `tolerance` for an exact grid, or specify a chord tolerance to use [adaptive sampling](adaptive.md). Seed narrow features and periodic waves explicitly. The final grid must have 3–256 intervals around the ring and 2–128 rows. For example, `parametric(pleat,16,8,tolerance=2mm,args=[1])` adapts both directions. An adaptive probe consumes the same function budget as a regular sample.
+- The result is a [polygon loft](profiles.md) with `smooth=false`. JSON uses `profile_loft` with `sections=[[height,[[x,z],...]],...]` and omits the repeated closing vertex. Use `lod_error=[6mm,30mm]` to reduce the sampled surface at levels 1 and 2. A three-element list also specifies level 0. The optional error is measured against sampled vertices before modifiers.
+- `pick` reports `design.parametric.vertices` as three original [u,v] function inputs and `interpolated` as the hit location interpolated inside that triangle. These are independent of texture UVs. Coordinates require a wall triangle whose three original samples survive, including at a reduced LOD. Caps and modified triangles can lack this mapping.
 
 ## Arcs, corners and curves
 

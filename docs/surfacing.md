@@ -82,9 +82,34 @@ Apply up to 32 mesh operations in order. In JSON, add a `modifiers` list to the 
 | `.dish(depth,axis="x",skirt=...,tolerance=0.015mm)` | Recess the center of the flat +Y cap. A negative depth raises a convex crown. |
 | `.taper(amount)` | Reduce both transverse spans by the specified fraction at the far end. Use 0 ≤ amount < 1. |
 | `.flare(amount)` | Increase transverse spans by a nonnegative fraction, using a smooth ramp by default. |
-| `.conform(target,offset=0,direction=[0,1,0],strength=1)` | Fit a single part to the outermost target skin along a world direction. The lowest plane of the source moves onto the target plus offset. Every vertex in a column gets the same displacement. Use a smaller strength for partial movement. All projected vertices must hit. |
+| `.conform(target,offset=0,direction=[0,1,0],strength=1)` | Fit the source to the outer envelope of one target or a list of parts. |
+| `.drape(target,span,sag=0)` | Extend a conform fit across short unsupported gaps with a parabolic drop. |
+| `.wrap(target,angle,offset=0,phase=0,height=0)` | Wrap the source around the target’s local Y axis. |
+| `.follow_edge(edge,offset=0,up=...,reverse=false,region=[0,1])` | Bend a strip along a named panel edge or an XYZ polyline. |
 
 Bend, twist, taper and flare accept `axis="x"|"y"|"z"` (default Y), an increasing normalized `region=[0,1]`, and `falloff` between 0 for a linear ramp and 1 for a smoothstep ramp. With the default pivot, geometry before the interval stays fixed. Beyond it, the full change carries through. Bend continues along the final tangent. These operations need sufficient samples. Inspect narrow bends and deep recesses for self-intersection. A radial pattern shares a single mesh, so use separate instances for different conform targets.
+
+### Fit to other geometry
+
+```python
+asset Sling:
+    cloth = material("#6B8C88",0.76)
+    rail = material("#BCAD93",0.45)
+    a = box(50cm,20cm,50cm).offset(x=-35cm).material(rail)
+    b = box(50cm,20cm,50cm).offset(x=35cm).material(rail)
+    cover = box(1,2cm,30cm).refine(4)
+        .drape([a,b],span=30cm,sag=4cm,offset=1mm).material(cloth)
+```
+
+All fits move vertices and route points. Wrap splits source edges over 7.5°, 15° or 30° at LOD 0, 1 or 2. Follow edge splits long Z edges to match the average guide spacing with up to 64, 32 or 16 target intervals respectively. These splits interpolate UVs within each chart. Sample the source densely enough to cover every bend, gap and ridge at **each** export LOD. Use an authored panel grid to control the sample count precisely. Each named target is an individual solved instance. Target edits rebuild dependent shapes. Use a loop for separately fitted copies. Inspect for clipping between samples, particularly on a sharp corner or a coarse curved surface.
+
+- **Conform** projects a part in its placed position. Each column shifts along the normalized world `direction` until the lowest source plane lies at the highest target hit plus signed `offset`. Pass 1–64 distinct target names. All columns must hit. Set `strength` in 0–1 to scale the shift, and `smooth` in metres to average heights on two rings around each projected point. An optional nonnegative `clearance` then clamps the base plane to a minimum gap measured from the original hit along that direction. This is a sampled directional gap. It does not bound the closest 3D distance between triangles.
+- **Drape** takes the same options and defaults clearance to zero. Missing columns probe four crossing axes in the projection plane. The shortest pair of opposing supports within `span` supplies the linearly interpolated height. Positive `sag` is the maximum drop opposite the projection direction midway between the supports. Unsupported margins produce a diagnostic. Probes step at span/16 and refine the first contact, so very narrow supports can be missed. This is geometric fitting without cloth dynamics.
+- **Wrap** maps local X onto an arc of `angle` degrees in (0,360), centred at `phase` from target +Z toward +X. Y retains height, centred on the target bounds plus `height`. The lowest local Z follows the outermost radial hit plus `offset`, with the rest of the thickness extending radially. The axis passes through the target’s local bounding-box centre. A band such as `box(40cm,4cm,2mm).wrap(handle,230deg,offset=1mm)` needs a filled arc of support at each sampled height.
+- **Follow edge** maps the source Z extent to arc length on a guide. Use a panel, patch or bridge edge (`front`, `rear`, `left` or `right`) or 2–65536 world XYZ points. X is centred across the line. The lowest Y follows the line plus `offset` along the skin normal. A raw path starts with world +Y up (+Z for near-vertical starts), then transports the frame along the guide. Optional `up` sets a fixed world reference projected perpendicular to each tangent. Reversal precedes the normalized `region` selection. Use `.follow_edge(fender.left,2mm,region=[0.1,0.9])` for a continuous trim strip. A named edge also accepts the shorthand `.follow(fender.left,offset=2mm)` on a single part. Use [rigid follow](composition.md) for individual objects.
+- Wrap and follow_edge derive world positions from the guide. Shape the source in its own local axes and use the modifier’s positioning controls. Apply these fits last so later deformations do not disturb the fit.
+
+In JSON use the same named fields inside `modifiers`. For example, `[{"refine":{"levels":4}},{"drape":{"target":["a","b"],"span":0.3,"sag":0.04,"offset":0.001}}]` produces the sling above. Pick a fitted part to read its deformation measurements, including minimum gap at direct hits and the number of bridged samples for drape.
 
 ### Centered bends and measured crowns
 

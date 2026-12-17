@@ -8,6 +8,10 @@ Before writing the first model declaration, choose the source paths and run `./m
 
 The launcher starts or reuses the local server. It needs Node.js 18+ and a WebGL 2 browser on the same machine. The active source tab watches includes, maps and its review plan. A failed edit leaves the previous good model visible. Use Copy view or Copy details to revisit the same angle and source. Press I for lighting, LODs, checks and exterior review. If the launcher reports a blocked server, explain how to start `./mw live` locally and open the registered link. Continue authoring and validating the model. See [viewer.md](viewer.md) or `./mw guide viewer` for controls and limits.
 
+## Compact editing
+
+Try [Liberty](../examples/liberty-compact.mesh) for a complete organic model in one native entry file. Use [block functions and closed parametric surfaces](curves.md) to keep expensive samples out of source, [fitting](surfacing.md) to seat secondary layers, and [spatial finishes](finishes.md) to vary repeated materials. Run `./mw check FILE --agent --since-last --out target/edits` before and after each change. For an important part add `--part ID --min-visible 0.6`. See [edit feedback](feedback.md) for crops, thresholds and persistent requests.
+
 ## Verify intent before export
 
 Run `./mw doctor FILE` and inspect the returned close-ups and coverage. Pin a finding in the viewer or use **Review tests** to capture an expected first hit or pair clearance. Give critical relationships explicit rules in `NAME.review.json`, then use `./mw doctor FILE --all-lods --require visibility,clearance` with the categories that matter for this design. Zero tests means untested. See [doctor](doctor.md) for fast filtered inspection, stack picks, repeated requests and delivery checks. For curved key rows, signed crown dishes and named legends use [controls](../examples/components/controls.mesh) and [graphics](graphics.md).
@@ -57,7 +61,7 @@ For machined or forged parts, draw the flat faces and fillets in the sweep profi
 
 1. If both lengthwise guides and cross-sections control the shape, start with [network.mesh](../examples/network.mesh). Edit a guide, split the common surface with `.span` and join the sections. Run `./mw guide patch` for guide reconciliation and measured G2 enforcement. For a simple grid, define the perimeter and primary curvature with a patch. Use a surface with named edges to follow adjacent panels. Check the silhouette and studio reflections before adding detail.
 2. Shape the skin with `.crown`, `.inflate`, `.depress`, `.bulge`, `.inset`, `.emboss`, `.ridge`, `.groove`, `.crease` and `.pinch`. Use `.fair` or `.relax` to smooth the underlying cage while keeping the perimeter. Use `.opening` or `.intake` for a recessed through-hole.
-3. For flowing solid forms, use a variable profile sweep, then `.blend_into` or `blend` to combine closed inputs. Use `.refine` before `.twist`, `.bend`, `.taper` and `.flare` on sparse geometry. Use `.subdivide` for Loop smoothing and `.conform` to fit a footprint to another surface.
+3. For flowing solid forms, use a variable profile sweep, then `.blend_into` or `blend` to combine closed inputs. Use `.refine` before `.twist`, `.bend`, `.taper` and `.flare` on sparse geometry. Use `.subdivide` for Loop smoothing. [Fit to other geometry](surfacing.md#fit-to-other-geometry) with `.conform([a,b],clearance=1mm)`, `.drape([a,b],span=5cm,sag=2mm)`, `.wrap(handle,200deg)` or `.follow_edge(panel_a.front)`.
 4. Run `./mw inspect examples/bonnet.mesh --surface skin` for sampled symmetry, curvature and intersection diagnostics. Add a second part to compare shared edges. Try `./mw render examples/bonnet.mesh --mode zebra skin`. Other surface passes include `studio-reflections:45`, `curvature:40`, `glossy-black`, `silhouette`, `section:0.5` and `overlay:reference.png`.
 
 See the [surfacing guide](surfacing.md) for parameter ranges, operation order, continuity limits and LOD behavior.
@@ -85,7 +89,7 @@ Save as `pedestal.mesh`, run `./mw build pedestal.mesh`, and open `out/Pedestal/
 
 ## How to iterate
 
-1. Set the real dimensions, dominant silhouette, symmetry and triangle budget. Build the largest parts first. Select `segments` from 12 to 192, default 48. A budget overrun is a warning.
+1. Set the real dimensions, dominant silhouette, symmetry and triangle budget. Build the largest parts first. Select `segments` from 12 to 192, default 48. A budget overrun is a warning. The separate compiler safety limit is 3 million triangles per detail level. Estimate repeated geometry by triangle cost. The solver has no fixed scene-wide instance limit. See [composition](composition.md) for source expansion limits.
 2. Connect parts with anchors. Run `./mw check examples/motor.mesh` for full-resolution checks. Run `./mw inspect examples/motor.mesh` for bounds, contact groups, source lines, ID colors, UV ranges and colliders. Check an anchor with `./mw inspect examples/motor.mesh 'body.side(-90,0.5)'`.
 3. Inspect clearances with `./mw measure examples/motor.mesh bearing.top shaft.origin`. Record important distances as `check(from, to, distance=0, tolerance=0.1mm)`. Use a pair of complete skin edges for a [seam check](diagnostics.md), such as `check(hood.right, fender.left, distance=3mm, tolerance=0.05mm)`. These must pass on all three levels. Contact groups detect separate shells. Overlap can count as contact. Inspect penetrations and nested shells visually.
 4. Tune bevels, material response, texel density and wear under a fixed view. Positional renders auto-fit visible geometry. Freeze framing with `./mw save-view FILE view.json`, then use `./mw render FILE preview.png --view view.json` across edits and LODs. See [camera.md](camera.md) or `./mw guide camera` for perspective, cropping, landmark fitting and pixel comparisons. Use [multi-view fitting](matching.md) or `./mw guide matching` to optimize selected controls against traced curves, anchors and silhouettes. Keep a withheld view for validation.
@@ -100,7 +104,7 @@ Save as `pedestal.mesh`, run `./mw build pedestal.mesh`, and open `out/Pedestal/
 ./mw uv examples/motor.mesh body out/body-lightmap.svg 1
 ```
 
-`render FILE OUTPUT.png [azimuth elevation width pass instance]` takes positional options. The destination directory must exist. The defaults are 33°, 19°, 900 pixels and `beauty`, matching preview.png. Zero azimuth faces the front from +Z. Positive angles orbit toward +X. Elevation ranges from −90 to 90 and width from 64 to 1536. Quote instance names containing brackets, such as `'fins[3]'`. Isolation shows only that instance. Passes are `beauty`, `clay`, `normals` (shaded world normals), `albedo`, `roughness`, `metallic`, `ao`, `emissive`, `uv` (eight checker cells per tile), and `ids`.
+`render FILE OUTPUT.png [azimuth elevation width pass instance]` takes positional options. The destination directory must exist. The defaults are 33°, 19°, 900 pixels and `beauty`, matching preview.png. Zero azimuth faces the front from +Z. Positive angles orbit toward +X. Elevation ranges from −90 to 90 and width from 64 to 1536. Quote instance names containing brackets, such as `'fins[3]'`. Isolation shows only that instance. Passes are `beauty`, `clay`, `normals` (shaded world normals), `albedo`, `roughness`, `metallic`, `ao`, `emissive`, `uv` (eight checker cells per tile), `repeat` (source tile coordinates before atlas packing), `weather` (assembly fields), and `ids`.
 
 `pick FILE X Y [azimuth elevation width]` uses the full assembly and zero-based pixel coordinates from the top left. It returns the part, declaration, material, triangle, world position, shading normal and UV at pixel center. A supersampled edge can contain multiple parts. Use a nearby interior pixel. The motor example above hits the rating plate.
 
@@ -129,7 +133,8 @@ The coordinate frame is right-handed with +Y up, +Z front. For upright solids th
 | `network_surface(longitudinal,transverse,back)` | Interpolate intersecting guide families, with independent detail between crossings. Network joins enforce sampled continuity at every compiled LOD. |
 | `surface(front,rear,left,right,back)` | Four boundary curves or named edges. Equivalent to a patch with an edges array. |
 | `bridge(from,to,back,continuity="G1")` | Join two named skin edges with a shaped strip. |
-| `profile_loft(sections,smooth=true)` | Height and changing closed outline pairs. Concave outlines are supported. |
+| `profile_loft(sections,smooth=true,lod_error=...)` | Height and changing closed outline pairs. For dense polygons use `smooth=false,lod_error=[1mm,4mm]` to reduce coarse levels. |
+| `parametric(f,u=16,v=8,tolerance=...,turn=45deg,lod_error=...,args=[])` | Capped solid from `fn f(u,v)` returning XYZ. Close U, increase Y with V. Use multiline functions, `gauss` and `pchip` for organic shapes. See [curves](curves.md). |
 | `profile_sweep(path,sections,twist=0,up=...,smooth=true)` | Transport variable outlines along a spatial curve. Section stations run from 0 to 1. |
 | `blend(parts,radius=0,resolution=...,operation="union")` | Combine or remesh closed solids. Also supports subtract and intersect. |
 | `sdf(balls,radius=0,resolution=...,operation="union")` | Generate a closed mesh from sphere and capsule fields. |
@@ -230,6 +235,8 @@ Use `finish="oak"`, `"walnut"`, `"maple"`, `"wood"` or `"leather"` for organic s
 
 `wear` adds tiled chips and oxide. Use `edge_wear=0.5,cavity_dirt=0.4,wear_width=2mm,resolution=1024` for geometry-aware wear on convex and concave edges. This packs a texture atlas per material. Set `exposed_color`, `exposed_metallic` and `exposed_roughness` to specify the substrate. See [finishes](finishes.md) or `./mw guide finishes` for chained material syntax, directional scratches and atlas limits. Dust darkens upward-facing vertices in the rest pose. Inspect material repeats in the albedo and metallic passes.
 
+For repeated blocks, `.instance_variation(hue=0.05,value=0.2,phase=1)` varies tint and UV offsets by instance name while retaining full texture resolution. For continuous assembly-space weathering, use `.macro_noise(scale=2m,strength=0.3)`, `.exposure(0.4)`, `.oxidation(0.7,exposure=true,tint="#418D7D")` or `.runoff(from=copper,length=1m)`. `.stochastic_tile()` breaks up repeats within large surfaces. [These effects](finishes.md#detail-across-many-parts) use an atlas cell per copy except standalone instance variation.
+
 ## Delivery
 
 GLBs and separate texture manifests share identical images across materials. For smaller delivery files run `./mw build FILE --meshopt --ktx2 --texture-lod` with native gltfpack installed. This adds three compressed copies alongside the ordinary viewer files. See [export](export.md) or `./mw guide export` for setup, required decoders and size reporting.
@@ -241,3 +248,5 @@ Run [`./mw review FILE`](review.md) to spot possible openings before delivery. A
 `./mw build FILE [OUTPUT_DIR]` writes model.glb, lod1.glb, lod2.glb, report.json, preview.png and sheet.png. LODs halve and quarter segment counts with a 12-segment floor. Explicit sides and panel grids without a tolerance remain fixed. Explicit signed-distance resolutions use 75% and 50% with a minimum of 24. Choose LOD switch distances in the engine. A GLB embeds textures, PBR factors, vertex colors, tangents, named nodes, parent-relative transforms and authored animation clips. Keep vertex colors enabled and use the supplied tangents. Use one world unit per metre. The renderer uses direct GGX lighting, approximate studio reflections, directional shadows and screen-space occlusion. The receiving engine controls environment lighting, mip filtering, exposure and tone mapping.
 
 `./mw schema` prints the JSON input schema. JSON uses metres and degrees, explicit color and roughness, and a default metallic factor of zero even when a metallic map is present. For Rust use `parse_file(path)`, `Compiler::new(&asset)` and `compiler.lod(level)` for each integer level from 0 to 2. Reuse the compiler across levels to share prepared textures. Commands emit JSON on success and a JSON diagnostic with nonzero status on failure. Help, guide and schema print text directly.
+
+For interior orthographic views set `"clip_at_eye":true` in the saved camera. Raster rendering, picking and review then discard surfaces at or behind the eye plane. Existing orthographic views retain their full depth range by default. Perspective views still require the whole scene in front of the camera.

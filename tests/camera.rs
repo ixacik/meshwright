@@ -181,3 +181,16 @@ fn cli_fits_saved_motor_view_and_compares_lods() {
     assert!(changed["silhouette"]["rms_px"].as_f64().unwrap() > 1.);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn interior_orthographic_pick_excludes_geometry_behind_the_eye_when_requested() {
+    let source = format!("{MODEL}    behind = box(1,1,1).offset(z=3).material(paint)\n");
+    let asset = parse(&source).unwrap();
+    let scene = compile(&asset, 0).unwrap();
+    let mut camera = view();
+    camera.projection = meshwright::camera::Projection::Orthographic;
+    let hit = |v: &View| render::pick_view(&asset, &scene, [64, 64], v).unwrap();
+    assert_eq!(hit(&camera)["id"], "behind");
+    camera.clip_at_eye = true;
+    assert_eq!(hit(&camera)["id"], "block");
+}

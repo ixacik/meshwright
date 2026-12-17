@@ -11,3 +11,11 @@ nickel = material("#7D8185",0.31,0.9)
 gold = material("#ECC476",0.28,0.88)
 seal_rubber = material("#17181A",0.58,finish="molded",grain=0.08,normal_scale=0.21,resolution=256,tile=[35mm,35mm],
     source="Meshwright automotive library",version="1")
+
+# Soft, broad highlights on anti-glare panels, textured housings and anodised trim.
+matte_surface = .82
+matte_display = .92
+matte_hardware = .78
+matte_bezel = material("#060609",matte_display)
+matte_ink = material("#202022",matte_surface)
+matte_rubber = material("#17181A",.89,finish="molded",grain=.08,normal_scale=.21,resolution=256,tile=[35mm,35mm])

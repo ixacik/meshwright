@@ -63,3 +63,26 @@ The optional baseline must support the three original fixtures. The runner snaps
 The launcher checks the release executable's dependency list before calling Cargo. Set `MW_REBUILD=1` to force a Cargo check after a toolchain or environment change. The compiler shares identical local meshes while preserving per-instance transforms and selection. Parallel image decoding, PNG preparation and raster bands reuse the same material and triangle ordering.
 
 `build FILE --texture-lod` halves each map dimension at LOD 1 and quarters it at LOD 2, down to one texel. Color maps use alpha-weighted linear light, normals are renormalized, and packed data channels are averaged independently. The native MacBook GLBs measured 32.28 / 8.99 / 3.10 MB with this flag, versus 32.28 / 31.15 / 30.62 MB by default. LOD 0 stays full resolution. Inspect fine text and alpha-cutout edges at the target screen size before shipping the smaller maps.
+
+## Organic editing benchmark
+
+[Liberty Compact](../examples/liberty-compact.mesh) puts the control tables, face, pleats, sleeve, garment fitting, hair, lettering, torch and masonry in one editable file. It uses six existing PNG inputs in `examples/liberty/`. The native model compiles without a generator, interpreter or network access. The [original expanded model](../examples/statue-of-liberty.mesh) and [generator](../examples/liberty/author.py) remain available for comparison. The reconstructions differ in sampling, layer fitting, materials and repeated details. The compact model omits 32 coincident duplicate shadow strips on the pedestal.
+
+```sh
+cargo build --release --locked
+node scripts/bench_liberty.mjs
+./mw check examples/liberty-compact.mesh --agent --part neckline --min-visible 0.55
+./mw build examples/liberty-compact.mesh --strict --summary --texture-lod
+```
+
+The runner edits a temporary copy in target and restores the baseline between trials. It measures the replacement declarations, reload and feedback time, mesh reuse, number of changed instances, response size, and whether assembly and isolated crop hashes changed. The first JSON line includes the folder for visual inspection. It fails on rejected edits, a hidden collar, an unchanged isolated render or an eyelid edit affecting more than the portrait. Timing includes shared machine load. PNG differences catch ineffective edits, while the before and after images let you judge the result. Per-part framing can move with the target. For a fixed view, reuse the original crop camera.
+
+| Edit | Controls | Expected result |
+| --- | --- | --- |
+| Deepen one upper eyelid | `eyelid_depth` | Only the portrait changes |
+| Raise torch by 20 cm | `torch_lift` | Wrist extends and the grip, rail and flame move with it |
+| Add three heavier folds | `fold_count`, `fold_depth` | The mantle changes and the neckline and border refit |
+| Weather the neck | `rain` | Runoff below the face becomes darker |
+| Vary the granite | `stone_spread` | More contrast between individual stones |
+
+With the optional Node `tiktoken` package and `o200k_base`, this fixture measured 17,608 source tokens versus 1,009,280 expanded tokens and 21,066 Python geometry generator tokens. The five individual edits require 6–12 replacement tokens each, excluding prompts, lookup, verification and file editing overhead. The source counts exclude binary textures. The old entry file also uses an external material include.

@@ -1,8 +1,9 @@
 //! Operations on the welded mesh, before lightmap packing and normal splitting.
-use crate::{Frame, Instance, Mesh, Result, Scene, contact::Node, geometry::require};
+use crate::{Frame, Mesh, Result, Scene, geometry::require};
 use glam::{Quat, Vec2, Vec3};
 use serde::Deserialize;
 use std::collections::BTreeMap;
+mod fit;
 mod follow;
 pub use follow::Follow;
 mod dish;
@@ -32,12 +33,10 @@ pub enum Modifier {
     Twist(Warp),
     Taper(Warp),
     Flare(Warp),
-    Conform {
-        target: String,
-        offset: Option<f32>,
-        direction: Option<Vec3>,
-        strength: Option<f32>,
-    },
+    Conform(fit::Projection),
+    Drape(fit::Projection),
+    Wrap(fit::Wrap),
+    FollowEdge(fit::Rail),
 }
 
 #[derive(Deserialize, serde::Serialize, Clone, PartialEq)]
@@ -247,81 +246,6 @@ fn warp(m: &mut Mesh, path: &mut [Vec3], op: &Modifier, w: &Warp) -> Result<serd
     )
 }
 
-// The highest hit along the projection axis is the outer skin. Use the same
-// displacement for every vertex in a column so shell thickness survives.
-fn project(node: &Node, tris: &[[Vec3; 3]], p: Vec3, best: &mut f32) {
-    if node.hi.z <= *best
-        || p.x < node.lo.x - 1e-6
-        || p.x > node.hi.x + 1e-6
-        || p.y < node.lo.y - 1e-6
-        || p.y > node.hi.y + 1e-6
-    {
-        return;
-    }
-    if let Some(children) = &node.split {
-        for child in children.iter() {
-            project(child, tris, p, best)
-        }
-        return;
-    }
-    for &[a, b, c] in &tris[node.range.clone()] {
-        let u = (b - a).truncate();
-        let v = (c - a).truncate();
-        let d = u.perp_dot(v);
-        if d.abs() < 1e-16 {
-            continue;
-        }
-        let s = (p - a).truncate();
-        let x = s.perp_dot(v) / d;
-        let y = u.perp_dot(s) / d;
-        if x >= -1e-5 && y >= -1e-5 && x + y <= 1.00001 {
-            *best = best.max(a.z + x * (b.z - a.z) + y * (c.z - a.z));
-        }
-    }
-}
-fn conform(
-    m: &mut Mesh,
-    path: &mut [Vec3],
-    frame: Frame,
-    target: &Instance,
-    dir: Vec3,
-    offset: f32,
-    strength: f32,
-) -> Result<()> {
-    let z = dir
-        .try_normalize()
-        .ok_or("E200 conform direction must be nonzero")?;
-    require(
-        (0.0..=1.).contains(&strength),
-        "conform strength must be in 0..1",
-    )?;
-    let x = z.any_orthonormal_vector();
-    let y = z.cross(x);
-    let basis = |p: Vec3| Vec3::new(p.dot(x), p.dot(y), p.dot(z));
-    let mut tris = target
-        .mesh
-        .triangles
-        .iter()
-        .map(|t| t.map(|k| basis(target.frame.point(target.mesh.points[k]))))
-        .collect::<Vec<_>>();
-    let tree = Node::new(&mut tris, 0, |t| *t);
-    let base = m
-        .points
-        .iter()
-        .map(|&p| frame.point(p).dot(z))
-        .fold(f32::INFINITY, f32::min);
-    for p in m.points.iter_mut().chain(path) {
-        let mut height = f32::NEG_INFINITY;
-        project(&tree, &tris, basis(frame.point(*p)), &mut height);
-        require(
-            height.is_finite(),
-            "conform misses target surface. Check direction and footprint",
-        )?;
-        *p += frame.q.conjugate() * z * ((height + offset - base) * strength);
-    }
-    Ok(())
-}
-
 pub(crate) fn apply(
     ops: &[Modifier],
     m: &mut Mesh,
@@ -390,20 +314,14 @@ pub(crate) fn apply(
                 measure["modifier_index"] = serde_json::json!(index);
                 deformation.push(measure);
             }
-            Modifier::Conform {
-                target,
-                offset,
-                direction,
-                strength,
-            } => conform(
-                m,
-                path,
-                frame,
-                &scene.parts[target],
-                direction.unwrap_or(Vec3::Y),
-                offset.unwrap_or(0.),
-                strength.unwrap_or(1.),
-            )?,
+            Modifier::Conform(_)
+            | Modifier::Drape(_)
+            | Modifier::Wrap(_)
+            | Modifier::FollowEdge(_) => {
+                let mut measure = op.fit(m, path, frame, scene, lod)?;
+                measure["modifier_index"] = serde_json::json!(index);
+                deformation.push(measure);
+            }
         }
     }
     m.sculpts = strokes;

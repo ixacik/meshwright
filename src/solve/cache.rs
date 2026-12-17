@@ -193,10 +193,7 @@ impl Generation {
                     self.clean.insert(id.clone());
                     scene.parts.insert(id.clone(), value.clone());
                 }
-                require(
-                    scene.triangles <= 3_000_000 && scene.parts.len() <= 4096,
-                    "scene exceeds 3M triangles or 4096 instances",
-                )?;
+                require(scene.triangles <= 3_000_000, "scene exceeds 3M triangles")?;
                 self.reused += batch.parts.len();
                 scene.warnings.extend_from_slice(&batch.warnings);
                 scene.checks.extend_from_slice(&batch.checks);

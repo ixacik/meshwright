@@ -1,4 +1,4 @@
-"""Re-sample linen surfaces in daybed.mesh; leave hardware and furniture editable."""
+"""Re-sample bedding surfaces in daybed.mesh; leave hardware and furniture editable."""
 from math import sin,cos,pi,exp
 from random import Random
 from pathlib import Path
@@ -41,14 +41,14 @@ def pillow(name,w,h,d,x,y,z,rx,ry,rz,seed,mat):
         for i in range(49):row.append(outline(cos(i*pi/48),v,-1))
         rows.append((v*h/2,row))
     loft(name,rows,mat,f'.rotate({rx},{ry},{rz}).offset({n(x)},{n(y)},{n(z)})')
-pillow('upright',611,473,223,1240,754,-77,-16,3,-7,42,'down')
-pillow('crease',520,383,163,1141,640,86,-48,3,7,9,'percale')
-pillow('far',534,391,166,2502,581,102,83,2,9,13,'cotton')
-pillow('far_back',432,360,114,2524,670,49,82,-1,-8,32,'percale')
-pillow('wedge',373,269,135,1660,590,-96,67,4,-7,120,'cotton')
+pillow('upright',611,473,223,1240,754,-77,-16,3,-7,42,'frote')
+pillow('crease',520,383,163,1141,640,86,-48,3,7,9,'frote')
+pillow('far',534,391,166,2502,581,102,83,2,9,13,'frote')
+pillow('far_back',432,360,114,2524,670,49,82,-1,-8,32,'frote')
+pillow('wedge',373,269,135,1660,590,-96,67,4,-7,120,'frote')
 # Folded blankets and two cushions by the window.
 pillow('bundle',385,449,183,2691,730,-55,90,1,2,33,'tweed')
-pillow('bundle_top',298,407,112,2714,826,-45,90,8,7,23,'throw')
+pillow('bundle_top',298,407,112,2714,826,-45,90,8,7,23,'frote')
 pillow('rose_pillow',365,352,97,2702,902,-86,87,7,4,36,'blush')
 def duvet(name,x0,span,mat):
     rows=[]
@@ -81,8 +81,8 @@ def duvet(name,x0,span,mat):
                 row.append((-(top if face>0 else low),z))
         rows.append((x,row))
     loft(name,rows,mat,'.rotate(z=-90)')
-duvet('quilt',849,1594,'down')
-# The knitted throw bunches toward the left armrest with a turned-over hem.
+duvet('quilt',849,1594,'frote')
+# The plush throw bunches toward the left armrest with a turned-over hem.
 def throw(name,kind):
     rows=[]
     for i in range(97):
@@ -118,43 +118,59 @@ def throw(name,kind):
                     low=top-8-edge*68
                 row.append((x,-(top if face>0 else low)))
         rows.append((z,row))
-    loft(name,rows,'throw','.rotate(x=90)')
+    loft(name,rows,'frote','.rotate(x=90)')
 throw('fold',0)
 throw('ruffle',1)
-# Make the tucked white sheet spill down the front edge of the trundle.
-rows=[]
-for i in range(93):
-    u=i/92
+# Follow the mattress over the lip and down to the free hem in one skin.
+# The buried return closes the profile without a join across the roll.
+def sheet(x,u):
     row=[]
-    x=842+1938*u
-    r=6*sin(32*u)+3*sin(74*u+2)
-    for face in [1,-1]:
-        for j in range(43):
-            v=(1-face*cos(pi*j/42))/2
-            y=250+268*v+(.68-v)*r*3+23*sin(23*u)*(1-v)
-            z=1067-17*v**16+2*sin(25*u+3*v)+2*sin(48*u+4*v)*u**2+1*sin(93*u-2*v)*(1-v)+.18*r*(1-v)+face*2
-            row.append((-y,z))
-    rows.append((x,row))
-loft('sheet_front',rows,'percale','.rotate(z=-90)')
-# The fitted sheet pulls diagonally from the corners. The undersurface is
-# buried in the mattress, while its creases are dimensioned in millimetres.
-grid=[]
-for i in range(64):
-    v=i/63
-    z=-230+1268*v
-    row=[]
-    for j in range(89):
-        u=j/88
-        x=864+1897*u
-        tension=0
-        for a,b,width,depth in [(.96,-.13,.019,7),(.927,-.22,.014,4),(.936,-.52,.017,6),(.98,-.375,.036,10),(.82,-.5,.02,3)]:
-            k=(u-a-b*(1-v)+.014*sin(13*v+10*a))/width
-            tension+=depth*(bell(k)-.5*bell(k+1.6))*bell((1-v)/.21)
-        tension+=2.2*sin(29*u+6*sin(13*v+3*u))+1.35*sin(44*v+28*u+3*cos(15*u))+1.1*cos(69*u-3*v)
-        y=515.6+(6.5+tension)*smooth(min(u,1-u)*30)*smooth(min(v,1-v)*27)
-        row.append(pt(x,y,z))
-    grid.append('['+','.join(row)+']')
-parts.append('db_fitted = patch([\n    '+',\n    '.join(grid)+'],[0,-27mm,0],resolution=[152,102]).material(db_percale)')
+    # Two folds of slack die away under the heavier blanket on the left.
+    # Lean each crown over its valley, keeping the return clear of the core.
+    crest=773-197*(u-.67)+39*sin(9*u+1)+7*sin(23*u)
+    slack=bell((u-.65)/.26)*smooth((u-.29)*7)
+    for j in range(129):
+        z=-247+754*j/30 if j<30 else 507+513*(j-30)/98
+        a=z-crest
+        b=z-(crest+101+28*cos(11*u+1))
+        first=bell(a/(31+6*sin(13*u)))
+        second=bell(b/(24+7*cos(16*u)))
+        tuck=bell((a+28)/17)+.7*bell((b+24)/14)
+        light=2.2*sin(29*u+6*sin(.010*z+3*u))+1.35*sin(.034*z+28*u+3*cos(15*u))+1.1*cos(69*u-.003*z)
+        pull=0
+        for start,slope,width,depth in [(.96,-.13,.019,7),(.927,-.22,.014,4),(.936,-.52,.017,6),(.98,-.375,.036,10),(.82,-.5,.02,3)]:
+            k=(u-start-slope*(1040-z)/1268+.014*sin(.01*z+10*start))/width
+            pull+=depth*(bell(k)-.5*bell(k+1.6))*bell((1040-z)/260)
+        slack_height=slack*((47+9*sin(14*u))*first+36*second-5*tuck)
+        y=529+light+pull+slack_height+3*sin(.019*z+18*u)*slack
+        y=528+(y-528)*smooth((1020-z)/62)*smooth(min(u,1-u)*40)
+        row.append((-max(523,y),z+slack*(40*first+28*second)))
+    for j in range(1,13):
+        angle=pi*j/24
+        row.append((-480-48*cos(angle),1020+48*sin(angle)))
+    hem=249+13*sin(21*u)+14*sin(10*u+.3)+4*cos(57*u)-23*bell((u-.88)/.14)
+    def drape(v):
+        q=u+.016*v*cos(11*u)+.009*v*sin(18*u)
+        pleat=(8*sin(37*q)+4*cos(77*q+v)+3*sin(105*q-2*v)
+               +19*bell((q-.878)/.021)+12*bell((q-.086)/.035))
+        return 1068+smooth(v)*(14+pleat)+3*bell((v-.97)/.032)
+    for j in range(1,33):
+        v=j/32
+        row.append((-480+(480-hem)*v,drape(v)))
+    for j in range(1,9):
+        angle=j*pi/8
+        row.append((-hem+4*sin(angle),drape(1)-4+4*cos(angle)))
+    for j in reversed(range(32)):
+        v=j/32
+        row.append((-480+(480-hem)*v,drape(v)-8))
+    for j in reversed(range(12)):
+        angle=pi*j/24
+        row.append((-480-40*cos(angle),1020+40*sin(angle)))
+    for j in range(1,25):
+        row.append((-514,1020-1267*j/24))
+    return x,row
+
+loft('fitted',[sheet(841+1944*i/127,i/127) for i in range(128)],'frote','.rotate(z=-90)')
 parts.append(end)
 old=src.read_text()
 new=old.split(mark)[0].rstrip()+'\n'+'\n'.join(parts)+'\n'

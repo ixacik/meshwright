@@ -1,8 +1,8 @@
 # Dining alcove, measured from the inner left wall and the end of the desk.
-dt_walnut = material("#9c6544",0.39,finish="walnut",variation=0.25,grain=0.29,tile=[1.29,0.65],orientation=90,clearcoat=0.31,clearcoat_roughness=0.31)
-dt_ply = material("#c99563",0.39,finish="oak",grain=0.20,tile=[346mm,67mm])
-dt_stain = material("#211a19",0.34,finish="oak",grain=0.26,variation=0.15,tile=[712mm,135mm],orientation=90,clearcoat=0.33,clearcoat_roughness=0.29)
-dt_trivet = material("#16171b",0.41,0.29,grain=0.064,tile=[71mm,71mm])
+dt_walnut = material("#9c6544",.61,finish="walnut",variation=0.25,grain=0.29,tile=[1.29,0.65],orientation=90)
+dt_ply = material("#c99563",.67,finish="oak",grain=0.20,tile=[346mm,67mm])
+dt_stain = material("#211a19",.62,finish="oak",grain=0.26,variation=0.15,tile=[712mm,135mm],orientation=90)
+dt_trivet = material("#16171b",.64,.2,grain=0.064,tile=[71mm,71mm])
 dt_heather = material("#8c8580",0.83,finish="fabric",grain=0.48,normal_scale=0.93,sheen_color="#696666",tile=[146mm,146mm])
 dt_linen = material("#d4cabb",0.82,finish="fabric",grain=0.29,tile=[79mm,79mm],sheen_color="#7d776d")
 dt_edge = material("#a49b88",0.78,finish="fabric",tile=[79mm,79mm])
@@ -22,7 +22,7 @@ component dt_table():
             dt_mount = box(82mm,7mm,86mm,2mm).offset(dt_s*225mm,708mm,dt_f*225mm).material(dt_trivet)
             dt_leg = profile_sweep([[dt_s*257mm,12mm,dt_f*257mm],[dt_s*225mm,711mm,dt_f*225mm]],
                 [[0,[43mm,43mm,2.2mm]],[1,[51mm,51mm,2.2mm]]],up=[1,0,0]).material(dt_trivet)
-            dt_sole = box(41mm,7mm,41mm,1.2mm).offset(dt_s*257mm,9mm,dt_f*257mm).material(seal_rubber)
+            dt_sole = box(41mm,7mm,41mm,1.2mm).offset(dt_s*257mm,9mm,dt_f*257mm).material(matte_rubber)
 dt_oak_table = dt_table().offset(-1.24,0,1.04)
 
 component dt_chair():
@@ -53,9 +53,9 @@ dt_far = dt_chair().offset(-1.355,9mm,0.527).rotate(y=-4)
 dt_near = dt_chair().offset(-1.246,9mm,1.61).rotate(y=176)
 
 # Pressed ceramic bottle with ivory and blush blossoms.
-dt_celadon = material("#6eafbf",0.30,grain=0.075,tile=[38mm,38mm],clearcoat=0.7,clearcoat_roughness=0.18)
+dt_celadon = material("#6eafbf",.32,clearcoat=.42,clearcoat_roughness=.22,grain=0.075,tile=[38mm,38mm])
 dt_bark = material("#6d7240",0.59,grain=0.18,tile=[15mm,20mm])
-dt_leaf = material("#3f572d",0.46,grain=0.21,normal_scale=0.53,tile=[19mm,19mm],clearcoat=0.14)
+dt_leaf = material("#3f572d",.53,grain=0.21,normal_scale=0.53,tile=[19mm,19mm])
 dt_stamen = material("#d49942",0.72,grain=0.47,tile=[7mm,7mm])
 dt_petal = material("#fff7db",0.63,sheen_color="#917562",grain=0.043,tile=[19mm,19mm])
 dt_petal_gold = material("#f4deaa",0.68,sheen_color="#947c57",grain=0.032,tile=[17mm,17mm])
@@ -117,13 +117,13 @@ component dt_bouquet():
 dt_vase_cluster = dt_bouquet().offset(-1.543,744mm,957mm)
 
 # Items set down on the walnut at 744 mm. The small tumbler and mug are hollow.
-dt_espresso = material("#172321",0.26,clearcoat=0.83,clearcoat_roughness=0.16)
+dt_espresso = material("#172321",.29,clearcoat=.46,clearcoat_roughness=.21)
 dt_clear = material("#fbfdff",0.06,transmission=0.995,ior=1.48,thickness=1.9mm)
 dt_wax = material("#fae2b9",0.58,grain=0.02,tile=[38mm,38mm])
-dt_cocoa = material("#25110c",0.22,clearcoat=0.45)
-dt_bronze = material("#887554",0.34,0.68,finish="brushed",tile=[45mm,67mm])
+dt_cocoa = material("#25110c",.2)
+dt_bronze = material("#887554",.44,.74,finish="brushed",tile=[45mm,67mm])
 dt_cork = material("#c8af97",0.74,finish="oak",grain=0.18,tile=[110mm,110mm])
-dt_moss = material("#344036",0.46,0.22)
+dt_moss = material("#344036",.53,.17)
 dt_oxford = material("#13191c",0.75,finish="fabric",grain=0.24,sheen_color="#2b323d",tile=[54mm,54mm])
 dt_marine = material("#0e1726",0.75,finish="fabric",grain=0.25,sheen_color="#323a4f",tile=[52mm,52mm])
 dt_fleece = material("#efe7db",0.93,finish="fabric",grain=0.48,tile=[175mm,175mm],normal_scale=0.9,sheen_color="#978d84")
@@ -156,7 +156,7 @@ component dt_case():
     dt_zip = box(277mm,6mm,354mm).fillet(plan=27mm,top=1.8mm,bottom=1.8mm).offset(y=19mm).material(gap)
     dt_pull = box(10mm,3mm,38mm,1mm).offset(141mm,18mm,92mm).rotate(z=-7).material(nickel)
     dt_top = box(255mm,7mm,326mm).fillet(plan=23mm,top=3mm,bottom=3mm).offset(y=36mm).material(dt_oxford)
-    dt_tag = box(25mm,1mm,9mm,0.45mm).offset(91mm,43mm,132mm).material(ink).label("•  •  •",size=3.9mm,color="#757574")
+    dt_tag = box(25mm,1mm,9mm,0.45mm).offset(91mm,43mm,132mm).material(matte_ink).label("•  •  •",size=3.9mm,color="#757574")
     dt_loop = profile_sweep([[-134mm,21mm,-78mm],[-160mm,16mm,-69mm],[-180mm,4mm,-33mm],[-178mm,3mm,42mm],[-162mm,10mm,70mm],[-134mm,21mm,79mm]],
         [[0,[7mm,24mm,2mm]],[1,[5mm,22mm,2mm]]],up=[0,1,0]).material(dt_oxford)
 dt_tablet_case = dt_case().offset(-1.243,744mm,1.045).rotate(y=-8)
@@ -207,7 +207,7 @@ component dt_pack():
         dt_harness = profile_sweep([[dt_sign*91mm,332mm,50mm],[dt_sign*88mm,365mm,90mm],[dt_sign*99mm,350mm,126mm],
             [dt_sign*111mm,247mm,149mm],[dt_sign*123mm,127mm,142mm],[dt_sign*119mm,60mm,107mm],[dt_sign*122mm,42mm,45mm]],
             [[0,[27mm,7mm,1.8mm]],[0.2,[31mm,7mm,2mm]],[0.7,[24mm,6mm,2mm]],[1,[20mm,4mm,1.5mm]]],up=[1,0,0]).material(dt_oxford)
-        dt_lug = box(31mm,16mm,11mm,2mm).offset(dt_sign*123mm,118mm,140mm).rotate(x=20).material(ink)
+        dt_lug = box(31mm,16mm,11mm,2mm).offset(dt_sign*123mm,118mm,140mm).rotate(x=20).material(matte_ink)
         dt_carry = profile_sweep([[dt_sign*64mm,331mm,dt_sign*46mm],[dt_sign*44mm,390mm,dt_sign*27mm],[0,401mm,dt_sign*11mm],
             [-dt_sign*44mm,394mm,dt_sign*24mm],[-dt_sign*64mm,331mm,dt_sign*46mm]],
             [[0,[7mm,20mm,2mm]],[1,[6mm,20mm,2mm]]],up=[0,0,1]).material(dt_oxford)

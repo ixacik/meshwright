@@ -52,6 +52,8 @@ A successful reload increments the revision, including when nothing changed. It 
 
 Every review recomputes first hits and swept access against the current scene. Clearance reselects pairs and checks their current bounds. Only triangle crossings for unchanged mesh identities, transforms, pair order and tolerance are reused. `reused_crossing_tests` counts these narrow-phase hits. All covered pairs stay in the reported totals. Use a clean strict build for export.
 
+Use `{"op":"reload","compact":true}` for counts in place of instance lists. Follow it with `{"op":"feedback","part":"neckline","min_visible":0.55}` for content changes and a visibility gate. The cached expression count measures reused numerical evaluations. See [edit feedback](feedback.md).
+
 ## Repeat the edit benchmark
 
 After a release build, run `python3 scripts/bench_agent.py`. The 17-instance benchmark moves an occluder, changes key width and resizes lettering in a temporary scene. It compares each PNG, review verdict, coverage, geometric measurements and camera observations with fresh processes. Results include p50 and p95 from the end of the source write to a 192-pixel PNG, to completed inspection and review, and response bytes. Cold timing includes two fresh processes, one for rendering and one for doctor. These measurements exclude the live browser, watcher and full export.

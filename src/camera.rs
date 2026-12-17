@@ -21,6 +21,8 @@ pub struct View {
     pub up: Vec3,
     #[serde(default)]
     pub projection: Projection,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub clip_at_eye: bool,
     #[serde(default = "width")]
     pub width: usize,
     #[serde(default = "fov")]

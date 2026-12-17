@@ -1,0 +1,19 @@
+asset Stratocaster:
+    include "materials/electronics.mesh"
+    segments = 48
+    triangle_budget = 520000
+    buttercream = material("#ffcf54",.235,clearcoat=.92,clearcoat_roughness=.133)
+    parchment = material("#eeeadd",.29,clearcoat=.26)
+    blond = material("#e8ae70",.36,finish="maple",tile=[105mm,480mm],orientation=90,normal_scale=.12)
+    # Fender 0144502534 front elevation, normalized to 1600 wide. Nut to saddle = 25.5".
+    p = .632mm
+    fn plan(d) = transform2(svg_path(d,scale=p,steps=10),rotate=-90,offset=[-258*p,0])
+    outline = plan("M14 258 C14 154 28 85 79 37 C109 9 141 -4 200 1 C293 8 372 77 448 77 C509 77 577 31 657 31 C715 31 752 57 752 83 C752 121 692 92 655 120 C635 135 626 155 626 180 Q626 207 659 215 L659 301 L584 301 C561 301 554 324 554 347 C554 389 582 408 618 414 C640 418 652 423 652 441 C652 467 617 481 576 481 C514 481 477 442 421 442 C352 442 279 520 161 520 C99 520 52 488 30 422 C13 374 14 330 14 258 Z")
+    guard = plan("M239 199 C233 160 262 139 311 139 C378 139 427 203 570 171 C585 167 595 178 588 193 L578 216 L545 301 C506 373 535 427 617 438 Q640 442 609 456 C535 481 469 408 392 423 C345 432 263 492 197 497 Q173 499 171 478 C169 444 242 419 239 327 L254 327 Q261 327 261 320 L261 206 Q261 199 254 199 Z")
+    peghead = plan("M1295 225 L1302 225 C1325 225 1315 195 1340 202 L1571 270 C1617 283 1606 350 1557 350 C1513 350 1522 312 1497 314 C1468 315 1408 336 1372 336 Q1354 293 1300 292 L1295 292 Z")
+    component player():
+        alder = plate(outline,44.45mm,bevel=6mm,auto_bevel=true).material(buttercream)
+        scratchplate = plate(guard,2.3mm,bevel=.55mm,auto_bevel=true).offset(y=44.45mm).material(parchment)
+        headstock = plate(peghead,15mm,bevel=1mm,auto_bevel=true).offset(y=30mm).material(blond)
+        neck = loft([[526*p,55.8mm,23mm,9mm],[1300*p,42mm,21mm,9mm]]).rotate(x=-90).offset(y=42mm).material(blond)
+    guitar = player().rotate(x=90)

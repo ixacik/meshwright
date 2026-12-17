@@ -32,6 +32,12 @@ current_release() {
     done
 }
 case "${1:-}" in
+    walk)
+        shift
+        if ! current_release; then
+            cargo build --quiet --locked --release --manifest-path "$root/Cargo.toml"
+        fi
+        exec sh "$root/viewer/walk/build.sh" "$@" ;;
     live|preview)
         if [ "${2:-}" != --stop ] && ! current_release; then
             cargo build --quiet --locked --release --manifest-path "$root/Cargo.toml"

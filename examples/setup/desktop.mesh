@@ -35,24 +35,5 @@ roll = ring(21mm,52mm,99mm,1mm).offset(623mm,740mm,233mm).material(tissue)
 card = ring(19.8mm,21mm,98.8mm,0.2mm).offset(623mm,740mm,233mm).material(kraft)
 paper = profile_sweep([[624mm,790mm,181mm],[653mm,790mm,190mm],[673mm,790mm,211mm],[681mm,790mm,263mm],[695mm,790mm,291mm]],[[0,[98mm,0.8mm,0.25mm]],[1,[98mm,0.8mm,0.25mm]]],up=[0,1,0]).material(tissue)
 
-component xbox_pad():
-    center = loft([[11mm,113mm,48mm,20mm],[21mm,138mm,64mm,30mm],[34mm,146mm,71mm,35mm],[42mm,133mm,66mm,31mm],[46mm,95mm,52mm,24mm]],smooth=true).material(onyx)
-    for s in [-1,1]:
-        handle = profile_sweep([[s*51mm,31mm,-12mm],[s*54mm,27mm,8mm],[s*61mm,21mm,33mm],[s*67mm,13mm,57mm]],
-            [[0,[38mm,25mm]],[0.35,[43mm,41mm]],[0.75,[36mm,36mm]],[1,[24mm,23mm]]],up=[1,0,0]).material(onyx)
-        trigger = box(32mm,25.35mm,15mm,7mm).offset(s*45mm,10.65mm,-31mm).material(ink)
-        menu = cylinder(3mm,2mm,0.45mm).offset(s*13mm,45mm,-2mm).material(ink)
-    for x,z in [[-46,-9],[22,14]]:
-        base = cylinder(12mm,3mm,1mm).offset(x*1mm,43mm,z*1mm).material(shadow)
-        axis = cylinder(5mm,9mm).offset(x*1mm,46mm,z*1mm).material(ink)
-        top = cylinder(9mm,4mm,1mm).offset(x*1mm,54mm,z*1mm).material(seal_rubber)
-        edge = ring(7mm,9mm,1.8mm,0.6mm).offset(x*1mm,57mm,z*1mm).material(seal_rubber)
-    dpad = cylinder(12mm,5mm,1mm,sides=8).offset(-21mm,45mm,14mm).material(graphite)
-    cross = box(7mm,3mm,22mm,1mm).offset(-21mm,49mm,14mm).material(ink)
-    crossbar = box(22mm,2.9mm,7mm,1mm).offset(-21mm,49mm,14mm).material(ink)
-    guide = cylinder(6mm,2mm,0.8mm).offset(0,44mm,-17mm).material(nickel).label("X",size=8mm,color="#151515")
-    a = cylinder(4.5mm,5mm,1.5mm).offset(46mm,44mm,4mm).material(bezel).label("A",size=5mm,color="#8fea33")
-    b = cylinder(4.5mm,5mm,1.5mm).offset(57mm,42mm,-7mm).material(bezel).label("B",size=5mm,color="#f54242")
-    xkey = cylinder(4.5mm,5mm,1.5mm).offset(35mm,44mm,-7mm).material(bezel).label("X",size=5mm,color="#228def")
-    ykey = cylinder(4.5mm,5mm,1.5mm).offset(46mm,43mm,-18mm).material(bezel).label("Y",size=5mm,color="#ffc347")
-pad = xbox_pad().offset(-597mm,733.7mm,-58mm).rotate(x=-8,y=-14,z=-2)
+include "xbox.mesh"
+pad = xbox_pad().offset(-597mm,740mm,-58mm).rotate(y=-14)

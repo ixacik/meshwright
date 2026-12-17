@@ -2,7 +2,7 @@
 //! thousand small keys beside a single wide panel stay cheap to intersect.
 use glam::Vec3;
 
-pub(super) struct Triangle {
+pub(crate) struct Triangle {
     pub a: Vec3,
     pub e: Vec3,
     pub f: Vec3,
@@ -11,7 +11,7 @@ pub(super) struct Triangle {
 }
 
 #[derive(Copy, Clone)]
-pub(super) struct Bounds {
+pub(crate) struct Bounds {
     pub lo: Vec3,
     pub hi: Vec3,
 }
@@ -56,12 +56,12 @@ struct Node {
     faces: std::ops::Range<usize>,
 }
 
-pub(super) struct Bvh {
+pub(crate) struct Bvh {
     triangles: Vec<Triangle>,
     nodes: Vec<Node>,
 }
 
-pub(super) struct Hit<'a> {
+pub(crate) struct Hit<'a> {
     pub triangle: &'a Triangle,
     pub distance: f32,
     pub weights: Vec3,

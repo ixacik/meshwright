@@ -5,7 +5,6 @@ use glam::{EulerRot, Quat, Vec3};
 use std::path::PathBuf;
 use std::rc::Rc;
 
-const MAX_ITEMS: usize = 4096;
 const MAX_STEPS: usize = 65536;
 const MAX_DEPTH: usize = 16;
 
@@ -171,8 +170,8 @@ impl Parser<'_> {
             }
             let mut rows = Vec::new();
             while if step > 0 { n < end } else { n > end } {
-                if rows.len() == MAX_ITEMS {
-                    return Err("range exceeds 4096 items".into());
+                if rows.len() == MAX_STEPS {
+                    return Err("expansion budget exceeded (65536 steps)".into());
                 }
                 rows.push(json!(n));
                 n = n.checked_add(step).ok_or("range overflow")?;
@@ -188,8 +187,8 @@ impl Parser<'_> {
         if name == "len" {
             return Ok(json!(rows.len()));
         }
-        if rows.len() > MAX_ITEMS {
-            return Err("enumerate exceeds 4096 items".into());
+        if rows.len() > MAX_STEPS {
+            return Err("expansion budget exceeded (65536 steps)".into());
         }
         Ok(Value::Array(
             rows.into_iter()
@@ -211,16 +210,16 @@ impl Parser<'_> {
         let count = |key: &str| {
             a.get(key)
                 .and_then(Value::as_u64)
-                .filter(|n| (1..=MAX_ITEMS as u64).contains(n))
-                .ok_or_else(|| format!("{kind} needs {key} in 1..4096"))
+                .filter(|n| (1..=MAX_STEPS as u64).contains(n))
+                .ok_or_else(|| format!("{kind} needs a positive {key} within the expansion budget ({MAX_STEPS} steps)"))
         };
         let (cols, rows) = if grid {
             (count("columns")?, count("rows")?)
         } else {
             (count("count")?, 1)
         };
-        if cols * rows > MAX_ITEMS as u64 {
-            return Err("grid exceeds 4096 items".into());
+        if cols * rows > MAX_STEPS as u64 {
+            return Err("expansion budget exceeded (65536 steps)".into());
         }
         let step: Vec3 = decode(a.get("step").ok_or("missing pattern step vector")?.clone())?;
         let stagger = a.get("stagger").map(scalar).transpose()?.unwrap_or(0.) as f32;
@@ -390,7 +389,7 @@ fn children(lines: &[Line]) -> impl Iterator<Item = (&Line, &[Line])> {
 }
 
 impl Module {
-    fn parser<'a>(&'a self, tokens: &'a [String]) -> Parser<'a> {
+    pub(super) fn parser<'a>(&'a self, tokens: &'a [String]) -> Parser<'a> {
         Parser {
             tokens,
             vars: &self.vars,
@@ -428,7 +427,11 @@ impl Module {
             self.spend(1)?;
             let start = self.parts.len();
             if let Some(trace) = &mut self.trace {
-                trace.enter(line, file);
+                if line.tokens[0] == "fn" && !body.is_empty() {
+                    trace.enter_function(line, body, file);
+                } else {
+                    trace.enter(line, file);
+                }
             }
             self.expand(line, body, file, level, scope)
                 .map_err(|e| format!("{loc}: {e}"))?;
@@ -468,14 +471,20 @@ impl Module {
             .into_iter()
             .map(|(k, v)| {
                 let old = self.vars.insert(k.clone(), v);
-                (k, old)
+                let source = self.value_locations.get(&k).cloned();
+                (k, old, source)
             })
             .collect::<Vec<_>>();
         self.block(lines, file, level, scope)?;
         if let Some(trace) = &mut self.trace {
             trace.pop_scope();
         }
-        for (k, v) in saved {
+        for (k, v, source) in saved {
+            if let Some(loc) = source {
+                self.value_locations.insert(k.clone(), loc);
+            } else {
+                self.value_locations.remove(&k);
+            }
             if let Some(v) = v {
                 self.vars.insert(k, v);
             } else {
@@ -508,6 +517,7 @@ impl Module {
         }
         if colon {
             match key {
+                "fn" => self.function(line, body)?,
                 "component" => {
                     let id = p.name()?.to_owned();
                     p.expect("(")?;
@@ -548,8 +558,8 @@ impl Module {
                         }
                         _ => return Err("expected list, string or range after 'in'".into()),
                     };
-                    if rows.len() > MAX_ITEMS {
-                        return Err("loop exceeds 4096 items".into());
+                    if rows.len() > MAX_STEPS {
+                        return Err("expansion budget exceeded (65536 steps)".into());
                     }
                     self.spend(rows.len())?;
                     for (i, row) in rows.into_iter().enumerate() {
@@ -596,6 +606,20 @@ impl Module {
         }
         if !p.eat("=") {
             return self.statement(line, file, level);
+        }
+        // The block predeclared this binding and checked its local uniqueness.
+        // Expression temporaries have no emitted instance, so assigning one
+        // must never reserve or overwrite a public name such as t_0.
+        if scope.depth > 0 && p.peek() != "material" && !p.starts_part() {
+            let value = p.expr(0, 0)?;
+            p.end()?;
+            let local = &line.tokens[0];
+            if value.is_array() || value.is_number() {
+                self.value_locations
+                    .insert(local.clone(), location(file, line.number));
+            }
+            self.vars.insert(local.clone(), value);
+            return Ok(());
         }
         let id = scope.qualify(key);
         if let Some(i) = line
@@ -653,9 +677,6 @@ impl Module {
                     self.parts.push(member);
                 }
                 ids.push(Value::String(name));
-            }
-            if self.parts.len() > MAX_ITEMS {
-                return Err("expanded pattern exceeds 4096 parts".into());
             }
             if !assembly {
                 self.vars.insert(line.tokens[0].clone(), Value::Array(ids));
@@ -739,12 +760,6 @@ impl Module {
             let mut renamed = line.clone();
             renamed.tokens[0] = id.to_owned();
             self.statement(&renamed, file, level)?;
-            if let Some(v) = self.vars.remove(id) {
-                self.vars.insert(line.tokens[0].clone(), v);
-            }
-        }
-        if scope.depth > 0 && self.parts.len() > MAX_ITEMS {
-            return Err("expanded assembly exceeds 4096 parts".into());
         }
         Ok(())
     }

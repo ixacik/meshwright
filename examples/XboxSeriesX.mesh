@@ -1,0 +1,5 @@
+asset XboxSeriesX:
+    segments = 48
+    include "materials/electronics.mesh"
+    include "setup/xbox.mesh"
+    pad = xbox_pad()

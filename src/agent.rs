@@ -2,7 +2,7 @@
 //! a background inspection cannot change the viewer's selected file or LOD.
 use crate::doctor;
 use meshwright::{
-    CompileCache, Result, Scene, Trace, camera::View, parse_for_pick, render, spec::Asset,
+    CompileCache, Result, Scene, Trace, camera::View, parse_for_pick_cached, render, spec::Asset,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -141,7 +141,10 @@ pub fn renders(
 enum Op {
     Reload {
         lod: Option<u8>,
+        #[serde(default)]
+        compact: bool,
     },
+    Feedback(crate::feedback::Options),
     Inspect {
         part: Option<String>,
         group: Option<String>,
@@ -182,6 +185,7 @@ struct Snapshot {
     trace: Trace,
     lod: u8,
     changed: Vec<String>,
+    prior: Option<render::feedback::Revision>,
 }
 impl Snapshot {
     fn query(
@@ -196,6 +200,13 @@ impl Snapshot {
             trace: &self.trace,
         };
         match op {
+            Op::Feedback(opt) => opt.report(
+                &self.asset,
+                &self.scene,
+                self.lod,
+                &render::feedback::Revision::capture(&self.asset, &self.scene),
+                self.prior.as_ref(),
+            ),
             Op::Inspect {
                 part,
                 group,
@@ -270,6 +281,7 @@ impl Snapshot {
 struct Session {
     revision: u64,
     current: Option<Snapshot>,
+    evaluations: meshwright::EvaluationCache,
     cache: CompileCache,
     crossings: meshwright::review::ClearanceCache,
 }
@@ -285,7 +297,7 @@ impl Session {
             ));
         }
         let op: Op = serde_json::from_value(input).map_err(|e| e.to_string())?;
-        let Op::Reload { lod } = op else {
+        let Op::Reload { lod, compact } = op else {
             return self.current.as_ref().ok_or("reload first")?.query(
                 file,
                 op,
@@ -297,7 +309,7 @@ impl Session {
             return Err("expected LOD 0..2".into());
         }
         let source = fs::read_to_string(file).map_err(|e| e.to_string())?;
-        let (asset, trace) = parse_for_pick(&source, Some(file))?;
+        let (asset, trace) = parse_for_pick_cached(&source, Some(file), &mut self.evaluations)?;
         let scene = self.cache.compile(&asset, lod)?;
         let (changed, removed) = if let Some(prev) = &self.current {
             (
@@ -312,7 +324,15 @@ impl Session {
         } else {
             (scene.parts.keys().cloned().collect(), vec![])
         };
-        let report = json!({"ok":true,"lod":lod,"instances":scene.parts.len(),"triangles":scene.triangles,"reused":self.cache.reused(),"changed":changed,"removed":removed});
+        let mut report = json!({"ok":true,"lod":lod,"instances":scene.parts.len(),"triangles":scene.triangles,"reused":self.cache.reused()});
+        if compact {
+            report["cached_expressions"] = json!(self.evaluations.hits());
+            report["changed_count"] = json!(changed.len());
+            report["removed_count"] = json!(removed.len());
+        } else {
+            report["changed"] = json!(changed);
+            report["removed"] = json!(removed);
+        }
         self.revision += 1;
         self.current = Some(Snapshot {
             asset,
@@ -320,6 +340,11 @@ impl Session {
             trace,
             lod,
             changed,
+            prior: self
+                .current
+                .as_ref()
+                .filter(|s| s.lod == lod)
+                .map(|s| render::feedback::Revision::capture(&s.asset, &s.scene)),
         });
         Ok(report)
     }

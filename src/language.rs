@@ -17,6 +17,7 @@ mod finishes;
 mod graphics;
 mod legends;
 pub use eval_cache::EvaluationCache;
+mod functions;
 mod grids;
 mod math;
 pub(crate) mod provenance;
@@ -27,6 +28,7 @@ struct Template {
     value: bool,
     params: Vec<String>,
     body: Vec<String>,
+    locals: Vec<functions::Local>,
 }
 #[derive(Default)]
 struct Module {
@@ -149,12 +151,14 @@ fn lex(text: &str) -> Result<Vec<Line>> {
 #[derive(Clone, Copy)]
 enum Bindings<'a> {
     Named(&'a Args),
+    Locals(&'a Args, &'a Bindings<'a>),
     Positional(&'a [String], &'a [Value]),
 }
 impl<'a> Bindings<'a> {
     fn get(self, key: &str) -> Option<&'a Value> {
         match self {
             Self::Named(m) => m.get(key),
+            Self::Locals(locals, params) => locals.get(key).or_else(|| params.get(key)),
             Self::Positional(names, values) => {
                 names.iter().position(|k| k == key).map(|i| &values[i])
             }
@@ -163,6 +167,11 @@ impl<'a> Bindings<'a> {
     fn owned(self) -> Args {
         match self {
             Self::Named(m) => m.clone(),
+            Self::Locals(locals, params) => {
+                let mut m = params.owned();
+                m.extend(locals.clone());
+                m
+            }
             Self::Positional(names, values) => {
                 names.iter().cloned().zip(values.iter().cloned()).collect()
             }
@@ -208,6 +217,11 @@ impl<'a> Parser<'a> {
                 )
         }
     }
+    fn starts_part(&self) -> bool {
+        identifier(self.peek())
+            && self.tokens.get(1).is_some_and(|s| s == "(")
+            && !self.expression_fn(self.peek())
+    }
     fn peek(&self) -> &str {
         self.tokens.first().map_or("", String::as_str)
     }
@@ -251,6 +265,8 @@ impl<'a> Parser<'a> {
     fn eval_call(&mut self, s: &str, depth: usize) -> Result<Value> {
         Ok(if let Some(function) = self.components.get(s) {
             curves::call(self, s, function, depth)?
+        } else if s == "parametric" {
+            math::parametric(self)?
         } else if matches!(s, "legend_grid" | "legend_uv") {
             legends::parse(self, s, depth)?
         } else if s == "fair_network" {
@@ -529,6 +545,18 @@ impl<'a> Parser<'a> {
                 components: self.components,
             };
             sub.part(depth + 1)?
+        } else if kind == "parametric" {
+            let args = if self.bindings.is_none() && self.functions.live.is_some() {
+                self.cached_call(kind, 0)?
+            } else {
+                math::parametric(self)?
+            };
+            let mut obj = Args::new();
+            obj.insert(
+                "form".into(),
+                Value::Object(Map::from_iter([("profile_loft".into(), args)])),
+            );
+            obj
         } else {
             let keys: &[&str] = match kind {
                 "surface" => &[
@@ -589,7 +617,7 @@ impl<'a> Parser<'a> {
                     "reverse",
                     "auto_bevel",
                 ],
-                "profile_loft" => &["sections", "smooth"],
+                "profile_loft" => &["sections", "smooth", "lod_error"],
                 "profile_sweep" => &["path", "sections", "twist", "up", "smooth"],
                 "blend" => &["parts", "radius", "resolution", "operation"],
                 "sdf" => &["balls", "radius", "resolution", "operation"],
@@ -668,7 +696,22 @@ impl<'a> Parser<'a> {
                     continue;
                 }
                 "pivot" => ("_pivot", self.xyz()?),
-                "follow" => (method, self.follow_args()?),
+                "follow" => {
+                    let mut args = self.args(&[
+                        "path", "at", "up", "orient", "z", "offset", "reverse", "region",
+                    ])?;
+                    if args.get("path").is_some_and(Value::is_string) {
+                        let edge = args.remove("path").unwrap();
+                        args.insert("edge".into(), edge);
+                        part.entry("modifiers")
+                            .or_insert(json!([]))
+                            .as_array_mut()
+                            .unwrap()
+                            .push(json!({"follow_edge":args}));
+                        continue;
+                    }
+                    (method, Value::Object(args))
+                }
                 "hinge" => (method, Value::Object(self.hinge_args()?)),
                 "rotate" | "offset" => (method, self.xyz()?),
                 "radial" => (
@@ -1010,7 +1053,7 @@ impl<'a> Parser<'a> {
                     continue;
                 }
                 "dish" | "sculpt" | "subdivide" | "refine" | "bend" | "twist" | "flare"
-                | "taper" | "conform" => {
+                | "taper" | "conform" | "drape" | "wrap" | "follow_edge" => {
                     let fields: &[&str] = match method {
                         "subdivide" => &["levels", "crease"],
                         "refine" => &["levels"],
@@ -1019,7 +1062,26 @@ impl<'a> Parser<'a> {
                         "bend" => &["angle", "axis", "region", "falloff", "pivot"],
                         "twist" => &["angle", "axis", "region", "falloff"],
                         "taper" | "flare" => &["amount", "axis", "region", "falloff"],
-                        _ => &["target", "offset", "direction", "strength"],
+                        "wrap" => &["target", "angle", "offset", "phase", "height"],
+                        "follow_edge" => &["edge", "offset", "up", "reverse", "region"],
+                        "drape" => &[
+                            "target",
+                            "span",
+                            "sag",
+                            "offset",
+                            "direction",
+                            "strength",
+                            "smooth",
+                            "clearance",
+                        ],
+                        _ => &[
+                            "target",
+                            "offset",
+                            "direction",
+                            "strength",
+                            "smooth",
+                            "clearance",
+                        ],
                     };
                     let args = self.args(fields)?;
                     part.entry("modifiers")
@@ -1184,6 +1246,7 @@ impl Module {
                         value: key == "fn",
                         params,
                         body: p.tokens.to_vec(),
+                        locals: vec![],
                     },
                 );
             }
@@ -1254,6 +1317,20 @@ impl Module {
                         "exposed_color",
                         "exposed_roughness",
                         "exposed_metallic",
+                        "macro_noise",
+                        "macro_scale",
+                        "instance_hue",
+                        "instance_value",
+                        "instance_phase",
+                        "oxidation_exposure",
+                        "oxidation_tint",
+                        "runoff_direction",
+                        "stochastic_tile",
+                        "exposure",
+                        "runoff",
+                        "runoff_from",
+                        "runoff_tint",
+                        "runoff_length",
                     ])?;
                     let mut masks = Vec::new();
                     while p.eat(".") {
@@ -1337,11 +1414,17 @@ impl Module {
                         resolve(&mut mat, dir)
                     }
                     self.materials.insert(id.into(), mat);
-                } else if identifier(p.peek())
-                    && p.tokens.get(1).is_some_and(|s| s == "(")
-                    && !p.expression_fn(p.peek())
-                {
+                } else if p.starts_part() {
                     let mut a = p.part(0)?;
+                    if let Some(trace) = &mut self.trace
+                        && let Some(data) = self
+                            .functions
+                            .surface
+                            .as_ref()
+                            .and_then(std::cell::RefCell::take)
+                    {
+                        trace.surfaces.insert(id.to_owned(), data);
+                    }
                     composition::lower_pivot(&mut a)?;
                     let base = a.get("material").cloned().unwrap_or(Value::Null);
                     if let Some(rows) = a.get_mut("pockets").and_then(Value::as_array_mut) {

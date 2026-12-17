@@ -1,17 +1,20 @@
 # The media unit is viewed from the bed, facing +Z. The window is to its left.
-av_enamel = material("#eeece7",0.39,grain=0.038,normal_scale=0.15,tile=[68mm,68mm])
-av_edge = material("#d4d1cb",0.48)
-av_recess = material("#a49f97",0.71)
-av_coating = material("#141619",0.34,0.22,grain=0.04,normal_scale=0.13,tile=[28mm,28mm])
+# Keep the cabinet lacquer and TV glass separate from the fan and electronics.
+# Regenerate the lacquer, purifier, paint and paper maps with finishes.py.
+av_enamel = material("#eeece7",.185,clearcoat=.36,clearcoat_roughness=.14,
+    normal_map="lacquer_n.png",roughness_map="lacquer_r.png",tile=[360mm,360mm])
+av_edge = material("#d4d1cb",.58)
+av_recess = material("#a49f97",.93)
+av_coating = material("#141619",matte_hardware,.08,grain=0.04,normal_scale=0.13,tile=[28mm,28mm])
 av_panel = material("#0d1116",0.113,0.18,clearcoat=0.48,clearcoat_roughness=0.071)
-av_standby = material("#930815",0.2,emissive="#c8040c")
-av_foil = material("#cdccbf",0.24,0.83)
-av_warm = material("#f4f0e5",0.46)
-av_bronze = material("#c8a07b",0.36,0.51)
-av_paper = material("#fff6e2",0.83,emissive="#fbd292",grain=0.08,tile=[0.06,0.06],double_sided=true)
-av_paper_core = material("#fff5d6",0.78,emissive="#fff0ba",grain=0.07,tile=[0.06,0.06],double_sided=true)
-av_bamboo = material("#c3b294",0.56,emissive="#bc925f")
-av_led = material("#ffeedc",0.24,emissive="#fffae5")
+av_standby = material("#930815",.32)
+av_foil = material("#cdccbf",.33,.8)
+av_warm = material("#f4f0e5",matte_surface)
+av_bronze = material("#c8a07b",.37,.62)
+av_paper = material("#fff6e2",0.83,emissive="#ffb96a",emissive_map="rice_paper.png",tile=[.191,.171],double_sided=true)
+av_paper_core = material("#fff5d6",0.78,emissive="#ffc47c",emissive_map="rice_paper.png",tile=[.191,.171],double_sided=true)
+av_bamboo = material("#c3b294",.62,emissive="#aa6e38")
+av_led = material("#ffeedc",.43,emissive="#ffce94")
 
 # Handleless side cupboards and central drawer bank. Kerfs below the top
 # and each drawer expose an inclined pull and set-back rail.
@@ -38,11 +41,11 @@ for av_x in [862mm,2168mm]:
 # Television. Ebony glass, thin satin edge, molded housing and splayed split feet.
 av_bezel = box(1112mm,642mm,20mm,3.8mm).offset(1515mm,837mm,2670mm).material(av_coating)
 av_screen = box(1094mm,615.4mm,2.1mm,0.55mm).offset(1515mm,855.6mm,2659mm).material(av_panel)
-av_sill = box(1108mm,17mm,12mm,1.1mm).offset(1515mm,836mm,2663mm).material(bezel)
-av_sensor = box(42mm,6mm,16mm,1.2mm).offset(1515mm,831mm,2665mm).material(ink)
+av_sill = box(1108mm,17mm,12mm,1.1mm).offset(1515mm,836mm,2663mm).material(matte_bezel)
+av_sensor = box(42mm,6mm,16mm,1.2mm).offset(1515mm,831mm,2665mm).material(matte_ink)
 av_diode = cylinder(1.05mm,0.85mm,0.24mm).rotate(x=-90).offset(1515mm,834mm,2657mm).material(av_standby)
 av_housing = loft([[0,1091mm,624mm,12mm],[7mm,1035mm,553mm,25mm],[24mm,918mm,412mm,48mm],
-    [46mm,810mm,339mm,53mm],[52mm,732mm,311mm,46mm]],smooth=true).rotate(x=90).offset(1515mm,1158mm,2679mm).material(ink)
+    [46mm,810mm,339mm,53mm],[52mm,732mm,311mm,46mm]],smooth=true).rotate(x=90).offset(1515mm,1158mm,2679mm).material(matte_ink)
 av_io = box(755mm,158mm,61mm,8mm).offset(1515mm,853mm,2715mm).material(av_coating)
 for av_s in [-1,1]:
     av_sink = box(219mm,3mm,59mm,0.8mm).offset(1515mm+av_s*323mm,837mm,2700mm).material(gap)
@@ -52,12 +55,12 @@ for av_s in [-1,1]:
         av_splay = profile_sweep([[1515mm+av_s*385mm,834mm,2690mm],[1515mm+av_s*395mm,815mm,2690mm+av_j*28mm],
                 [1515mm+av_s*421mm,795mm,2690mm+av_j*80mm],[1515mm+av_s*446mm,787mm,2690mm+av_j*131mm]],
             [[0,[28mm,25mm,4mm]],[0.44,[21mm,20mm,3mm]],[1,[14mm,11mm,2mm]]],up=[1,0,0]).material(av_coating)
-        av_pad = box(16mm,5mm,20mm,1.5mm).offset(1515mm+av_s*444mm,780mm,2690mm+av_j*127mm).material(seal_rubber)
-av_hdmi = sweep([[1390mm,923mm,2738mm],[1340mm,843mm,2804mm],[1212mm,785mm,2855mm],[1018mm,783.4mm,2855mm],[954mm,798mm,2810mm]],3.2mm,36mm).material(ink)
+        av_pad = box(16mm,5mm,20mm,1.5mm).offset(1515mm+av_s*444mm,780mm,2690mm+av_j*127mm).material(matte_rubber)
+av_hdmi = sweep([[1390mm,923mm,2738mm],[1340mm,843mm,2804mm],[1212mm,785mm,2855mm],[1018mm,783.4mm,2855mm],[954mm,798mm,2810mm]],3.2mm,36mm).material(matte_ink)
 
 # Warm floor lantern. Paper sections swell between the thin wire hoops.
 component av_lantern():
-    av_base_rubber = cylinder(89mm,6mm,1.3mm).material(seal_rubber)
+    av_base_rubber = cylinder(89mm,6mm,1.3mm).material(matte_rubber)
     av_base_metal = revolve([[91mm,5mm],[93mm,7mm],[93mm,16mm],[91mm,20mm],[84mm,21mm],[32mm,23mm],[12mm,27mm]],smooth=true).material(nickel)
     av_pole = cylinder(8mm,687mm,1mm).offset(y=26mm).material(nickel)
     av_center = cylinder(17mm,44mm,2mm).offset(y=685mm).material(av_warm)
@@ -73,15 +76,15 @@ component av_lantern():
     av_seam = cylinder(1.4mm,1003mm).offset(0,200mm,118mm).material(av_bamboo)
 av_floor = av_lantern().offset(218mm,0,2745mm)
 av_lamp_cable = sweep([[270mm,9mm,2704mm],[326mm,3mm,2659mm],[375mm,2.3mm,2675mm],[408mm,2.3mm,2788mm],
-    [381mm,2.3mm,2869mm],[419mm,2.3mm,2906mm],[643mm,2.3mm,2908mm],[683mm,44mm,2909mm]],2.2mm,24mm).material(ink)
-av_dimmer = cylinder(24mm,12mm,3mm).offset(392mm,0,2735mm).material(ink)
+    [381mm,2.3mm,2869mm],[419mm,2.3mm,2906mm],[544mm,2.3mm,2908mm],[606mm,2.3mm,2943mm],[650mm,6mm,2945mm],[683mm,44mm,2909mm]],2.2mm,24mm).material(matte_ink)
+av_dimmer = cylinder(24mm,12mm,3mm).offset(392mm,0,2735mm).material(matte_ink)
 av_dimmer_knob = cylinder(16mm,5mm,1.5mm).offset(392mm,12mm,2735mm).material(av_coating)
 
 # Four-footed pedestal fan with a pressed enamel cage, five pitched blades,
 # rear motor bell and oscillation pin. The rotor axis is local +Y.
-av_wire = material("#d4d0c1",0.31,0.28)
-av_blade = material("#c8c8bf",0.28,transmission=0.28,ior=1.48,thickness=2mm)
-av_abs = material("#dcdacf",0.39,grain=0.035,tile=[45mm,45mm])
+av_wire = material("#d4d0c1",.46,.15)
+av_blade = material("#c8c8bf",.35,transmission=0.28,ior=1.48,thickness=2mm)
+av_abs = material("#dcdacf",.53,grain=0.035,tile=[45mm,45mm])
 fn av_section(w) = rounded_rect(w,w,0.36*w,steps=1)
 component av_rotor():
     av_ring = ring(193mm,199mm,12mm,1.9mm).offset(y=-6mm).material(av_abs)
@@ -90,7 +93,7 @@ component av_rotor():
     av_grille_inner = ring(107mm,109mm,2mm,0.8mm).offset(y=55mm).material(av_wire)
     av_ring_rear = ring(148mm,150mm,2.4mm,0.96mm).offset(y=-42mm).material(av_wire)
     av_crest = revolve([[43mm,55mm],[45mm,58mm],[43mm,64mm],[28mm,67mm],[9mm,68mm]],smooth=true).material(av_abs)
-    av_medallion = cylinder(29mm,2mm,0.9mm).offset(y=66.5mm).material(av_enamel)
+    av_medallion = cylinder(29mm,2mm,0.9mm).offset(y=66.5mm).material(av_abs)
     av_center_seam = ring(30mm,31mm,1.35mm,0.39mm).offset(y=66mm).material(av_foil)
     av_guard = profile_sweep([[41mm,59mm,0],[106mm,55mm,4mm],[156mm,42mm,6mm],[190mm,21mm,2mm],[196mm,4mm,0]],
         [[0,av_section(1.55mm)],[1,av_section(1.65mm)]],up=[0,0,1]).attach(av_drive.origin).offset(y=60mm).radial(72,0.07mm).material(av_wire)
@@ -98,8 +101,8 @@ component av_rotor():
         [[0,av_section(1.65mm)],[1,av_section(1.65mm)]],up=[0,0,1]).attach(av_drive.origin).offset(y=60mm).radial(48,0.07mm).material(av_wire)
     av_blades = profile_sweep([[24mm,0,0],[84mm,0,7mm],[147mm,0,29mm],[169mm,0,43mm]],
         [[0,[35mm,3mm]],[0.2,[65mm,4mm]],[0.69,[85mm,3mm]],[0.87,[62mm,2mm]],[1,[10mm,1.5mm]]],
-        up=[0,0.50,1],twist=-20deg).attach(av_drive.origin).offset(y=60mm).radial(5,0.07mm).material(av_blade)
-    av_hub = revolve([[32mm,-31mm],[36mm,-23mm],[39mm,7mm],[38mm,19mm],[29mm,34mm],[8mm,39mm]],smooth=true).material(av_abs)
+        up=[0,0.50,1],twist=-20deg).attach(av_hub.origin).radial(5,0.07mm).material(av_blade)
+    av_hub = revolve([[32mm,-31mm],[36mm,-23mm],[39mm,7mm],[38mm,19mm],[29mm,34mm],[8mm,39mm]],smooth=true).material(av_abs).spin(12)
     av_drive = cylinder(8mm,34mm,0.7mm).offset(y=-60mm).material(nickel)
     av_lock = cylinder(59mm,13mm,2mm).offset(y=-63mm).material(av_abs)
     av_motor = revolve([[34mm,-174mm],[58mm,-169mm],[66mm,-152mm],[67mm,-121mm],[68mm,-84mm],[66mm,-64mm],[64mm,-49mm]],smooth=true).material(av_abs)
@@ -114,7 +117,7 @@ component av_rotor():
 component av_leg():
     av_foot = box(287mm,28mm,39mm,4mm).offset(139mm,7mm,0).material(av_abs)
     av_insert = box(13mm,19mm,34mm,3mm).offset(280mm,3mm,0).material(av_edge)
-    av_glide = cylinder(13mm,9mm,1.8mm).offset(264mm,0,0).material(seal_rubber)
+    av_glide = cylinder(13mm,9mm,1.8mm).offset(264mm,0,0).material(matte_rubber)
 component av_pedestal():
     for av_t in range(0,360,90):
         av_row = av_leg().rotate(y=av_t-18)
@@ -126,44 +129,25 @@ component av_pedestal():
     av_switch_body = loft([[709mm,30mm,26mm,11mm],[738mm,48mm,35mm,15mm],[847mm,63mm,47mm,20mm],[904mm,49mm,39mm,17mm],[929mm,38mm,35mm,15mm]],smooth=true).material(av_abs)
     av_plate = box(33mm,103mm,5mm,2mm).offset(0,773mm,-22mm).material(av_edge)
     for av_i in range(4):
-        av_button = box(23mm,14mm,9mm,3mm).offset(0,784mm+22mm*av_i,-27mm).material(av_enamel)
+        av_button = box(23mm,14mm,9mm,3mm).offset(0,784mm+22mm*av_i,-27mm).material(av_abs)
     av_tilt = cylinder(16mm,52mm).offset(y=913mm).material(av_abs)
     av_basket = av_rotor().rotate(y=-11,z=90).offset(-93mm,1042mm,-18mm)
-av_fan = av_pedestal().offset(289mm,0,2300mm)
-av_fan_lead = sweep([[290mm,757mm,2316mm],[315mm,622mm,2331mm],[323mm,309mm,2338mm],
-    [287mm,34mm,2348mm],[329mm,2mm,2396mm],[475mm,2mm,2470mm],[573mm,2mm,2560mm],
-    [503mm,2mm,2619mm],[456mm,2mm,2592mm],[506mm,2mm,2566mm],[604mm,2mm,2630mm],
-    [620mm,45mm,2897mm],[667mm,28mm,2910mm]],1.95mm,21mm).material(av_edge)
+# Turn the feet diagonally to tuck the stand beside the shade. Take the
+# lead between the rear feet, then along the skirting behind the lamp.
+av_fan = av_pedestal().rotate(y=-27).offset(-92mm,0,2700mm)
+av_fan_lead = sweep([[-99mm,757mm,2715mm],[-87mm,622mm,2740mm],[-80mm,309mm,2756mm],
+    [-106mm,34mm,2759mm],[-104mm,2mm,2806mm],[-80mm,2mm,2916mm],[22mm,2mm,2934mm],
+    [167mm,2mm,2901mm],[279mm,2mm,2925mm],[473mm,2mm,2933mm],[590mm,2mm,2951mm],
+    [704mm,2mm,2951mm],[738mm,12mm,2933mm],[743mm,28mm,2910mm]],1.95mm,21mm).material(av_edge)
 
 # Window end. Adjustable reading light, bent arm and an open storage tray.
 av_lemon = material("#e1c069",0.7)
-av_blue = material("#8fafe5",0.61,grain=0.07,tile=[0.06,0.06])
-av_rose = material("#de9082",0.38,0.07)
+av_blue = material("#8fafe5",0.61,emissive_map="rice_paper.png",tile=[.191,.171])
+av_rose = material("#de9082",.51)
 av_terracotta = material("#a45c4d",0.7)
 av_stock = material("#f9f8ee",0.73,grain=0.05,tile=[0.02,0.02])
-av_light_base = cylinder(66mm,11mm,3mm).offset(2262mm,780mm,2855mm).material(ink)
-av_socket = cylinder(13mm,44mm,2mm).offset(2262mm,788mm,2855mm).material(av_coating)
-av_arm = sweep([[2262mm,828mm,2855mm],[2250mm,974mm,2806mm],[2248mm,1227mm,2740mm],[2313mm,1396mm,2636mm]],6mm,41mm).material(av_coating)
-av_break = cylinder(9mm,28mm,1.3mm).offset(2250mm,955mm,2812mm).rotate(x=-16).material(nickel)
-av_swivel = cylinder(14mm,35mm,1mm).rotate(z=-90).offset(2296mm,1393mm,2638mm).material(ink)
-av_light = revolve([[52mm,0],[53mm,3mm],[51mm,10mm],[36mm,81mm],[26mm,99mm],
-    [15mm,101mm],[11mm,105mm]],smooth=true).offset(2335mm,1327mm,2590mm).rotate(x=23,z=18).material(av_coating)
-av_bead = ring(50mm,53.2mm,4mm,0.8mm).attach(av_light.origin).offset(y=-1mm).material(ink)
-av_bulb = cylinder(49mm,2.1mm,0.9mm).attach(av_light.origin).offset(y=-1.9mm).material(av_led)
-av_switch = cylinder(7mm,9mm,1mm).attach(av_light.top).material(av_edge)
-av_tether = sweep([[2260mm,785mm,2853mm],[2197mm,784mm,2883mm],[2164mm,783mm,2846mm],
-    [1973mm,782mm,2860mm],[1843mm,787mm,2913mm],[1689mm,886mm,2744mm]],2mm,23mm).material(ink)
-av_tray = plate([258mm,231mm,20mm],91mm,cuts=[[[0,0],[250mm,223mm,16mm],86mm,1mm]],bevel=1.2mm)
-    .offset(2251mm,780mm,2654mm).material(av_warm)
-av_handle = box(61mm,15mm,0.8mm).fillet(plan=0.3mm,top=0.2mm,bottom=0.2mm).offset(2251mm,840mm,2538.4mm).material(av_recess)
-av_folder_rear = box(225mm,224mm,14mm,2mm).offset(2253mm,788.45mm,2720mm).rotate(x=7,z=1.5).material(av_coating)
-av_folder_middle = box(181mm,218mm,9mm,1.4mm).offset(2264mm,791.9mm,2663mm).rotate(x=18,z=4).material(av_rose)
-av_folder_sunny = box(155mm,183mm,8mm,1mm).offset(2282mm,791mm,2641mm).rotate(x=22,z=-4).material(av_lemon)
-for av_i,av_y in enumerate([789.35,787.9,786.46,785.06,786.43,787.92]):
-    av_sheet = box(178mm,186mm+av_i*3mm,0.6mm).offset(2251mm,av_y*1mm,2599mm+av_i*4mm)
-        .rotate(x=18+av_i,z=av_i-3).material(av_stock)
-av_front_folder = box(197mm,195mm,3mm,1mm).offset(2251mm,788.6mm,2572mm).rotate(x=25,z=2).material(av_blue)
-av_tab = box(61mm,12mm,0.9mm).offset(43mm,161mm,-1.7mm).attach(av_front_folder.origin).material(av_stock)
+include "lamp.mesh"
+include "books.mesh"
 
 # Hanging charm and cord looped over the right-hand corner.
 av_tie = profile_sweep([[965mm,1440mm,2678mm],[957mm,1486mm,2675mm],[967mm,1489mm,2657mm],
@@ -174,40 +158,22 @@ av_charm = ellipsoid([34mm,35mm,23mm]).offset(997mm,1199mm,2635mm).material(av_l
 av_flange = revolve([[48mm,0],[49mm,3mm],[47mm,6mm],[26mm,9mm],[23mm,17mm],[18mm,21mm]],smooth=true)
     .offset(998mm,1257mm,2634mm).rotate(z=-4).material(av_terracotta)
 for av_x in [986mm,1009mm]:
-    av_eye = ellipsoid([2.4mm,2.8mm,2.1mm]).offset(av_x,1235mm,2613.2mm).material(bezel)
+    av_eye = ellipsoid([2.4mm,2.8mm,2.1mm]).offset(av_x,1235mm,2613.2mm).material(matte_bezel)
 av_face = ellipsoid([6.7mm,4mm,4mm]).offset(997mm,1225mm,2612mm).material(av_rose)
 
-# Black cylindrical appliance. Fine ribbing, top vent plate and lid control.
-av_casing = material("#222328",0.46,0.09,grain=0.047,tile=[35mm,35mm])
-av_appliance = revolve([[87mm,0],[94mm,4mm],[97mm,18mm],[97mm,218mm],[95mm,277mm],[94mm,286mm]],
-    smooth=true).offset(771mm,780mm,2666mm).material(av_casing)
-av_fine_flute = cylinder(1.05mm,269mm,0.35mm,sides=8).attach(av_appliance.origin)
-    .offset(y=10mm).radial(96,96.4mm).material(av_coating).detail()
-av_joint = ring(93mm,97.3mm,4mm,1mm).attach(av_appliance.top).offset(y=-2mm).material(ink)
-av_lid = cylinder(99mm,18mm,3mm).attach(av_appliance.top).material(av_coating)
-av_lip_appliance = ring(88mm,95mm,3mm,0.9mm).attach(av_lid.top).material(av_casing)
-av_vent = cylinder(88mm,2mm,0.6mm).attach(av_lid.top).material(ink).perforate(2.4mm,pitch=4mm,inset=6mm,representation="baked")
-av_control = box(59mm,13mm,33mm,4mm).attach(av_lid.top).offset(8mm,1mm,69mm).rotate(x=-13).material(bezel)
-av_button_row = cylinder(3mm,1mm,0.4mm).attach(av_control.top).offset(-16mm,0,0).material(nickel).array(3,[16mm,0,0])
-av_badge = box(36mm,7mm,3mm,1mm).offset(771mm,1001mm,2569mm).material(av_coating)
-av_indicator = box(12mm,1mm,1mm,0.4mm).offset(771mm,1004mm,2567.4mm).material(av_foil)
-av_cord = sweep([[766mm,802mm,2761mm],[774mm,790mm,2869mm],[903mm,784mm,2918mm],
-    [1462mm,783mm,2826mm],[1792mm,795mm,2800mm],[1809mm,910mm,2745mm]],2.2mm,31mm).material(ink)
+# Devices share their source and spacing with the close-up review.
+include "devices.mesh"
+av_ph_sleep = material("#232327",.16)
+av_set = av_devices_with_panel(av_ph_sleep).offset(1000mm,780mm,2600mm)
 
-# Folded folio, dock with two small remotes, and streaming box.
-av_stream = box(153mm,39mm,123mm).fillet(plan=18mm,top=5mm,bottom=3mm).offset(880mm,780mm,2797mm).material(ink)
-av_led_pin = cylinder(1.1mm,0.9mm).rotate(x=-90).offset(837mm,803mm,2735.6mm).material(av_edge)
-av_folio_mat = material("#16161e",0.58,grain=0.06,tile=[23mm,23mm])
-component av_folio():
-    av_shell = box(206mm,138mm,8mm,3mm).rotate(x=16).offset(0,1.1mm,0).material(av_folio_mat)
-    av_gutter = box(201mm,1mm,0.8mm).attach(av_shell.origin).offset(0,43mm,-4.1mm).material(gap).array(2,[0,45mm,0])
-    av_foldback = box(205mm,145mm,4mm,1.8mm).rotate(x=-23).offset(0,1mm,94mm).material(av_folio_mat)
-    av_spine = cylinder(4mm,201mm,0.9mm).offset(-100.5mm,133mm,38mm).rotate(z=-90).material(av_folio_mat)
-    av_base = box(205mm,3mm,96mm,1mm).offset(0,0,47mm).material(av_folio_mat)
-av_book = av_folio().offset(1222mm,780mm,2483mm).rotate(y=-13)
-av_dock = box(101mm,12mm,80mm,4mm).offset(930mm,780mm,2515mm).material(ink)
-av_docktop = cylinder(31mm,5mm,1mm).offset(930mm,792mm,2512mm).material(gap)
-for av_x in [910mm,950mm]:
-    av_remote = box(33mm,83mm,16mm,6.8mm).offset(av_x,792mm,2510mm).rotate(x=12).material(av_coating)
-    av_roller = ring(8mm,14mm,1.2mm,0.4mm).attach(av_remote.origin).rotate(x=-90).offset(0,63mm,-7.9mm).material(nickel)
-    av_dot = cylinder(3mm,1.1mm,0.35mm).attach(av_remote.origin).rotate(x=-90).offset(-7mm,28mm,-7.9mm).material(av_edge).grid(2,2,[14mm,12mm,0])
+# Allow room for the larger purifier behind the charger.
+av_stream = box(153mm,39mm,123mm).fillet(plan=18mm,top=5mm,bottom=3mm).offset(920mm,780mm,2824mm).material(matte_ink)
+av_led_pin = cylinder(1.1mm,0.9mm).rotate(x=-90).offset(877mm,803mm,2762.6mm).material(av_edge)
+av_cord = sweep([[772mm,796mm,2799.8mm],[772mm,796mm,2820mm],[772mm,783mm,2869mm],[903mm,783mm,2918mm],
+    [1462mm,783mm,2826mm],[1792mm,795mm,2800mm],[1809mm,910mm,2745mm]],2.2mm,31mm).material(matte_ink)
+
+# USB-C plug exits the rear edge of the SQ312 below the folding arm.
+av_usb_plug = plate([10.8mm,5.25mm,2.5mm],14.15mm,bevel=.47mm,auto_bevel=true).rotate(x=90).offset(936mm,783mm,2549.15mm).material(av_warm)
+av_usb_boot = cylinder(2.28mm,6mm,.48mm).rotate(x=90).offset(936mm,783mm,2563.3mm).material(av_warm)
+av_usb_lead = sweep([[936mm,783mm,2569mm],[936mm,782mm,2614mm],[954mm,782mm,2688mm],
+    [1021mm,782mm,2763mm],[1033mm,782mm,2810mm],[1044mm,794mm,2857mm],[1100mm,792mm,2862mm],[1170mm,801mm,2826mm],[1220mm,899mm,2743mm]],1.65mm,28mm).material(av_warm)

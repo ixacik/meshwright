@@ -1,5 +1,6 @@
 //! Prepare a single set of images and factors for both glTF and CPU shading.
 mod layers;
+pub(crate) mod spatial;
 pub(crate) mod weather;
 use crate::{
     Result,

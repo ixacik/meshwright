@@ -7,6 +7,23 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub fn parse_for_pick(input: &str, path: Option<&Path>) -> Result<(Asset, Trace)> {
+    traced(input, path, None)
+}
+
+/// Retain pure numerical results and their original function samples between agent reloads.
+pub fn parse_for_pick_cached(
+    input: &str,
+    path: Option<&Path>,
+    cache: &mut super::EvaluationCache,
+) -> Result<(Asset, Trace)> {
+    traced(input, path, Some(cache))
+}
+
+fn traced(
+    input: &str,
+    path: Option<&Path>,
+    cache: Option<&mut super::EvaluationCache>,
+) -> Result<(Asset, Trace)> {
     if input.trim_start().starts_with('{') {
         return Ok((super::parse(input, path)?, Trace::default()));
     }
@@ -14,13 +31,24 @@ pub fn parse_for_pick(input: &str, path: Option<&Path>) -> Result<(Asset, Trace)
         trace: Some(Trace::default()),
         ..Module::default()
     };
+    m.functions.surface = Some(Default::default());
+    if let Some(c) = cache.as_deref() {
+        m.functions.live = Some(super::eval_cache::Pass {
+            previous: c.snapshot(),
+            ..Default::default()
+        });
+    }
     let name = m.read(input, path, 0).map_err(|e| format!("E010 {e}"))?;
+    if let (Some(c), Some(pass)) = (cache, m.functions.live.take()) {
+        *c = pass.next.into_inner();
+    }
     let trace = m.trace.take().unwrap();
     Ok((m.into_asset(name), trace))
 }
 
 #[derive(Default)]
 pub struct Trace {
+    pub(super) surfaces: BTreeMap<String, Samples>,
     stack: Vec<usize>,
     scopes: Vec<Value>,
     bindings: BTreeMap<String, Vec<Value>>,
@@ -151,6 +179,33 @@ impl Trace {
     pub(super) fn pop_scope(&mut self) {
         self.scopes.pop();
     }
+    // A block is one lexical dependency node. Keep only the right-hand
+    // expressions and skip reads of previously assigned locals, even if a
+    // global with that name also exists.
+    pub(super) fn enter_function(&mut self, line: &Line, body: &[Line], file: Option<&Path>) {
+        let mut span = line.clone();
+        let mut locals = BTreeSet::new();
+        for stmt in body {
+            let tokens = &stmt.tokens;
+            let returning = tokens[0] == "return";
+            let begin = if returning {
+                1
+            } else {
+                tokens.iter().position(|t| t == "=").map_or(0, |i| i + 1)
+            };
+            for (i, t) in tokens.iter().enumerate().skip(begin) {
+                if !locals.contains(t) || tokens.get(i + 1).is_some_and(|s| s == "(") {
+                    span.tokens.push(t.clone());
+                }
+            }
+            if !returning {
+                locals.insert(tokens[0].clone());
+            }
+            span.end_line = stmt.end_line;
+        }
+        self.enter(&span, file);
+    }
+
     pub(super) fn enter(&mut self, line: &Line, file: Option<&Path>) {
         let key = format!(
             "{}:{}",
@@ -218,6 +273,11 @@ impl Trace {
         .find_map(|s| self.owners.get_key_value(s.split('[').next().unwrap())) else {
             return;
         };
+        if let Some(surface) = self.surfaces.get(owner)
+            && let Some(info) = surface.locate(p, pick)
+        {
+            pick["design"]["parametric"] = info;
+        }
         let region = pick["design"]["region"]
             .as_str()
             .or_else(|| pick["design"]["return_edge"].as_str());
@@ -292,5 +352,58 @@ impl Trace {
             pick["design"]["bindings"] = json!(scopes);
         }
         pick["design"]["authored"] = json!({"path":owners,"functions":functions,"controls":controls,"tables":tables,"truncated":truncated});
+    }
+}
+
+// Retain coordinates only for picks. Match surviving source points directly
+// so row reduction and winding normalization preserve the exact function
+// arguments. Cap triangles and displaced points have no unique source map.
+#[derive(Clone)]
+pub(super) struct Samples {
+    pub function: String,
+    pub u: Vec<f64>,
+    pub v: Vec<f64>,
+    pub points: Vec<glam::Vec3>,
+}
+
+impl Samples {
+    fn locate(&self, part: &crate::Instance, pick: &Value) -> Option<Value> {
+        let triangle = pick["triangle"].as_u64()? as usize;
+        let xyz = part
+            .mesh
+            .triangles
+            .get(triangle)?
+            .map(|i| part.mesh.points[i]);
+        if xyz[0].y == xyz[1].y && xyz[0].y == xyz[2].y {
+            return None;
+        }
+        let width = self.u.len() - 1;
+        let mut corners = [[0.; 2]; 3];
+        let mut columns = [0; 3];
+        for (i, p) in xyz.iter().enumerate() {
+            let j = self.points.iter().position(|q| q == p)?;
+            columns[i] = j % width;
+            corners[i] = [self.u[j % width], self.v[j / width]];
+        }
+        if columns.contains(&0) && columns.iter().any(|&i| i > width / 2) {
+            for (p, col) in corners.iter_mut().zip(columns) {
+                if col == 0 {
+                    p[0] = self.u[width];
+                }
+            }
+        }
+        let mut info = json!({"function":self.function,"vertices":corners});
+        if let Ok(position) = serde_json::from_value::<glam::Vec3>(pick["position"].clone()) {
+            let [a, b, c] = xyz.map(|p| part.frame.point(p).as_dvec3());
+            let n = (b - a).cross(c - a);
+            let d = position.as_dvec3() - a;
+            let x = n.dot(d.cross(c - a)) / n.length_squared();
+            let y = n.dot((b - a).cross(d)) / n.length_squared();
+            if x.is_finite() && y.is_finite() {
+                let [a, b, c] = corners.map(glam::DVec2::from_array);
+                info["interpolated"] = json!(a + (b - a) * x + (c - a) * y);
+            }
+        }
+        Some(info)
     }
 }

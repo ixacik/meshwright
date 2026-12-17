@@ -939,8 +939,8 @@ pub(crate) fn allocation(
             }
         }
         for op in &p.modifiers {
-            if let crate::modifiers::Modifier::Conform { target, .. } = op {
-                protect(target)
+            for id in op.dependencies() {
+                protect(id)
             }
         }
         // Preserve the contour resolution used by the clearance audit.

@@ -66,6 +66,8 @@ pub(crate) struct PocketFrame {
 /// Topological vertices are shared even where UVs or shading normals split.
 #[derive(Default, Clone)]
 pub struct Mesh {
+    // Constant vertex colour. Remains unset on the shared validation mesh.
+    pub(crate) instance_tint: Option<Vec3>,
     pub(crate) modifier_resolution: Option<(usize, usize)>,
     pub deformation: Vec<serde_json::Value>,
     pub(crate) pockets: std::collections::BTreeMap<String, PocketFrame>,

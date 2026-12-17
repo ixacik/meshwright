@@ -1,0 +1,99 @@
+# The deck is rolled to the right, with a tighter return into the thumb scoop.
+# Transverse stations run from the charging port to the heel. Each row gives
+# left and right wall positions, crest height, thumb extension and right drop.
+mousecoat = material("#29292c",.85,finish="molded",grain=0.045,tile=[14mm,14mm],normal_scale=0.17)
+m6_key = material("#2c2c2f",matte_surface,size=[20mm,47mm],resolution=1024)
+    .mask("parting",path=[[0,0],[1,0],[1,1],[0,1],[0,0]],width=1.05mm,color="#08080a",ao=0.4,height=-0.26mm,feather=0.1mm)
+m6_metal = material("#9a9ba0",.76,.56,finish="brushed",tile=[18mm,18mm])
+m6_skate = material("#c8c8c6",.65)
+fn m6_rib(z,l,r,h,t,d,b) = [z*1mm,transform2(spline2([
+    [l-t+2.6,b],[l-t,b+h*0.075],[l-t*0.91,b+h*0.147],[l-t*0.41,b+h*0.217],
+    [l+1.3,b+h*0.29],[l+1.65,b+h*0.39],[l+0.35,b+h*0.59],
+    [l,b+h*0.76],[l+(r-l)*0.041,b+h*0.908],[l+(r-l)*0.13,b+h*0.98],
+    [l+(r-l)*0.27,b+h],[l+(r-l)*0.44,b+h-d*0.085],[l+(r-l)*0.61,b+h-d*0.29],
+    [l+(r-l)*0.79,b+h-d*0.64],[l+(r-l)*0.93,b+h-d],[r-0.7,b+(h-d)*0.83],
+    [r,b+(h-d)*0.57],[r-0.4,b+(h-d)*0.31],[r-1.6,b+1.7],[r-(r-l)*0.1,b],
+    [r-(r-l)*0.3,b-0.05],[(l-t)*0.68+r*0.32,b-0.05]
+    ],closed=true,steps=4),scale=[1mm,-1mm])]
+fn m6_tail(z,k) = [z*1mm,transform2(m6_rib(59,-12.1,12.7,12.6,0,2,2.4)[1],scale=k,offset=[0,-7.2mm*(1-k)])]
+m6_base = svg_path("M 2 -59 C 19 -59 23 -54 25 -45 C 27 -36 28 -21 28 -8 C 29 11 30 33 23 45 C 19 53 9 58 0 58 C -13 58 -23 50 -30 40 C -39 28 -41 22 -41 9 C -41 -4 -39 -9 -32 -16 Q -23 -25 -22 -32 C -20 -53 -19 -59 2 -59 Z",scale=1mm,steps=9)
+component keychron():
+    belly = profile_loft([
+        m6_rib(-61.18,-3,9,12,0,1.3,4),m6_rib(-60.6,-10,14,14.4,0,1.6,2.7),
+        m6_rib(-59,-16,19,16.3,0,2.3,1.7),m6_rib(-56,-20.4,23.2,18.1,0,3.8,1.4),
+        m6_rib(-51,-22,25.9,20.2,0,4.7,1.35),m6_rib(-40,-23,28.5,25.2,0,6.1,1.35),
+        m6_rib(-30,-23.9,29.8,30.1,1,7.6,1.35),m6_rib(-20,-24.6,30.6,35.6,6.5,9,1.35),
+        m6_rib(-10,-25.5,30.8,41.2,13.3,10,1.35),m6_rib(0,-26.4,30.6,45.55,16.8,11,1.35),
+        m6_rib(10,-27.1,31.7,48.25,16.465,12.6,1.35),m6_rib(16,-27,31.6,48.65,16,13,1.35),
+        m6_rib(24,-26,31,47.5,15.6,12.3,1.35),m6_rib(32,-24.9,29.7,44,14.2,11,1.35),
+        m6_rib(41,-24.1,27.7,37.2,8.1,9,1.35),m6_rib(49,-22.3,24.3,28.3,3.1,6.4,1.35),
+        m6_rib(55,-18.5,19.5,19.4,0,4,1.6),m6_rib(59,-12.1,12.7,12.6,0,2,2.4),
+        m6_tail(60.4,0.66),m6_tail(61,0.35),m6_tail(61.25,0.1)
+        ]).rotate(x=90).material(mousecoat)
+
+    # Click plate control nets follow the crown with a 0.76 mm rise.
+    primary = patch([
+        [[-3.8mm,17.37mm,-60.88mm],[-5.69mm,17.42mm,-60.76mm],[-7.57mm,17.73mm,-60.4mm],[-9.46mm,18.09mm,-59.81mm],[-11.34mm,18.47mm,-58.97mm],[-13.23mm,18.96mm,-57.9mm],[-15.11mm,19.5mm,-56.58mm],[-17mm,19.87mm,-55.03mm]],
+        [[-3.8mm,20.23mm,-55.7mm],[-5.97mm,20.37mm,-55.61mm],[-8.14mm,20.54mm,-55.34mm],[-10.31mm,20.72mm,-54.89mm],[-12.49mm,20.9mm,-54.26mm],[-14.66mm,21.03mm,-53.46mm],[-16.83mm,21.08mm,-52.47mm],[-19mm,20.89mm,-51.3mm]],
+        [[-3.8mm,22.2mm,-50.8mm],[-6.17mm,22.34mm,-50.76mm],[-8.54mm,22.45mm,-50.65mm],[-10.91mm,22.52mm,-50.47mm],[-13.29mm,22.52mm,-50.21mm],[-15.66mm,22.41mm,-49.88mm],[-18.03mm,22.06mm,-49.48mm],[-20.4mm,21.1mm,-49mm]],
+        [[-3.8mm,24.77mm,-45mm],[-6.26mm,24.91mm,-45mm],[-8.71mm,24.98mm,-45mm],[-11.17mm,24.96mm,-45mm],[-13.63mm,24.82mm,-45mm],[-16.09mm,24.53mm,-45mm],[-18.54mm,23.91mm,-45mm],[-21mm,22.45mm,-45mm]],
+        [[-3.8mm,28.02mm,-38mm],[-6.34mm,28.18mm,-38mm],[-8.89mm,28.25mm,-38mm],[-11.43mm,28.22mm,-38mm],[-13.97mm,28.06mm,-38mm],[-16.51mm,27.71mm,-38mm],[-19.06mm,27mm,-38mm],[-21.6mm,25.27mm,-38mm]],
+        [[-3.8mm,31.42mm,-31mm],[-6.4mm,31.6mm,-31mm],[-9mm,31.69mm,-31mm],[-11.6mm,31.66mm,-31mm],[-14.2mm,31.49mm,-31mm],[-16.8mm,31.12mm,-31mm],[-19.4mm,30.34mm,-31mm],[-22mm,28.53mm,-31mm]],
+        [[-3.8mm,35.15mm,-24mm],[-6.49mm,35.36mm,-24mm],[-9.17mm,35.46mm,-24mm],[-11.86mm,35.43mm,-24mm],[-14.54mm,35.24mm,-24mm],[-17.23mm,34.8mm,-24mm],[-19.91mm,33.9mm,-24mm],[-22.6mm,31.72mm,-24mm]],
+        [[-3.8mm,37.14mm,-20.4mm],[-6.57mm,37.65mm,-19.88mm],[-9.34mm,37.98mm,-19.51mm],[-12.11mm,38.08mm,-19.26mm],[-14.89mm,37.94mm,-19.11mm],[-17.66mm,37.48mm,-19.03mm],[-20.43mm,36.45mm,-19mm],[-23.2mm,33.86mm,-19mm]],
+        [[-3.8mm,38.54mm,-17.9mm],[-6.61mm,40.65mm,-14.65mm],[-9.43mm,41.52mm,-13.35mm],[-12.24mm,41.41mm,-13.5mm],[-15.06mm,40.87mm,-14.05mm],[-17.87mm,40.03mm,-14.6mm],[-20.69mm,38.57mm,-15.2mm],[-23.5mm,35.51mm,-15.7mm]]
+        ],[0,-1.9mm,0],resolution=[28,40]).material(m6_key).uv("wrap")
+    secondary = patch([
+        [[9.8mm,17.1mm,-60.02mm],[11.54mm,16.95mm,-59.9mm],[13.29mm,16.92mm,-59.54mm],[15.03mm,16.88mm,-58.95mm],[16.77mm,16.82mm,-58.11mm],[18.51mm,16.69mm,-57.04mm],[20.26mm,16.5mm,-55.72mm],[22mm,16.29mm,-54.17mm]],
+        [[9.8mm,18.71mm,-55.7mm],[11.69mm,18.41mm,-55.61mm],[13.57mm,18.14mm,-55.34mm],[15.46mm,17.93mm,-54.89mm],[17.34mm,17.76mm,-54.26mm],[19.23mm,17.64mm,-53.46mm],[21.11mm,17.51mm,-52.47mm],[23mm,17.22mm,-51.3mm]],
+        [[9.8mm,20.59mm,-50.8mm],[11.83mm,20.22mm,-50.76mm],[13.86mm,19.86mm,-50.65mm],[15.89mm,19.5mm,-50.47mm],[17.91mm,19.17mm,-50.21mm],[19.94mm,18.84mm,-49.88mm],[21.97mm,18.42mm,-49.48mm],[24mm,17.67mm,-49mm]],
+        [[9.8mm,23.06mm,-45mm],[11.97mm,22.62mm,-45mm],[14.14mm,22.14mm,-45mm],[16.31mm,21.64mm,-45mm],[18.49mm,21.13mm,-45mm],[20.66mm,20.61mm,-45mm],[22.83mm,19.97mm,-45mm],[25mm,18.9mm,-45mm]],
+        [[9.8mm,26.14mm,-38mm],[12.14mm,25.62mm,-38mm],[14.49mm,25.05mm,-38mm],[16.83mm,24.45mm,-38mm],[19.17mm,23.84mm,-38mm],[21.51mm,23.21mm,-38mm],[23.86mm,22.46mm,-38mm],[26.2mm,21.19mm,-38mm]],
+        [[9.8mm,29.3mm,-31mm],[12.26mm,28.69mm,-31mm],[14.71mm,28.03mm,-31mm],[17.17mm,27.31mm,-31mm],[19.63mm,26.57mm,-31mm],[22.09mm,25.82mm,-31mm],[24.54mm,24.94mm,-31mm],[27mm,23.49mm,-31mm]],
+        [[9.8mm,32.81mm,-24mm],[12.36mm,32.11mm,-24mm],[14.91mm,31.34mm,-24mm],[17.47mm,30.52mm,-24mm],[20.03mm,29.67mm,-24mm],[22.59mm,28.79mm,-24mm],[25.14mm,27.77mm,-24mm],[27.7mm,26.08mm,-24mm]],
+        [[9.8mm,34.69mm,-20.4mm],[12.4mm,34.21mm,-19.88mm],[15mm,33.57mm,-19.51mm],[17.6mm,32.81mm,-19.26mm],[20.2mm,31.96mm,-19.11mm],[22.8mm,31.06mm,-19.03mm],[25.4mm,29.95mm,-19mm],[28mm,28.07mm,-19mm]],
+        [[9.8mm,36.01mm,-17.9mm],[12.47mm,36.97mm,-14.65mm],[15.14mm,36.75mm,-13.35mm],[17.81mm,35.7mm,-13.5mm],[20.49mm,34.43mm,-14.05mm],[23.16mm,33.15mm,-14.6mm],[25.83mm,31.57mm,-15.2mm],[28.5mm,29.01mm,-15.7mm]]
+        ],[0,-1.9mm,0],resolution=[28,40]).material(m6_key).uv("wrap")
+
+    # The wheel axle follows the cross slope of the deck.
+    well = box(10.65mm,4.6mm,21.8mm).fillet(plan=2.9mm,top=0.45mm,bottom=0.8mm)
+        .offset(2.42mm,22.57mm,-36.57mm).rotate(x=-25.5,z=-8).material(shadow)
+    wheel = cylinder(11mm,7.85mm,0.65mm,sides=88).rotate(z=-98).offset(-0.88mm,22.43mm,-37.4mm).material(m6_metal)
+    crown = cylinder(11.04mm,1.3mm,0.18mm,sides=88).attach(wheel.origin).offset(y=3.25mm).material(nickel)
+    for i in [0.83mm,4.91mm]:
+        flute = box(0.35mm,2.1mm,0.33mm,0.08mm).attach(wheel.origin).offset(y=i).radial(56,10.96mm).material(matte_ink)
+    mode_well = box(7.5mm,3.8mm,12.1mm).fillet(plan=3.65mm,top=0.42mm,bottom=0.5mm)
+        .offset(2.54mm,34.28mm,-16.3mm).rotate(x=-29,z=-10).material(gap)
+    mode = box(6.18mm,3.3mm,10.6mm).fillet(plan=3.06mm,top=1mm,bottom=0.67mm)
+        .offset(2.91mm,36.09mm,-17.5mm).rotate(x=-29,z=-10).material(matte_ink)
+    # Roller and the two shallow thumb switches
+    side_well = box(10.9mm,3.07mm,17.4mm).fillet(plan=2mm,top=0.49mm,bottom=0.5mm)
+        .offset(-23.74mm,31.8mm,-1mm).rotate(z=90).material(shadow)
+    sidewheel = cylinder(4.95mm,15.7mm,0.43mm,sides=56).rotate(x=90).offset(-23.79mm,31.8mm,-8.85mm).material(nickel)
+    grip = box(0.29mm,14.9mm,0.37mm,0.12mm).attach(sidewheel.origin).offset(y=0.4mm).radial(32,4.92mm).material(m6_metal)
+    for i,z in enumerate([-8.1mm,6.45mm]):
+        nav = box(4.3mm,4.1mm,13.8mm).fillet(plan=1.7mm,top=0.74mm,bottom=0.7mm)
+            .rotate(x=-6,z=90).offset(-23.18mm-i*0.98mm,20.55mm+i*1.52mm,z).material(matte_ink)
+    led = cylinder(0.66mm,1.14mm,0.2mm).rotate(z=90).offset(-24.4mm,30.4mm,-12mm).material(satin)
+    charge = box(11.6mm,1.74mm,5mm).fillet(plan=2.4mm,top=0.39mm,bottom=0.39mm)
+        .offset(2.5mm,9.45mm,-59.51mm).rotate(x=-90).material(shadow)
+    tongue = box(6.55mm,0.65mm,0.8mm,0.19mm).offset(2.5mm,9.45mm,-60.6mm).rotate(x=-90).material(nickel)
+
+    # Bottom plate and feet. Only the sliding surfaces touch the desk mat.
+    sole = plate(m6_base,2.65mm,bevel=0.26mm).offset(y=0.68mm).material(matte_ink)
+    front_foot = plate(svg_path("M -17 -48 Q -16 -54 -6 -55 Q 11 -57 19 -51 Q 24 -45 18 -43 Q 1 -47 -13 -43 Q -18 -42 -17 -48 Z",scale=1mm),0.84mm,bevel=0.2mm).material(m6_skate)
+    rear_foot = plate(svg_path("M -21 40 Q -18 36 -11 41 Q 1 48 15 39 C 22 36 24 42 19 46 Q 0 63 -19 47 Q -23 44 -21 40 Z",scale=1mm),0.84mm,bevel=0.2mm).material(m6_skate)
+    wing_foot = plate([5.5mm,26mm,2.7mm],0.84mm,bevel=0.23mm).offset(-35mm,0,10mm).material(m6_skate)
+    lens_foot = ring(6.6mm,10.4mm,0.86mm,0.24mm).offset(2mm,0,-1mm).material(m6_skate)
+    sensor_seat = cylinder(6.25mm,0.72mm,0.18mm).offset(2mm,0.34mm,-1mm).material(shadow)
+    lens = box(4.5mm,0.55mm,6.6mm,0.22mm).offset(2mm,0.15mm,-1mm).material(optic)
+    for i,x in enumerate([-14mm,18mm]):
+        switch_recess = cylinder(3.9mm,0.85mm,0.24mm).offset(x,0.36mm,-12mm).material(shadow)
+        switch = cylinder(3.23mm,0.78mm,0.25mm).offset(x,0.12mm,-12mm).material(mousecoat)
+    wireless = box(5.7mm,0.8mm,15mm,0.28mm).offset(-14mm,0.3mm,6mm).material(shadow)
+    slider = box(5mm,0.73mm,6.4mm,0.28mm).offset(-14mm,0.1mm,9.5mm).material(mousecoat)
+    selector = box(34mm,0.4mm,9mm,0.18mm).offset(2mm,0.87mm,-21mm).rotate(x=180).material(matte_ink)
+        .label("DPI                  RATE",size=2.35mm,color="#bbbbbb",density=18000)
+    badge = box(33mm,0.52mm,16mm,0.24mm).offset(1mm,0.9mm,25mm).rotate(x=180).material(matte_ink)
+        .label("Keychron",size=4.2mm,at=[0.5,0.35],color="#cccccc",density=18000)
+        .label("M6  Wireless Mouse",size=2.05mm,at=[0.5,0.68],color="#a2a2a2")

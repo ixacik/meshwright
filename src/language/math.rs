@@ -3,6 +3,8 @@ use super::{Args, Parser, Result, Value, curves, number, scalar};
 mod adaptive;
 pub(super) mod cache;
 mod geometry;
+mod parametric;
+pub(super) use parametric::parametric;
 
 pub(super) fn binary(a: &Value, op: &str, b: &Value) -> Result<Value> {
     let apply = |x: &Value, y: &Value| {
@@ -50,6 +52,7 @@ pub(super) fn known(name: &str) -> bool {
             name,
             "mix"
                 | "pow"
+                | "gauss"
                 | "exp"
                 | "floor"
                 | "ceil"
@@ -142,10 +145,9 @@ pub(super) fn evaluate(p: &mut Parser<'_>, name: &str, depth: usize) -> Result<V
                 curves::invoke(p, f, function, depth, super::Bindings::Named(&bindings))
             };
             if adaptive {
-                return p
-                    .functions
-                    .cache
-                    .sampling(|| adaptive::evaluate(grid, name.ends_with("_knots"), &args, at));
+                return p.functions.cache.sampling(|| {
+                    adaptive::evaluate(grid, name.ends_with("_knots"), &args, None, at)
+                });
             }
             let (a, b) = (scalar(&args[0])?, scalar(&args[1])?);
             return match name {
@@ -206,6 +208,25 @@ pub(super) fn evaluate(p: &mut Parser<'_>, name: &str, depth: usize) -> Result<V
     match (name, args.as_slice()) {
         ("mix", [a, b, t]) => binary(a, "+", &binary(&binary(b, "-", a)?, "*", t)?),
         ("pow", [a, b]) => number(scalar(a)?.powf(scalar(b)?)),
+        ("gauss", [position, center, width]) => {
+            let offset = binary(position, "-", center)?;
+            let sigma = width
+                .as_array()
+                .map_or_else(|| std::slice::from_ref(width), Vec::as_slice);
+            if sigma.iter().any(|v| v.as_f64().is_none_or(|x| x <= 0.)) {
+                return Err("positive Gaussian widths required".into());
+            }
+            let scaled = binary(&offset, "/", width)?;
+            let coords = scaled
+                .as_array()
+                .map_or_else(|| std::slice::from_ref(&scaled), Vec::as_slice);
+            let mut r = 0.;
+            for x in coords {
+                let d = scalar(x)?;
+                r += d * d;
+            }
+            number((-r).exp())
+        }
         ("exp", [x]) => number(scalar(x)?.exp()),
         ("floor", [x]) => number(scalar(x)?.floor()),
         ("ceil", [x]) => number(scalar(x)?.ceil()),

@@ -140,6 +140,28 @@ pub struct Material {
     pub exposed_color: Option<String>,
     pub exposed_roughness: Option<f32>,
     pub exposed_metallic: Option<f32>,
+    #[serde(default)]
+    pub macro_noise: f32,
+    pub macro_scale: Option<f32>,
+    #[serde(default)]
+    pub instance_hue: f32,
+    #[serde(default)]
+    pub instance_value: f32,
+    #[serde(default)]
+    pub instance_phase: f32,
+    #[serde(default)]
+    pub oxidation_exposure: bool,
+    pub oxidation_tint: Option<String>,
+    pub runoff_direction: Option<Vec3>,
+    #[serde(default)]
+    pub stochastic_tile: bool,
+    #[serde(default)]
+    pub exposure: f32,
+    #[serde(default)]
+    pub runoff: f32,
+    pub runoff_from: Option<String>,
+    pub runoff_tint: Option<String>,
+    pub runoff_length: Option<f32>,
 }
 fn default_ior() -> f32 {
     1.5
@@ -187,11 +209,29 @@ impl Material {
         self.tint.as_deref().map(hex_linear).unwrap_or(Vec3::ONE)
     }
 
-    pub(crate) fn weathered(&self) -> bool {
+    pub(crate) fn rain_effects(&self) -> bool {
+        self.runoff > 0. || self.exposure > 0. || (self.oxidation_exposure && self.oxidation > 0.)
+    }
+    pub(crate) fn spatial(&self) -> bool {
+        self.macro_noise > 0.
+            || self.rain_effects()
+            || self.stochastic_tile
+            || (self.instance_phase > 0. && self.weather_edges())
+    }
+    pub(crate) fn weather_edges(&self) -> bool {
         self.edge_wear > 0. || self.cavity_dirt > 0.
+    }
+    pub(crate) fn weathered(&self) -> bool {
+        self.weather_edges() || self.spatial()
     }
     pub(crate) fn validate_optics(&self) -> crate::Result<()> {
         for (name, factor) in [
+            ("macro_noise", self.macro_noise),
+            ("instance_phase", self.instance_phase),
+            ("instance_hue", self.instance_hue),
+            ("instance_value", self.instance_value),
+            ("exposure", self.exposure),
+            ("runoff", self.runoff),
             ("edge_wear", self.edge_wear),
             ("cavity_dirt", self.cavity_dirt),
             ("variation", self.variation),
@@ -220,10 +260,35 @@ impl Material {
         if self.wear_width.is_some_and(|x| !(1e-6..=1e5).contains(&x)) {
             return Err("wear_width must be within 1e-6..1e5 metres".into());
         }
-        if self.exposed_color.as_deref().is_some_and(|s| {
-            s.len() != 7 || !s.starts_with('#') || !s[1..].bytes().all(|c| c.is_ascii_hexdigit())
-        }) {
-            return Err("exposed_color must be #RRGGBB".into());
+        for (name, value) in [
+            ("macro_scale", self.macro_scale),
+            ("runoff_length", self.runoff_length),
+        ] {
+            if value.is_some_and(|x| !(1e-6..=1e5).contains(&x)) {
+                return Err(format!("{name} must be within 1e-6..1e5 metres"));
+            }
+        }
+        if self
+            .runoff_direction
+            .is_some_and(|v| v.try_normalize().is_none())
+        {
+            return Err("runoff_direction requires a finite nonzero vector".into());
+        }
+        for (name, tint) in [
+            ("runoff_tint", &self.runoff_tint),
+            ("oxidation_tint", &self.oxidation_tint),
+            ("exposed_color", &self.exposed_color),
+        ] {
+            if tint.as_deref().is_some_and(|s| {
+                s.len() != 7
+                    || !s.starts_with('#')
+                    || !s[1..].bytes().all(|c| c.is_ascii_hexdigit())
+            }) {
+                return Err(format!("{name} must be #RRGGBB"));
+            }
+        }
+        if (self.stochastic_tile || self.instance_phase > 0.) && !self.masks.is_empty() {
+            return Err("stochastic_tile or instance_phase would scramble mask graphics. Apply graphics to a separate material".into());
         }
         if self.scratches.is_none()
             && (self.scratch_angle.is_some()

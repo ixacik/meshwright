@@ -4,7 +4,7 @@ use super::{Result, Value, number, scalar};
 use glam::DVec3;
 use std::collections::HashMap;
 
-fn knots(a: &Value) -> Result<Vec<f64>> {
+pub(super) fn knots(a: &Value) -> Result<Vec<f64>> {
     if let Some(n) = a.as_u64().filter(|n| (1..=4096).contains(n)) {
         return Ok((0..=n).map(|i| i as f64 / n as f64).collect());
     }
@@ -122,6 +122,7 @@ pub(super) fn evaluate(
     grid: bool,
     return_knots: bool,
     controls: &[Value],
+    trace_axes: Option<&mut (Vec<f64>, Vec<f64>)>,
     eval: impl FnMut(f64, f64) -> Result<Value>,
 ) -> Result<Value> {
     let mut us = knots(&controls[0])?;
@@ -202,6 +203,9 @@ pub(super) fn evaluate(
                 } else {
                     pack(us)
                 };
+            }
+            if let Some(axes) = trace_axes {
+                *axes = (us.clone(), vs.clone());
             }
             let mut rows = Vec::new();
             for v in vs {

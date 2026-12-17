@@ -34,7 +34,7 @@ pub fn parse(input: &str) -> Result<spec::Asset> {
 }
 mod language;
 pub use language::EvaluationCache;
-pub use language::provenance::{Trace, parse_for_pick};
+pub use language::provenance::{Trace, parse_for_pick, parse_for_pick_cached};
 pub mod team;
 mod texture;
 mod uv;

@@ -1,0 +1,239 @@
+# The living room threshold fixes the datum for the whole circulation spine.
+fo_grey = material("#79736f",.88,grain=.05,tile=[240mm,240mm],normal_scale=.15)
+fo_white = material("#f1ece2",.7)
+fo_light = material("#fef9eb",.27,emissive="#fff9e2")
+fo_tile = material("#484747",.35,grain=.12,normal_scale=.2,tile=[32mm,32mm])
+# The 45-degree bedroom opening and living-room jamb share (-1.77,1.947).
+# A single slab carries both sides of the diagonal so the grain runs through.
+for x,z,w,d in [[-3.86,-.393,4.18,2.98],[-2.71,2.587,1.88,2.773],[-2.455,5.36,1.37,.26],[-5.43,4.557,2.58,1.56],[-3.895,4.557,.49,.803],[.025,3.06,3.45,2.56]]:
+    fo_oakboard = box(w,.034,d).offset(x,-.034,z+d/2).material(oak_floor).uv("box",offset=[x/2.12+.11,(z+d/2+.435)/1.8])
+    fo_plafond = box(w,.03,d).rotate(x=180).offset(x,2.74,z+d/2).material(chalk).uv("top")
+fo_bathcover = box(3.45,.03,1.97).rotate(x=180).offset(-5.375,2.74,3.572).material(chalk).uv("top")
+fo_kitchenwall = box(3.45,2.71,.035).offset(-5.375,0,4.5395).material(fo_grey)
+fo_stovewall = box(2.58,2.71,.07).offset(-5.43,0,6.152).material(fo_grey)
+fo_panel = box(3.07,.92,.013).offset(-5.185,0,4.5635).material(trim)
+for h,t,d in [[0,.09,.024],[.91,.039,.037]]:
+    fo_dado = box(3.07,t,d,.002).offset(-5.185,h,4.557+d/2).material(trim)
+fo_bedwall = box(4.25,2.71,.07).offset(-3.825,0,-.428).material(fo_white)
+fo_bedouter = box(.07,2.71,.641).offset(-1.735,0,-.0725).material(fo_white)
+fo_bedinner = box(4.72,2.71,.07).offset(-4.74,0,2.552).material(fo_white)
+fo_bedheader = box(.91,.56,.07).rotate(y=45).offset(-2.09,2.15,2.267).material(fo_grey)
+fo_bedreturn = box(1.24,2.15,.016).offset(-3.03,0,2.586).material(fo_grey)
+fo_bedpanel = box(1.24,.92,.015).offset(-3.03,0,2.601).material(trim)
+fo_bedcap = box(1.24,.04,.031,.003).offset(-3.03,.909,2.61).material(trim)
+fo_gymwall = box(3.52,2.71,.012).offset(.06,0,3.054).material(fo_white)
+fo_gymend = box(.07,2.71,2.56).offset(1.785,0,4.34).material(fo_white)
+fo_gymback = box(3.45,.07,2.71).rotate(x=-90).offset(.025,1.355,5.69).material(chalk).uv("top")
+for z,d in [[3.82,1.68],[5.56,.12]]:
+    fo_hallside = box(.07,2.71,d).offset(-1.735,0,z).material(fo_grey)
+fo_gymabove = box(.07,.56,.84).offset(-1.735,2.15,5.08).material(fo_grey)
+fo_coatwall = box(.014,.93,1.68).offset(-1.777,0,3.82).material(trim)
+for h,t,d in [[0,.09,.024],[.91,.039,.037]]:
+    fo_coatrail = box(d,t,1.68,.002).offset(-1.77-d/2,h,3.82).material(trim)
+for z,d in [[2.6085,.043],[3.5735,.207],[4.537,.04]]:
+    fo_divider = box(.07,2.71,d).offset(-3.685,0,z).material(fo_grey)
+for z in [3.05,4.097]:
+    fo_above = box(.07,.56,.84).offset(-3.685,2.15,z).material(fo_grey)
+component fo_frame():
+    for s in [-1,1]:
+        fo_post = box(.052,2.196,.107,.002).offset(s*.427,0,0).material(trim)
+        fo_bead = box(.018,2.14,.039,.001).offset(s*.398,0,0).material(fo_white)
+    fo_head = box(.907,.062,.107,.002).offset(0,2.134,0).material(trim)
+    fo_strip = box(.811,.006,.105,.001).offset(0,0,0).material(metal)
+for z in [3.05,4.097]:
+    fo_west = fo_frame().rotate(y=90).offset(-3.685,0,z)
+fo_east = fo_frame().rotate(y=90).offset(-1.735,0,5.08)
+fo_north = fo_frame().rotate(y=45).offset(-2.09,0,2.267)
+# Shallow 25-degree front threshold between the WC and workout room.
+fo_step = extrude([[-3.14,5.62],[-1.77,5.62],[-3.14,6.25884]],.034).offset(0,-.034,0).material(oak_floor).uv("box",offset=[.11,.435/1.8])
+fo_steplid = extrude([[-3.14,-5.62],[-1.77,-5.62],[-3.14,-6.25884]],.03).rotate(x=180).offset(0,2.74,0).material(chalk).uv("top")
+
+component fo_recess():
+    fo_floor = box(1.51163,.034,.125).offset(0,-.034,.0625).material(oak_floor).uv("box")
+    fo_landing = box(1.51163,.04,1.07).offset(0,-.04,.66).material(fo_tile)
+    fo_top = box(1.51163,.03,1.195).rotate(x=180).offset(0,2.74,.5975).material(chalk).uv("top")
+    fo_end = box(1.51163,.04,2.71).rotate(x=-90).offset(0,1.355,1.235).material(inside).uv("top")
+    for s in [-1,1]:
+        fo_cheek = box(.06,2.71,1.225).offset(s*.7858,0,.5825).material(fo_grey)
+        fo_lower = box(.017,.93,.092).offset(s*.748,0,.046).material(trim)
+        fo_surround = box(.279,2.15,.07).offset(s*.6165,0,.125).material(fo_grey)
+        fo_wainscot = box(.234,.93,.013).offset(s*.642,0,.084).material(trim)
+        for h,t,d in [[0,.09,.024],[.91,.039,.037]]:
+            fo_cap = box(.234,t,d,.002).offset(s*.642,h,.09-d/2).material(trim)
+    fo_header = box(1.51163,.56,.07).offset(0,2.15,.125).material(fo_grey)
+    for s in [-1,1]:
+        fo_frontpost = box(.052,2.196,.107,.002).offset(s*.509,0,.125).material(trim)
+        fo_frontbead = box(.018,2.14,.039,.001).offset(s*.48,0,.125).material(fo_white)
+    fo_fronthead = box(1.071,.062,.107,.002).offset(0,2.134,.125).material(trim)
+    fo_frontstrip = box(.975,.006,.105,.001).offset(0,0,.125).material(metal)
+    fo_bell = box(.081,.153,.045,.006).offset(-.507,2.23,.073).material(trim)
+    for i in range(5):
+        fo_slit = box(.048,.003,.003).offset(-.507,2.319+i*.008,.05).material(metal)
+    fo_cross = box(.025,.183,.022,.003).offset(-.507,2.41,.079).material(fo_white)
+    fo_crossarm = box(.104,.029,.025,.003).offset(-.507,2.525,.079).material(fo_white)
+    fo_switch = wall_switch().rotate(y=180).offset(.647,1.085,.09)
+fo_entryhall = fo_recess().rotate(y=25).offset(-2.455,0,5.93942)
+component fo_entry():
+    fo_leafwood = box(.95,2.124,.043,.003).offset(.475,.007,0).material(trim)
+    for j in range(2):
+        for i in range(4):
+            fo_inset = box(.363,.32,.028).offset(.269+j*.412,.092+i*.516,-.021).material(trim)
+            fo_raised = box(.331,.286,.018).offset(.269+j*.412,.109+i*.516,-.037).material(fo_white)
+    fo_plate = box(.302,.078,.016,.005).offset(.475,.948,-.024).material(nickel)
+    fo_letter = box(.272,.042,.022,.004).offset(.475,.964,-.038).material(gap)
+    fo_lock = box(.097,.154,.064,.006).offset(.899,1.07,-.04).material(metal)
+    fo_knob = cylinder(.03,.055,.009).rotate(x=-90).offset(.89,1.14,-.07).material(nickel)
+    fo_viewring = cylinder(.011,.009,.002).rotate(x=-90).offset(.475,1.535,-.018).material(nickel)
+    fo_peephole = cylinder(.006,.006).rotate(x=-90).offset(.475,1.535,-.024).material(ink)
+    for y in [.286,1.019,1.823]:
+        fo_hinge = cylinder(.007,.088,sides=12).offset(.001,y,-.021).material(trim)
+fo_frontdoor = fo_entry().rotate(y=25).offset(-2.83448,0,6.25430)
+for x,z in [[-2.71,2.96],[-2.71,4.46],[-2.49,5.55],[-6.23,3.467],[-4.49,4.027],[-3.64,6.07]]:
+    fo_spot = cylinder(.056,.013,.003).offset(x,2.697,z).material(nickel)
+    fo_lens = cylinder(.042,.004).offset(x,2.694,z).material(fo_light)
+# Open doors preserve a clear route to the wet rooms and the wardrobe.
+component fo_leaf():
+    fo_leafwood = box(.787,2.117,.038,.002).offset(.3935,.01,0).material(trim)
+    for s in [-1,1]:
+        fo_molding = box(.511,.464,.014,.005).offset(.3935,.167,s*.021).material(fo_white)
+        fo_field = box(.467,.42,.009,.004).offset(.3935,.189,s*.03).material(trim)
+        fo_arch = plate([[-.255,0],[.255,0],[.255,1.116],[.217,1.119],[.175,1.128],[.124,1.145],[.079,1.159],[.039,1.166],[0,1.168],[-.039,1.166],[-.079,1.159],[-.124,1.145],[-.175,1.128],[-.217,1.119],[-.255,1.116]],.012,bevel=.004,plane="xy").offset(.3935,.743,s*.022-.006).material(fo_white)
+        fo_upper = plate([[-.233,0],[.233,0],[.233,1.073],[.195,1.079],[.151,1.089],[.104,1.105],[.052,1.12],[0,1.124],[-.052,1.12],[-.104,1.105],[-.151,1.089],[-.195,1.079],[-.233,1.073]],.009,bevel=.003,plane="xy").offset(.3935,.765,s*.03-.0045).material(trim)
+        fo_rose = box(.042,.044,.011,.002).offset(.721,1.023,s*.022).material(nickel)
+        fo_handle = sweep([[.721,1.045,s*.025],[.721,1.045,s*.075],[.595,1.045,s*.075]],.009,.018).material(nickel)
+        fo_grip = cylinder(.011,.09,.003).rotate(z=90).offset(.694,1.045,s*.075).material(ink)
+        fo_escutcheon = box(.04,.04,.008,.002).offset(.721,.967,s*.021).material(metal)
+        fo_keyhole = cylinder(.009,.005,sides=16).rotate(x=s*90).offset(.721,.987,s*.024).material(nickel)
+    for y in [.192,1.12,1.88]:
+        fo_hinge = cylinder(.007,.103,sides=12).offset(.002,y,.02).material(nickel)
+fo_bathdoor = fo_leaf().offset(-3.654,0,3.702).rotate(y=-90)
+fo_beddoor = fo_leaf().offset(-1.83261,0,1.97588).rotate(y=160)
+fo_utilitydoor = fo_leaf().offset(-3.654,0,2.655).rotate(y=-90)
+fo_wcdoor = fo_leaf().offset(-3.244,0,5.363).rotate(y=180)
+fo_gymdoor = fo_leaf().offset(-1.685,0,4.687).rotate(y=-3)
+# The little WC steps forward from the hob and returns into the entrance.
+fo_glaze = material("#eeece0",.2,clearcoat=.48)
+component fo_closet():
+    fo_wcceil = box(1,.03,1.3).rotate(x=180).offset(-2.98,2.74,5.88).material(chalk).uv("top")
+    fo_wcfloor = box(1,.03,1.3).offset(-2.98,-.03,5.88).material(fo_tile)
+    fo_wcback = box(1,2.71,.064).offset(-2.98,0,6.562).material(fo_white)
+    fo_wcface = box(1,.56,.07).offset(-2.98,2.15,5.265).material(fo_grey)
+    fo_closetframe = fo_frame().offset(-2.98,0,5.265)
+    for s in [-1,1]:
+        fo_wcwall = box(.064,2.71,1.23).offset(-2.98+s*.468,0,5.915).material(fo_grey)
+        fo_wcpost = box(.08,2.15,.07).offset(-2.98+s*.46,0,5.265).material(fo_grey)
+        fo_sidecap = box(.093,.93,.018).offset(-2.98+s*.46,0,5.223).material(trim)
+        fo_trimcap = box(.099,.04,.034,.002).offset(-2.98+s*.46,.907,5.217).material(trim)
+        for y in [.005,.306,.607,.908]:
+            for i in range(4):
+                fo_wctile = box(.018,.299,.305).offset(-2.98+s*.43,y,5.453+i*.307).material(fo_glaze)
+        fo_bands = box(.018,.085,1.23).offset(-2.98+s*.43,1.209,5.915).material(bezel)
+    for y in [.005,.306,.607,.908]:
+        for j in range(3):
+            fo_wcpiece = box(.288,.299,.018).offset(-3.27+j*.29,y,6.523).material(fo_glaze)
+    fo_border = box(.87,.085,.018).offset(-2.98,1.209,6.523).material(bezel)
+    fo_returnboard = box(.017,.93,.9).offset(-2.473,0,5.68).material(trim)
+    fo_returncap = box(.03,.04,.9,.002).offset(-2.465,.908,5.68).material(trim)
+
+fo_enclosure = fo_closet().offset(-.66,0,.13)
+component fo_plumbing():
+    porcelain = revolve([[.128,0],[.118,.06],[.117,.204],[.179,.304],[.191,.377],[.177,.393]],smooth=true).offset(-3.801,0,6.548).material(fo_glaze)
+    wcbase = box(.313,.223,.32,.052).offset(-3.983,.169,6.548).material(fo_glaze)
+    cistern = box(.168,.46,.399,.025).offset(-4.078,.392,6.548).material(fo_glaze)
+    button = cylinder(.026,.006,sides=24).offset(-4.085,.852,6.548).material(nickel)
+    bowl = cylinder(.149,.006,sides=48).offset(-3.801,.391,6.548).material(fo_tile)
+    rim = revolve([[.189,0],[.193,.012],[.183,.025]]).offset(-3.801,.393,6.548).material(fo_white)
+    well = cylinder(.139,.002,sides=48).offset(-3.801,.417,6.548).material(fo_tile)
+    cover = cylinder(.188,.026,.008).rotate(z=-83).offset(-4.001,.602,6.548).material(fo_glaze)
+    city = box(.039,.232,.536).offset(-4.161,1.471,6.52).material(ink)
+    paper = box(.006,.195,.499).offset(-4.14,1.49,6.52).material(fo_white)
+    for i in range(21):
+        houses = box(.003,.079+.026*sin(i*97),.022).offset(-4.136,1.49,6.287+i*.023).material(fo_tile)
+fo_wc = fo_plumbing().rotate(y=90).offset(-10.16,0,2.48)
+fo_blue = material("#268196",.27)
+fo_orange = material("#d99048",.54,finish="fabric",grain=.24,tile=[80mm,80mm])
+component fo_washing():
+    # Washer recess and cleaning supplies
+    laundryfloor = box(.91,.03,.90).offset(-3.655,-.03,2.20).material(fo_tile)
+    machine = box(.581,.853,.602,.015).offset(-3.695,0,2.197).material(fo_white)
+    controls = box(.022,.137,.596,.003).offset(-3.403,.697,2.197).material(fo_glaze)
+    display = box(.006,.064,.186).offset(-3.39,.739,2.01).material(gap)
+    for r,x,d in [[.209,-3.411,.038],[.176,-3.38,.014]]:
+        washer = cylinder(r,d,.005).rotate(z=-90).offset(x,.42,2.197).material(metal)
+    drum = cylinder(.157,.016,.006).rotate(z=-90).offset(-3.368,.42,2.197).material(mirror)
+    dial = cylinder(.036,.024,.004).rotate(z=-90).offset(-3.398,.762,2.202).material(metal)
+    for y in [.853,1.38,1.95]:
+        shelf = box(.693,.034,.814).offset(-3.764,y,2.19).material(timber)
+    basket = box(.425,.297,.55,.027).offset(-3.734,1.414,2.19).material(trim)
+    for i in range(5):
+        for j in range(4):
+            slots = box(.003,.032,.064).offset(-3.521,1.465+j*.055,1.996+i*.096).material(fo_tile)
+    for i in range(5):
+        bottle = revolve([[.057,0],[.062,.019],[.059,.173],[.022,.221],[.022,.245]]).offset(-3.601,.887,1.893+.139*i).material(fo_white)
+        label = cylinder(.063,.107,sides=20).offset(-3.601,.921,1.893+.139*i).material(fo_blue)
+        cap = cylinder(.026,.038,sides=20).offset(-3.601,1.113,1.893+.139*i).material(fo_orange)
+fo_laundry = fo_washing().offset(-.45,0,.837)
+# The little contact prints travel with the loft room door.
+fo_sepia = material("#6f5344",.36)
+fo_slate = material("#374751",.43)
+fo_moss = material("#5c6654",.43)
+component fo_prints():
+    for j in range(10):
+        for i in range(7):
+            fo_card = box(.069,.092,.002).offset(.165+i*.076,.902+j*.099,.0355).rotate(z=sin(i*53+j*76)*1.6).material(fo_white)
+            fo_print = box(.061,.067,.002).offset(.165+i*.076,.919+j*.099,.037).material(fo_slate)
+            fo_subject = box(.03+.012*sin(i*84+j*72),.032+.01*sin(i*63-j*76),.001).offset(.165+i*.076+.009*sin(j*77-i*94),.919+j*.099,.038).rotate(z=sin(i*73+j*42)*16).material(fo_sepia)
+fo_gymdoor_prints = fo_prints().offset(-1.685,0,4.687).rotate(y=-3)
+fo_weave = material("#28272b",.78,finish="fabric",grain=.31,tile=[135mm,135mm],sheen_color="#403c41")
+fo_jacket = material("#242534",.69,finish="fabric",grain=.24,tile=[76mm,76mm])
+fo_canvas = material("#dfd5bb",.84,finish="fabric",grain=.46,tile=[85mm,85mm])
+component fo_coat(h):
+    fo_hook = sweep([[0,1.829,0],[0,1.936,0],[.04,1.965,0],[.033,2.049,0],[-.027,2.049,0],[-.036,2.001,0]],.004,.018).material(nickel)
+    fo_yoke = sweep([[-.206,1.752,0],[0,1.85,0],[.207,1.752,0]],.014,.042).material(timber)
+    fo_body = profile_sweep([[0,h,0],[.015,h+.17,.01],[-.012,1.43,0],[0,1.74,0],[0,1.845,0]],[[0,[.431,.133]],[.44,[.373,.148]],[.84,[.394,.128]],[1,[.138,.102]]],up=[1,0,0]).material(fo_weave)
+    for s in [-1,1]:
+        fo_arm = sweep([[s*.149,1.737,0],[s*.202,1.591,.015],[s*.226,1.13,-.018]],.063,.084).material(fo_jacket)
+        fo_cuff = cylinder(.061,.067,sides=20).offset(s*.226,1.11,-.018).material(fo_weave)
+    fo_hood = box(.218,.192,.157,.068).offset(0,1.693,-.016).material(fo_jacket)
+component fo_coatrack():
+    # Entry bench. Bent tubular hangers, winter layers, canvas tote and small shoes.
+    bench = box(.386,.046,1.217,.009).offset(-1.995,.408,4.545).material(trim)
+    for z in [4.004,5.086]:
+        for x in [-2.143,-1.842]:
+            leg = box(.047,.418,.047,.004).offset(x,0,z).material(trim)
+        plinth = box(.354,.068,.045).offset(-1.993,.101,z).material(trim)
+        bracket = sweep([[-1.794,1.743,z],[-1.794,2.035,z],[-2.189,2.035,z]],.017,.041).material(fo_white)
+    for i in range(6):
+        rack = box(.032,.024,1.092,.003).offset(-2.141+i*.059,.135,4.545).material(trim)
+        upper = box(.034,.02,1.219,.003).offset(-2.17+i*.07,2.046,4.545).material(fo_white)
+    hangrail = cylinder(.019,1.19,sides=20).rotate(x=90).offset(-2.014,2.023,3.95).material(trim)
+    box = box(.35,.225,.566,.01).offset(-1.988,2.066,4.26).material(ink)
+    boxlid = box(.359,.026,.577,.005).offset(-1.988,2.291,4.26).material(fo_sepia)
+    sticker = box(.002,.059,.139).offset(-2.163,2.161,4.4).material(trim)
+    cushion = box(.367,.151,.541,.067).offset(-2.002,.454,4.91).rotate(y=6).material(fo_orange)
+    pillow = box(.326,.12,.417,.047).offset(-1.96,.531,4.92).rotate(z=32).material(fo_orange)
+    for i in range(6):
+        outerwear = fo_coat(.68+.063*i).offset(-2.015,0,4.029+i*.148).rotate(y=-13+i*5)
+    canvasbag = box(.155,.402,.342,.063).offset(-2.116,1.147,5.084).rotate(y=14).material(fo_canvas)
+    strap = sweep([[-2.131,1.511,4.978],[-2.014,2.05,5.063],[-2.061,2.05,5.105],[-2.14,1.508,5.181]],.014,.018).material(fo_canvas)
+    for i in range(4):
+        for s in [-1,1]:
+            sole = box(.288,.026,.113).fillet(plan=.052,top=.007,bottom=.006).offset(-1.998,.159,4.111+i*.288+s*.065).material(trim)
+            shoe = box(.272,.085,.113).fillet(plan=.051,top=.039,bottom=.009).offset(-1.998,.185,4.111+i*.288+s*.065).material(fo_weave)
+            heel = box(.106,.06,.105,.024).offset(-1.927,.243,4.111+i*.288+s*.065).material(fo_weave)
+            opening = box(.073,.017,.065,.008).offset(-1.927,.288,4.111+i*.288+s*.065).material(gap)
+    mat = box(.677,.004,1.25,.001).offset(-2.153,0,4.545).material(fo_moss)
+fo_rack = fo_coatrack().offset(0,0,-.591)
+fo_dish = revolve([[.111,0],[.127,.023],[.132,.039]]).offset(-2.269,0,5.132).material(fo_glaze)
+fo_dish2 = revolve([[.111,0],[.127,.023],[.132,.039]]).offset(-2.766,0,5.24).material(fo_slate)
+
+# Neutral-grip pull-up bar on the hall side of the photo door.
+component fo_pullup():
+    tube = cylinder(.014,.962,.002).rotate(x=90).offset(-.077,2.035,-.481).material(metal)
+    for s in [-1,1]:
+        pad = box(.054,.048,.057,.006).offset(-.049,2.012,s*.443).material(seal_rubber)
+        rest = cylinder(.019,.235,.004).rotate(x=s*90).offset(-.077,2.035,s*.102).material(seal_rubber)
+        hook = sweep([[-.077,2.035,s*.19],[.093,2.035,s*.19],[.099,2.221,s*.19],[.058,2.221,s*.19]],.012,.024).material(ink)
+        grip = cylinder(.018,.158,.004).rotate(z=90).offset(-.079,2.035,s*.19).material(seal_rubber)
+        pin = cylinder(.007,.013,sides=12).offset(-.076,2.01,s*.19).material(nickel)
+fo_chins = fo_pullup().offset(-1.735,0,5.08)

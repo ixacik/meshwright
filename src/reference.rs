@@ -7,6 +7,7 @@ macro_rules! chapters {
 const CHAPTERS: &[(&str, &str)] = chapters!(
     "AGENT",
     "quick",
+    "feedback",
     "authoring",
     "composition",
     "team",
@@ -59,6 +60,18 @@ fn tasks(query: &str) -> Result<String> {
     let mut out = guide("quick")?;
     let mut found = false;
     for (keywords, tip) in [
+        (
+            "statue sculpture drapery parametric surface organic portrait garment",
+            "Organic forms • A block fn can combine pchip profiles, gauss relief and named controls. Pass it to parametric with lod_error to close the rings. Use .conform, .drape, .wrap or .follow_edge to seat details. Read guide curves and surfacing. See examples/liberty-compact.mesh.",
+        ),
+        (
+            "weather weathering patina repetition runoff oxidation stone materials",
+            "Weathering • Use .instance_variation(hue=0.05,value=0.2,phase=1) for masonry, .macro_noise and .runoff for assembly-scale stains. Inspect repeat and weather passes. Read guide finishes.",
+        ),
+        (
+            "delta changed feedback tokens agent occlusion",
+            "Edit feedback • Run check FILE --agent --since-last --out target/edits. Add --part ID --min-visible 0.6 to test visibility. Read guide feedback.",
+        ),
         (
             "agent review diagnosis coverage doctor inspect delivery verify performance",
             "Inspection • Run doctor FILE and inspect coverage and closeups. Add a review plan for intended relationships and require the relevant categories. Read guide doctor for persistent requests, batches and stack picks.",

@@ -61,3 +61,5 @@ The motor example contains synthetic landmark pairs rounded to a tenth of a pixe
 The optional silhouette reference must be a black-on-white PNG at the full uncropped square resolution. An empty mask fails explicitly. The report gives intersection over union, RMS and maximum symmetric distances between foreground contours in pixels. Distances use an eight-neighbor grid with diagonal cost √2. A soft overlay can use an ordinary reference photograph. The silhouette comparison needs a segmented mask.
 
 For several reference images, use [multi-view shape fitting](matching.md) or `./mw guide matching`. The shape solver can calibrate each camera once, then vary selected scalar controls against projected internal curves, landmark pairs and silhouettes. Holdout views check the result independently.
+
+For interior orthographic views set `"clip_at_eye":true` in the saved camera. Raster rendering, picking and review then discard surfaces at or behind the eye plane. Existing orthographic views retain their full depth range by default. Perspective views still require the whole scene in front of the camera.

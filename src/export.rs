@@ -107,7 +107,11 @@ fn geometry(
                     append(&mut baked, v)
                 }
                 append(&mut tangents, tangent.to_array());
-                append(&mut colors, dust(p.frame.q * n, dust_amount).to_array());
+                let tint = m.instance_tint.unwrap_or(Vec3::ONE);
+                append(
+                    &mut colors,
+                    (tint * dust(p.frame.q * n, dust_amount)).to_array(),
+                );
                 index
             });
             idx.extend(index.to_le_bytes())

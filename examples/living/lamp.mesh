@@ -1,0 +1,52 @@
+# A sprung parallel arm in the plane between the counter pivot and the books.
+av_lacquer = material("#151417",.48,.1)
+av_steel = material("#cfb997",.42,.79,finish="brushed")
+av_string = material("#18263e",.81,finish="fabric")
+av_foot = cylinder(67mm,3mm,.9mm).offset(2105mm,780mm,2742mm).material(matte_rubber)
+av_light_base = revolve([[66mm,0],[69mm,1.8mm],[69mm,7mm],[67mm,11mm],[61mm,13mm],[28mm,14mm],[19mm,16mm],[13mm,18mm]],smooth=true)
+    .offset(2105mm,783mm,2742mm).material(av_lacquer)
+av_socket = cylinder(12mm,28mm,2mm).offset(2105mm,798mm,2742mm).material(av_lacquer)
+component av_pin_joint():
+    hub = cylinder(10mm,23mm,1mm,sides=24).rotate(x=90).offset(z=-11.5mm).material(av_lacquer)
+    axle = cylinder(4.5mm,30mm,.6mm,sides=16).rotate(x=90).offset(z=-15mm).material(av_steel)
+    cap = cylinder(3.2mm,1.3mm,sides=6).rotate(x=90).offset(z=15mm).material(nickel)
+component av_link(length):
+    for side in [-1,1]:
+        bar = plate([8mm,length+8mm,3.8mm],5mm,bevel=.6mm).rotate(x=90).offset(0,length/2,side*9mm-2.5mm).material(av_lacquer)
+    parallel = plate([7mm,length+7mm,3mm],5mm,bevel=.5mm).rotate(x=90).offset(-18mm,length/2,-2.5mm).material(av_lacquer)
+    for end in [0,length]:
+        strap = plate([32mm,12mm,5mm],6mm,bevel=.6mm).rotate(x=90).offset(-9mm,end,-3mm).material(av_coating)
+        rivet = cylinder(3.2mm,9mm,.4mm,sides=12).rotate(x=90).offset(-18mm,end,-4.5mm).material(av_steel)
+component av_balance():
+    pair = av_link(297.16mm)
+    for yoke in [20mm,145mm]:
+        stud = cylinder(2.4mm,32mm,sides=12).rotate(x=90).offset(-16mm,yoke,-16mm).material(av_steel)
+    for side in [-1,1]:
+        spring = cylinder(3.4mm,109mm,sides=12).offset(-16mm,28mm,side*9mm).material(av_coating)
+        coil = cylinder(4.2mm,1.4mm,sides=12).offset(-16mm,28mm,side*9mm).material(av_steel).array(57,[0,1.92mm,0])
+        hook = cylinder(.85mm,125mm,sides=8).offset(-16mm,20mm,side*9mm).material(av_steel)
+component av_scissors():
+    lower = av_balance().rotate(z=20.69)
+    upper = av_link(296.62mm).rotate(z=-60.07).offset(-105mm,278mm,0)
+    root = av_pin_joint()
+    elbow = av_pin_joint().offset(-105mm,278mm,0)
+    knuckle = av_pin_joint().offset(152mm,426mm,0)
+    flex = sweep([[-8mm,4mm,0],[-114mm,274mm,0],[-109mm,296mm,0],[103mm,419mm,0],[119mm,455mm,0],
+        [139mm,465mm,0],[161mm,458mm,0],[171mm,439mm,0],[157mm,426mm,0]],1.78mm,10mm).material(matte_ink)
+av_arm = av_scissors().rotate(y=36).offset(2105mm,826mm,2742mm)
+# Domed spun shade, turned-over lip and a recessed warm diffuser.
+av_light = revolve([[74mm,0],[74mm,9mm],[72.7mm,20mm],[69mm,33mm],[63mm,45mm],[55mm,55mm],
+    [44mm,64mm],[32mm,70mm],[19mm,74mm],[14mm,75mm]],smooth=true).offset(2290.6mm,1177.3mm,2616.2mm).rotate(x=26,z=37).material(av_lacquer)
+av_bead = ring(71mm,74.9mm,4mm,1.3mm).attach(av_light.origin).offset(y=-2mm).material(av_lacquer)
+av_reflector = ring(49mm,71.5mm,1.9mm,.42mm).attach(av_light.origin).offset(y=-1.85mm).material(av_warm)
+av_bulb = cylinder(49mm,2.1mm,.9mm).attach(av_light.origin).offset(y=-2.3mm).material(av_led)
+av_swivel = revolve([[15mm,0],[18mm,3mm],[18mm,7mm],[15mm,9mm],[14mm,23mm],[10mm,31mm]],smooth=true)
+    .attach(av_light.top).offset(y=-.6mm).material(av_lacquer)
+av_collar = ring(14mm,15.2mm,2mm,.45mm).attach(av_light.top).offset(y=10mm).material(av_steel)
+av_handle = cylinder(2.4mm,53mm,.5mm,sides=20).attach(av_light.origin).offset(0,8mm,-72mm).rotate(x=-90).material(av_steel)
+av_tip = cylinder(4.2mm,6mm,1.2mm).attach(av_handle.top).material(av_steel)
+av_loop = sweep([[2197mm,1197mm,2698mm],[2193mm,1188mm,2692mm],[2211mm,1098mm,2677mm],[2200mm,1088mm,2673mm],
+    [2187mm,1097mm,2675mm],[2192mm,1184mm,2691mm],[2197mm,1197mm,2698mm]],.88mm,4mm).offset(33mm,54mm,-56mm).material(av_string)
+av_fob = ring(5.1mm,7.8mm,3mm,1mm).rotate(x=90).offset(2233mm,1148mm,2616mm).material(av_steel)
+av_tether = sweep([[2105mm,789mm,2742mm],[2097mm,782mm,2894mm],[1973mm,782mm,2860mm],
+    [1843mm,787mm,2913mm],[1689mm,886mm,2744mm]],2mm,23mm).material(matte_ink)

@@ -16,6 +16,7 @@ asset Part:
         .grid(4,2,step=[25mm,0,30mm])
 ```
 
+- For compact organic geometry try a multiline `fn` and `parametric` in [Liberty](../examples/liberty-compact.mesh). Run `./mw guide curves`. Use `./mw check FILE --agent --since-last` for short edit reports and `./mw guide feedback` for automated close-ups.
 - Use `fn` for scalar and outline expressions, `component` for shapes and local assemblies. Use `for i in range(6):`, `mirror(x):`, `.array`, `.grid` or `.radial` for repeated parts.
 - `./mw describe loft` gives syntax. `./mw examples --feature plate` finds actual files. `./mw guide TOPIC` opens composition, curves, plate, shading, graphics, patch, masks, studio, viewer or other chapters.
 - Run `./mw check FILE --summary` after edits, then `./mw build FILE --summary` for all three LODs. Add `--strict` to fail on a missed fit. Add `--texture-lod` to shrink coarse textures. Inspect out/NAME/sheet.png and report.json. `./mw pick FILE X Y` identifies the source at a preview pixel. Share the same review link after the build.

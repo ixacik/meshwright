@@ -541,6 +541,10 @@ fn map_surface(mesh: &mut Mesh) {
 /// Low pass for the normals on an implicit surface reconstructed at finite
 /// spacing. Exclude creases at unresolved thin walls from the filter kernel.
 pub fn fair_normals(mesh: &mut Mesh) {
+    fair_join_normals(mesh, false);
+}
+
+pub(crate) fn fair_join_normals(mesh: &mut Mesh, smooth_join: bool) {
     let mut normals = vec![Vec3::ZERO; mesh.points.len()];
     for (tri, ns) in mesh.triangles.iter().zip(&mesh.normals) {
         for (&idx, &n) in tri.iter().zip(ns) {
@@ -597,13 +601,63 @@ pub fn fair_normals(mesh: &mut Mesh) {
         *filtered = filtered.lerp(source, confidence).normalize_or_zero();
     }
     mesh.implicit_normals = Vec::new();
+    // At a tight smooth join the 60 degree guard can reject just *one*
+    // corner, leaving a seam through an otherwise welded fan. Seek a common
+    // normal inside the incident front hemispheres. Never flatten a fold
+    // whose faces admit no such normal, or an intentional zero-radius crease.
+    let mut shared = vec![false; normals.len()];
+    if smooth_join {
+        for (tri, ns) in mesh.triangles.iter().zip(&mesh.normals) {
+            for (&i, n) in tri.iter().zip(ns) {
+                shared[i] |= n.dot(normals[i]) <= 0.5;
+            }
+        }
+    }
+    if shared.iter().any(|&v| v) {
+        let mut fans = std::collections::BTreeMap::<usize, Vec<Vec3>>::new();
+        for &tri in &mesh.triangles {
+            if !tri.iter().any(|&i| shared[i]) {
+                continue;
+            }
+            let [a, b, c] = tri.map(|i| mesh.points[i]);
+            let face = (b - a).cross(c - a).normalize_or_zero();
+            for i in tri {
+                if shared[i] {
+                    fans.entry(i).or_default().push(face);
+                }
+            }
+        }
+        for (i, fan) in fans {
+            if let Some(n) = shared_normal(normals[i], &fan) {
+                normals[i] = n;
+            } else {
+                shared[i] = false;
+            }
+        }
+    }
     for (tri, ns) in mesh.triangles.iter().zip(&mut mesh.normals) {
         for (&i, n) in tri.iter().zip(ns) {
-            if n.dot(normals[i]) > 0.5 {
+            if shared[i] || n.dot(normals[i]) > 0.5 {
                 *n = normals[i];
             }
         }
     }
+}
+
+// Alternating projections onto offset half-spaces. A small positive
+// margin avoids a grazing or back-facing shading normal at any corner.
+fn shared_normal(seed: Vec3, faces: &[Vec3]) -> Option<Vec3> {
+    let mut n = seed;
+    for _ in 0..12 {
+        for &face in faces {
+            n += face * (0.12 - n.dot(face)).max(0.);
+        }
+        let candidate = n.try_normalize()?;
+        if faces.iter().all(|face| candidate.dot(*face) > 0.05) {
+            return Some(candidate);
+        }
+    }
+    None
 }
 
 #[test]

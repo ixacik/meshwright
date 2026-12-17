@@ -44,6 +44,12 @@ asset Channel:
     wall = profile_loft([[0,bottom],[2,top]]).material(steel)
 ```
 
+### Reduce dense polygon lofts
+
+Use `profile_loft(sections,smooth=false,lod_error=[1mm,4mm])` for a sampled loft. A [parametric surface](curves.md#sculpt-a-closed-surface-from-a-function) generates the same form. In JSON, set `"smooth":false,"lod_error":[0.001,0.004]` on the loft. Supply only polygon profiles.
+
+Two lengths control LOD 1 and 2. Three lengths control LOD 0, 1 and 2. Zero keeps all samples. The reducer retains the seam and both end stations and inserts whole rows and columns where source samples exceed the allowed distance from the reduced wall triangles or boundary segments. The length bounds sampled deviation before any modifiers. The reducer keeps extra support rings around steep tapers to prevent thin triangles. A failed contour or cap check falls back to the full input. A subdivided loft with a W301 warning retries finer sampling from a previous level while keeping the requested scene and material LOD. Inspect clearances and triangle counts again at each LOD.
+
 ## Sweep
 
 `profile_sweep(path, sections, twist=0, up=..., smooth=true)` interpolates
@@ -148,3 +154,10 @@ follow the asset's segment count and LOD. Polygon corners stay in the mesh.
 The compiler checks sampled contours and rejects local reversals inside bends.
 Keep bend radii generous and inspect for collisions between distant parts of a
 path. A single outline cannot have holes.
+
+
+## Diagnosing a tight bend
+
+Sweep station numbers start at zero. Each circular fillet consumes `bend*tan(turn/2)` on its two adjacent straight segments. A failed sweep reports the tightest segment, the upper bound on the bend radius and the current tube radius. Choose a bend strictly above the tube radius and below the reported bound. When there is no such value, spread the limiting waypoints apart or shrink the tube.
+
+A folded `profile_sweep` reports the two sampled stations and the failing profile vertex. If the centreline is still advancing, the suggested scale bounds uniform shrinkage of both profile axes at that pair. Other pairs may impose tighter limits. Recheck all LODs after the edit.

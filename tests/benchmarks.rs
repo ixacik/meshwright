@@ -34,6 +34,9 @@ fn automotive_benchmarks_keep_openings_at_every_lod() {
             if lod == 0 {
                 let report = diagnostics::inspect(&scene, part, None).unwrap();
                 assert_eq!(report["self_intersections"]["triangle_pairs"], 0, "{name}");
+                if name == "alloy" {
+                    assert_eq!(report["normal_split_edges"], 0, "smooth casting seam");
+                }
                 if name == "bonnet" {
                     assert!(report["symmetry"]["rms_mm"].as_f64().unwrap() < 0.1);
                 }

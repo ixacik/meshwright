@@ -1,5 +1,6 @@
 mod agent;
 mod doctor;
+mod feedback;
 mod live;
 mod pack;
 mod reference;
@@ -33,6 +34,7 @@ meshwright compare FILE VIEW.json [SILHOUETTE.png]
   Append --lod 0|1|2 to render, pick, inspect, check, compare or textures for a particular level
   Surface passes: zebra[:DEG], curvature[:MAX_PER_M], studio-reflections[:DEG],
   glossy-black, silhouette, section[:FRACTION], overlay:REFERENCE.png
+  Material diagnostics: repeat, weather
   Optical passes: beauty, beauty-off (without emission), beauty-opaque (core glTF fallback)
 meshwright pick FILE X Y [AZIMUTH ELEVATION WIDTH]
 meshwright uv FILE PART OUTPUT.svg [0|1]
@@ -45,6 +47,7 @@ meshwright examples --feature NAME    Find uses in the example library
 meshwright guide [TOPIC]              Print the .mesh guide or a surfacing chapter
 meshwright inspect FILE --audit       Inspect fit and planar shading
 meshwright check FILE [--summary [--strict] | --explain W301|W303 [--part ID]]
+meshwright check FILE --agent [--since-last] [--strict] [--part ID [--min-visible 0..1]] [--angle AZ EL] [--out DIR]
 meshwright review FILE --visual [OUT]     Multi-angle visual report
 meshwright agent FILE                 Revision-scoped requests via JSON lines
 meshwright doctor FILE [--plan PLAN.json] [--require fits,visibility,...] [--out DIR] [--no-closeups] [--all-lods | --lod N]
@@ -257,6 +260,9 @@ fn run(args: &[String], debug_dir: &mut PathBuf) -> Result<Value> {
                 width,
                 opts.get(1).map_or("beauty", String::as_str),
             )
+        }
+        ("check", [flag, extra @ ..]) if flag == "--agent" => {
+            feedback::check(&asset, &scene, file, lod, extra)
         }
         ("check", []) => Ok(summary),
         ("inspect", [flag]) if flag == "--audit" => {

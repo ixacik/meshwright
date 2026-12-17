@@ -228,48 +228,84 @@ fn extrude(poly: &[Vec2], height: f32) -> Result<Mesh> {
 // segment instead of silently folding the tube back through itself.
 fn sweep(path: &[Vec3], r: f32, b: f32, n: usize) -> Result<Mesh> {
     require(
-        (2..=128).contains(&path.len()) && r > 0. && b >= 0. && (path.len() == 2 || b > r),
-        "sweep requires 2..128 points, positive radius and bend > radius for corners",
+        (2..=128).contains(&path.len()) && r > 0. && b >= 0.,
+        "sweep requires 2..128 points, positive radius and nonnegative bend",
     )?;
     let dirs = path
         .windows(2)
-        .map(|p| {
-            (p[1] - p[0])
-                .try_normalize()
-                .ok_or("E211 coincident path points".to_string())
+        .enumerate()
+        .map(|(i, p)| {
+            (p[1] - p[0]).try_normalize().ok_or_else(|| {
+                format!(
+                    "E211 coincident path points at stations {i} and {}. Remove a duplicate waypoint",
+                    i + 1
+                )
+            })
         })
         .collect::<Result<Vec<_>>>()?;
+    let mut turns = vec![0.; path.len()];
+    for (j, pair) in dirs.windows(2).enumerate() {
+        let theta = pair[0].cross(pair[1]).length().atan2(pair[0].dot(pair[1]));
+        if theta >= std::f32::consts::PI - 0.0005 {
+            return Err(format!(
+                "E200 path reverses direction at station {}. Add an intermediate waypoint",
+                j + 1
+            ));
+        }
+        if theta >= 1e-4 {
+            turns[j + 1] = theta;
+        }
+    }
+    // A circular fillet uses bend*tan(turn/2) on each adjacent segment.
+    // Report the limiting pair even when the first failed pair is longer.
+    let cut = |i: usize| (turns[i] * 0.5).tan();
+    let mut limit = f32::INFINITY;
+    let mut segment = 0;
+    for (i, pair) in path.windows(2).enumerate() {
+        let available = pair[0].distance(pair[1]) - 1e-6;
+        if available <= 0. {
+            return Err(format!(
+                "E200 sweep segment too short at stations {i} and {}. Separate waypoints by more than 1 micrometre",
+                i + 1
+            ));
+        }
+        let cost = cut(i) + cut(i + 1);
+        if cost > 0. && available / cost < limit {
+            limit = available / cost;
+            segment = i;
+        }
+    }
+    if b >= limit || (path.len() > 2 && b <= r) {
+        let hint = if limit.is_finite() {
+            format!(
+                "Stations {segment} and {} limit bend to below {limit} m. {}",
+                segment + 1,
+                if r >= limit {
+                    "Reduce radius or space waypoints farther apart."
+                } else {
+                    "Choose bend strictly between radius and this limit."
+                }
+            )
+        } else {
+            "The path is straight. Remove intermediate stations or increase bend.".to_owned()
+        };
+        return Err(format!(
+            "E200 sweep bend does not fit. Need bend > radius for corners, got bend {b} m and radius {r} m. {hint}"
+        ));
+    }
     let mut stations = vec![(path[0], dirs[0])];
-    let mut used = 0.;
     for i in 1..path.len() {
         let prev = dirs[i - 1];
-        let available = path[i].distance(path[i - 1]) - used;
         if i == dirs.len() {
-            require(
-                available > 1e-6,
-                "final segment too short for bend. Increase lead or reduce bend",
-            )?;
             stations.push((path[i], prev));
             break;
         }
-        let next = dirs[i];
-        let cross = prev.cross(next);
-        let theta = cross.length().atan2(prev.dot(next));
-        if theta < 1e-4 {
-            require(available > 0., "overlapping bend")?;
-            used = 0.;
+        let theta = turns[i];
+        if theta == 0. {
             continue;
         }
-        require(
-            theta < std::f32::consts::PI - 0.0005,
-            "path reverses direction. Add an intermediate waypoint",
-        )?;
-        let axis = cross.normalize();
-        used = b * (theta * 0.5).tan();
-        require(
-            used + 1e-6 < available,
-            "bend does not fit. Space waypoints farther apart or decrease bend",
-        )?;
+        let axis = prev.cross(dirs[i]).normalize();
+        let used = b * cut(i);
         let center = path[i] - used * prev + b * axis.cross(prev);
         let k = ((theta * n as f32 / TAU).ceil() as usize).max(3);
         for j in 0..=k {
@@ -444,7 +480,7 @@ pub fn build(form: &Form, n: usize, route: &[Vec3], lod: usize) -> Result<(Mesh,
             crease = 36.;
             p.build(n, lod)?
         }
-        Form::ProfileLoft(p) => p.build(n)?,
+        Form::ProfileLoft(p) => p.build_lod(n, lod)?,
         Form::ProfileSweep(p) => p.build(n)?,
         Form::Panel {
             openings,

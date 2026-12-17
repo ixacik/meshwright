@@ -1,6 +1,7 @@
 //! Corresponding planar loops along a straight axis or a transported spline.
 //! Keep the 2D contours until the end so concave caps can be triangulated in
 //! their own planes, even on a twisted 3D path.
+mod reduce;
 use crate::{Mesh, Result, geometry::require};
 use glam::{Quat, Vec2, Vec3};
 use serde::Deserialize;
@@ -21,6 +22,7 @@ fn smooth_default() -> bool {
 #[derive(Deserialize, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct ProfileLoft {
+    lod_error: Option<Vec<f32>>,
     sections: Vec<(f32, Profile)>,
     #[serde(default = "smooth_default")]
     smooth: bool,
@@ -415,10 +417,12 @@ fn skin(sections: &Sections, stations: &[Station], smooth: bool) -> Result<Mesh>
     let span = stations.last().unwrap().at - start;
     for (j, st) in stations.iter().enumerate() {
         let row = sections.sample(st.at, smooth);
-        require(
-            simple(&row) && area(&row) < 0.,
-            "profile folds between stations. Align first vertices and loop correspondence",
-        )?;
+        if !simple(&row) || area(&row) >= 0. {
+            return Err(format!(
+                "E200 profile folds between stations at sample {j} (station {}). Align first vertices and loop correspondence or disable smoothing",
+                st.at
+            ));
+        }
         let depth = st.width.cross(st.tangent);
         let base = mesh.points.len();
         mesh.points
@@ -446,10 +450,24 @@ fn skin(sections: &Sections, stations: &[Station], smooth: bool) -> Result<Mesh>
             for i in 0..n {
                 let next = base + (i + 1) % n;
                 let here = base + i;
-                require(
-                    axis.dot(mesh.points[here] - mesh.points[here - n]) > 0.,
-                    "profile sweep folds inside a bend. Reduce section size or soften the path",
-                )?;
+                let advance = axis.dot(mesh.points[here] - mesh.points[here - n]);
+                if advance <= 0. {
+                    let step = axis.dot(st.center - prev.center);
+                    let fix = if step > 0. {
+                        let scale = step / (step - advance);
+                        format!(
+                            "Scale both profile axes by less than {scale:.5} at this pair, or soften the path"
+                        )
+                    } else {
+                        "Remove the cusp or soften the path".to_owned()
+                    };
+                    return Err(format!(
+                        "E200 profile sweep folds inside a bend between samples {} and {j} (stations {} to {}, profile vertex {i}). {fix}",
+                        j - 1,
+                        prev.at,
+                        st.at
+                    ));
+                }
                 let ids = [here - n, next - n, next, here];
                 let [a, b, c, d] = ids.map(|k| mesh.points[k]);
                 require(
@@ -490,7 +508,47 @@ fn skin(sections: &Sections, stations: &[Station], smooth: bool) -> Result<Mesh>
 
 impl ProfileLoft {
     pub fn build(&self, n: usize) -> Result<Mesh> {
+        self.build_lod(n, 0)
+    }
+    fn error(&self, lod: usize) -> f32 {
+        self.lod_error
+            .as_ref()
+            .and_then(|errors| errors.iter().rev().nth(2 - lod.min(2)))
+            .copied()
+            .unwrap_or(0.)
+    }
+    pub(crate) fn finer_level(&self, lod: usize) -> Option<usize> {
+        (0..lod)
+            .rev()
+            .find(|&level| self.error(level) < self.error(lod))
+    }
+    pub(crate) fn build_lod(&self, n: usize, lod: usize) -> Result<Mesh> {
         let shapes = Sections::new(&self.sections, n)?;
+        if let Some(errors) = &self.lod_error {
+            require(
+                !self.smooth
+                    && self
+                        .sections
+                        .iter()
+                        .all(|(_, p)| matches!(p, Profile::Polygon(_))),
+                "profile_loft lod_error requires polygon rows and smooth=false",
+            )?;
+            require(
+                (2..=3).contains(&errors.len()) && errors.iter().all(|e| e.is_finite() && *e >= 0.),
+                "profile_loft lod_error requires two or three nonnegative lengths",
+            )?;
+            let error = self.error(lod);
+            if error > 0.
+                && let Some(reduced) = shapes.reduced(error)
+                && let Ok(mesh) = self.skin(&reduced, n)
+            {
+                return Ok(mesh);
+            }
+        }
+        self.skin(&shapes, n)
+    }
+
+    fn skin(&self, shapes: &Sections, n: usize) -> Result<Mesh> {
         let steps = if self.smooth && shapes.keys.len() > 2 {
             (n / 8).clamp(2, 16)
         } else {
@@ -509,7 +567,7 @@ impl ProfileLoft {
             }
         }
         stations.push(station(*shapes.keys.last().unwrap()));
-        skin(&shapes, &stations, self.smooth)
+        skin(shapes, &stations, self.smooth)
     }
 }
 

@@ -1,70 +1,136 @@
-plaster = material("#776b61",0.86,grain=0.075,normal_scale=0.28,tile=[125mm,125mm])
-trim = material("#e8e2d9",0.51)
+# Smooth matte drywall. The cutaway faces below use the same paint.
+plaster = material("#b5b5b5",.88,albedo_map="plaster.png",normal_map="plaster_n.png",normal_scale=.36,tile=[.32,.32])
+matte_trim = material("#e8e2d9",.72,finish="paint",grain=.045,normal_scale=.12,tile=[83mm,83mm])
+trim = material("#e8e2d9",.42,finish="paint",grain=.045,normal_scale=.12,clearcoat=.13,tile=[83mm,83mm])
 timber = material("#b99471",0.46,finish="oak",grain=0.21,variation=0.21,clearcoat=0.09,tile=[1.65,0.62])
-for i in range(19):
-    flooring = box(4.96,34mm,180mm,0.85mm).offset(.71,-34mm,-345mm+i*180mm).material(timber).uv("box",offset=[i*0.17,i*0.31])
-wall = box(4.96,1.77,66mm).offset(.71,940mm,-436mm).material(plaster)
-panel = box(4.96,950mm,66mm).offset(.71,0,-436mm).material(trim)
-for i in range(30):
-    stile = box(158mm,942mm,9mm,1.2mm).offset(-1.61+i*0.16,0,-399mm).material(trim)
-    ifill = box(154mm,936mm,3mm,1.4mm).offset(-1.61+i*0.16,0,-394mm).material(trim)
-for h,t,d in [[0,96,23],[94,12,17],[915,41,26],[948,11,34],[956,6,30]]:
-    rail = box(4.82,t*1mm,d*1mm,2mm).offset(.71,h*1mm,-402mm+d*0.5mm).material(trim)
-# Closed interior with the outside faces masked for an overhead cutaway.
-inside = material("#776b61",0.86,albedo_map="cutaway.png",alpha_cutoff=0.5)
-chalk = material("#efebe3",0.8,albedo_map="cutaway.png",alpha_cutoff=0.5)
-ceiling = box(4.82,0.03,3.383).rotate(x=180).offset(.71,2.74,1.2885).material(chalk).uv("top")
-plafond = cylinder(138mm,24mm,7mm).offset(.85,2.686,1.241238).material(trim)
-diffuser = cylinder(124mm,24mm,10mm).offset(.85,2.665,1.241238).material(chalk)
-tvwall = box(4.82,68mm,1.76).rotate(x=-90).offset(.71,1.83,3.048).material(inside).uv("top")
-tvpanel = box(4.82,68mm,950mm).rotate(x=-90).offset(.71,.475,3.048).material(chalk).uv("top")
-for h,t,d in [[0,96,23],[94,12,17],[915,41,26],[948,11,34],[956,6,30]]:
-    tvrail = box(4.82,d*1mm,t*1mm).rotate(x=-90).offset(.71,h*1mm+t*.5mm,2.98).material(chalk).uv("top")
-diningwall = box(70mm,1.76,2.35).offset(-1.735,.95,.772).material(plaster)
-diningpanel = box(70mm,.95,2.35).offset(-1.735,0,.772).material(trim)
+# 10 courses of matte oak. Coordinate the photographed pores and V joints
+# with the plate edges. The local box coordinates start at each plate centre.
+# Read only the occlusion channel so the board grain keeps its relief without varnish.
+oak_floor = material(roughness=.78,ior=1.44,albedo_map="boards.png",normal_map="boards_n.png",ao_map="boards_orm.png",normal_scale=.88,tile=[2.12,1.8])
+fn oak_phase(row) = .37*(row-10*floor(row/10))
+# The oblique bay joins (-1.70,.277) to (-1.02,-.403). Scribe the first
+# boards under the wall and carry the five trim profiles around both mitres.
+for i in range(4):
+    flooring = extrude([[-1.05-i*.18,-.435],[3.19,-.435],[3.19,-.255],[-1.23-i*.18,-.255]],.034).offset(0,-.034,i*.18).material(oak_floor).uv("box",offset=[.11,(.435+i*.18)/1.8])
 for i in range(15):
-    side = box(12mm,938mm,154mm,1.6mm).offset(-1.695,0,-.325+i*.156).material(trim)
-for h,t,d in [[0,96,23],[94,12,17],[915,41,26],[948,11,34],[956,6,30]]:
-    siderail = box(d*1mm,t*1mm,2.35,2mm).offset(-1.70+d*0.5mm,h*1mm,0.772).material(trim)
-switch = box(15mm,84mm,84mm,4mm).offset(-1.693,1.06,1.767).material(trim)
-rocker = box(8mm,59mm,61mm,2mm).offset(-1.682,1.073,1.767).rotate(z=-5).material(trim)
-thermostat = box(32mm,86mm,153mm,5mm).offset(-1.685,1.13,1.413).material(trim)
-lcd = box(3mm,56mm,96mm,1mm).offset(-1.668,1.146,1.411).material(ink)
-doorpost = box(70mm,2.71,188mm).offset(-1.735,0,2.886).material(plaster)
-lintel = box(70mm,.56,.845).offset(-1.735,2.15,2.3695).material(plaster)
+    # Stagger the short ends. Keep the centre board named for the rug contact test.
+    joint = -.93+.58*sin(i*137)
+    left_board = plate([1.77+joint,180mm,0],34mm,bevel=.56mm).offset((joint-1.77)/2,-34mm,.375+i*.18).material(oak_floor).uv("box",offset=[oak_phase(i+7)-(1.77+joint)/4.24,(i+7.5)/10])
+    floorboard = plate([2.12,180mm,0],34mm,bevel=.56mm).offset(joint+1.06,-34mm,.375+i*.18).material(oak_floor).uv("box",offset=[oak_phase(i+4)+.5,(i+4.5)/10])
+    right_board = plate([1.07-joint,180mm,0],34mm,bevel=.56mm).offset((5.31+joint)/2,-34mm,.375+i*.18).material(oak_floor).uv("box",offset=[oak_phase(i+11)+(1.07-joint)/4.24,(i+11.5)/10])
+wall = box(4.24,1.77,66mm).offset(1.07,940mm,-436mm).material(plaster).uv("box")
+panel = box(4.24,950mm,66mm).offset(1.07,0,-436mm).material(matte_trim)
+# Local +Z faces the room. Keep the two rounded steps and the 2 mm
+# shadow joint of the desk boards, adjusting pitch to fit each run.
+component board_back(pitch,h) = box(pitch-2mm,9mm,h,1.2mm).rotate(x=90).material(matte_trim).uv("top")
+component board_face(pitch,h) = box(pitch-5mm,3mm,h-6mm,1.4mm).rotate(x=90).material(matte_trim).uv("top")
+component panel_run(width,count,h):
+    pitch = width/count
+    for i in range(count):
+        u = (i+.5)*pitch-width/2
+        stile = board_back(pitch,h).offset(u,h/2,-.5mm)
+        ifill = board_face(pitch,h).offset(u,h/2,7.5mm)
+
+rail_profile = [[0,96,23],[94,12,17],[915,41,26],[948,11,34],[956,6,30]]
+for i in range(26):
+    stile = board_back(159mm,942mm).offset(-.94+i*.159,471mm,-403.5mm)
+    ifill = board_face(159mm,942mm).offset(-.94+i*.159,471mm,-395.5mm)
+for h,t,d in rail_profile:
+    rail = box(4.14,t*1mm,d*1mm,2mm).offset(1.05,h*1mm,-402mm+d*0.5mm).material(matte_trim)
+baywall = extrude([[-1.7,.277],[-1.77,.248],[-1.049,-.469],[-1.02,-.403]],1.76).offset(0,.95,0).material(plaster).uv("box")
+baypanel = extrude([[-1.7,.277],[-1.77,.248],[-1.049,-.469],[-1.02,-.403]],.95).material(matte_trim)
+bay_boards = panel_run(.962,6,.942).rotate(y=45).offset(-1.36,0,-.063)
+for h,t,d in rail_profile:
+    bayrail = box(.962,t*1mm,d*1mm,2mm).rotate(y=45).offset(-1.36+d*.000353553,h*1mm,-.063+d*.000353553).material(matte_trim)
+# Closed interior with the outside faces masked for an overhead cutaway.
+inside = material("#b1b1b1",.88,albedo_map="cutaway.png",alpha_cutoff=0.5,normal_map="plaster_n.png",normal_scale=.4,tile=[.32,.32])
+# Recessed paint seen through the joints on the masked TV wall. The
+# cutaway hides the board sides that would ordinarily shade the grooves.
+joint_paint = material("#938e86",.88,albedo_map="cutaway.png",alpha_cutoff=.5)
+# Preserve the cutaway on the back of the painted panels and plaster.
+tv_plaster = material("#b1b1b1",.93,albedo_map="cutaway.png",alpha_cutoff=.5,
+    normal_scale=.55,normal_map="../living/roller_n.png",roughness_map="../living/roller_r.png")
+cutaway_trim = material("#e8e2d9",.62,albedo_map="cutaway.png",alpha_cutoff=.5,
+    normal_scale=.78,normal_map="../living/satin_paint_n.png",roughness_map="../living/satin_paint_r.png")
+chalk = material("#efebe3",0.8,albedo_map="cutaway.png",alpha_cutoff=0.5)
+ceiling = extrude([[-1.70,-.277],[-1.02,.403],[3.12,.403],[3.12,-2.98],[-1.70,-2.98]],.03).rotate(x=180).offset(0,2.74,0).material(chalk).uv("top")
+opal = material("#f1f0e8",.46)
+plafond = revolve([[130mm,0],[137mm,3mm],[138mm,6mm],[138mm,13mm],[134mm,16mm],[112mm,18mm],[111mm,24mm]],smooth=true)
+    .offset(.85,2.686,1.241238).material(matte_trim)
+retainer = ring(121mm,130mm,4mm,1mm).offset(.85,2.683,1.241238).material(back_abs)
+diffuser = revolve([[0,0],[66mm,2mm],[103mm,7mm],[118mm,13mm],[124mm,19mm],[125mm,24mm],[124mm,27mm]],smooth=true)
+    .offset(.85,2.657,1.241238).material(opal)
+tvwall = box(4.82,68mm,1.76).rotate(x=-90).offset(.71,1.83,3.048).material(tv_plaster).uv("top",[10.8,.98],[0,.01])
+tvpanel = box(4.82,68mm,950mm).rotate(x=-90).offset(.71,.475,3.048).material(joint_paint).uv("top")
+tv_boards = panel_run(4.82,30,.942).rotate(y=180).offset(.71,0,2.98).material(cutaway_trim)
+for h,t,d in rail_profile:
+    tvrail = box(4.82,d*1mm,t*1mm).rotate(x=-90).offset(.71,h*1mm+t*.5mm,2.98).material(cutaway_trim).uv("top",[4.82/.94,t/157],[.5,0],rotate=90)
+# Previous wall plug, just visible to the right of the thermostat.
+diningwall = box(1.76,70mm,1.699)
+    .pocket("fixing",[6.8mm,7.2mm],8mm,at=[649mm,240mm],bevel=.55mm)
+    .rotate(z=-90).offset(-1.77,1.83,1.0975).material(plaster).uv("box",rotate=90)
+old_plug = ring(2.18mm,3.35mm,6.6mm,.28mm).rotate(z=-90).offset(-1.7064,1.181,1.3375).material(back_abs)
+bore = cylinder(2.18mm,1mm).rotate(z=-90).offset(-1.708,1.181,1.3375).material(recess_abs)
+for y,z,w,h in [[1.186,1.333,2.1,2.8],[1.192,1.341,1.7,3.1],[1.196,1.335,3.4,.74],[1.207,1.337,.9,1.7]]:
+    fleck = plate([[0,-w*.5mm],[h*.47mm,-w*.34mm],[h*.36mm,w*.21mm],[-h*.11mm,w*.53mm],[-h*.55mm,-w*.14mm]],.13mm)
+        .rotate(z=-90).offset(-1.7,y,z).material(back_abs)
+diningpanel = box(70mm,.95,1.699).offset(-1.735,0,1.0975).material(matte_trim)
+dining_boards = panel_run(1.6355,10,.942).rotate(y=90).offset(-1.70,0,1.09475)
+for h,t,d in rail_profile:
+    siderail = box(d*1mm,t*1mm,1.636,2mm).offset(-1.70+d*0.5mm,h*1mm,1.095).material(matte_trim)
+switch = wall_switch().rotate(y=90).offset(-1.70,1.102,1.767)
+thermostat = honeywell().rotate(y=90).offset(-1.70,1.173,1.413)
+doorpost = box(70mm,2.71,188mm).offset(-1.735,0,2.886).material(plaster).uv("box")
+# Short return between the door casing and the TV wall.
+post_boards = panel_run(.1535,1,.942).rotate(y=90).offset(-1.70,0,2.90325)
+for h,t,d in rail_profile:
+    postrail = box(d*1mm,t*1mm,.1535,2mm).offset(-1.70+d*0.5mm,h*1mm,2.90325).material(matte_trim)
+lintel = box(70mm,.56,.845).offset(-1.735,2.15,2.3695).material(plaster).uv("box")
 for z in [1.935,2.804]:
-    jamb = box(109mm,2.196,58mm,3mm).offset(-1.724,0,z).material(trim)
-    stop = box(48mm,2.15,10mm,1mm).offset(-1.753,0,z).material(trim)
-doorhead = box(110mm,67mm,.928,3mm).offset(-1.725,2.134,2.369).material(trim)
-frost = material("#ede9de",0.31,transmission=0.89,thickness=5mm)
+    jamb = box(109mm,2.196,58mm,3mm).offset(-1.724,0,z).material(matte_trim)
+    stop = box(48mm,2.134,10mm,1mm).offset(-1.753,0,2.3695+(z-2.3695)*.926).material(matte_trim)
+    jamb_casing = box(13mm,2.14,45mm,2.2mm).offset(-1.665,0,z).material(matte_trim)
+    quirk = box(6mm,2.14,8mm,1.3mm).offset(-1.659,0,2.3695+(z-2.3695)*1.043).material(matte_trim)
+doorhead = box(110mm,67mm,.928,3mm).offset(-1.725,2.134,2.369).material(matte_trim)
+casing_head = box(13mm,53mm,.915,2mm).offset(-1.665,2.14,2.3695).material(matte_trim)
+threshold = plate([105mm,811mm,2mm],5mm,bevel=1.5mm).offset(-1.724,0,2.3695).material(satin)
+strike = plate([38mm,112mm,3mm],1.7mm,cuts=[[[0,0],[16mm,32mm,2mm],0,.4mm]],bevel=.4mm)
+    .rotate(x=90).offset(-1.688,1.047,1.964).material(nickel)
+keeper = plate([16mm,32mm,2mm],.45mm).rotate(x=90).offset(-1.688,1.047,1.964).material(recess_abs)
+for y in [1.007,1.087]:
+    pin = cylinder(3mm,1mm,sides=16).rotate(x=90).offset(-1.688,y,1.9657).material(satin)
+frost = material("#ede9de",.43,transmission=.89,thickness=6mm,grain=.065,normal_scale=.14,tile=[32mm,32mm])
 component glazed_door():
     for x in [53mm,747mm]:
-        stile = box(106mm,2.122,41mm,1.4mm).offset(x,7mm,0).material(trim)
-    foot = box(588mm,193mm,41mm,1mm).offset(400mm,7mm,0).material(trim)
-    head = box(588mm,101mm,41mm,1mm).offset(400mm,2.028,0).material(trim)
+        stile = box(106mm,2.122,41mm,1.4mm).offset(x,7mm,0).material(matte_trim)
+    foot = box(588mm,193mm,41mm,1mm).offset(400mm,7mm,0).material(matte_trim)
+    head = box(588mm,101mm,41mm,1mm).offset(400mm,2.028,0).material(matte_trim)
     for i in range(4):
-        pane = box(589mm,388mm,6mm,1mm).offset(400mm,.2+i*.48,0).material(frost)
-        for x in [110mm,690mm]:
-            bead = box(10mm,388mm,25mm,3mm).offset(x,.20+i*.48,0).material(trim)
-        for y in [201mm,579mm]:
-            bar = box(580mm,10mm,25mm,3mm).offset(.4,y+i*.48,0).material(trim)
+        pane = box(588mm,388mm,6mm).offset(400mm,.2+i*.48,0).material(frost)
+        for s in [-1,1]:
+            seal = plate([588mm,388mm,0],2mm,cuts=[[[0,0],[560mm,360mm,1mm],0,0]])
+                .rotate(x=s*90).offset(.4,.394+i*.48,s*3mm).material(back_abs)
+            bead = plate([588mm,388mm,0],13mm,cuts=[[[0,0],[564mm,364mm,1mm],0,5mm]],bevel=.6mm)
+                .rotate(x=s*90).offset(.4,.394+i*.48,s*5mm).material(matte_trim)
     for j in range(3):
-        muntin = box(588mm,92mm,41mm,1mm).offset(.4,.588+j*.48,0).material(trim)
+        muntin = box(588mm,92mm,41mm,1mm).offset(.4,.588+j*.48,0).material(matte_trim)
+    # The latch, both handles and the hinge knuckles travel with the leaf.
+    latch_plate = plate([112mm,21mm,2mm],1.4mm,bevel=.38mm).rotate(z=-90).offset(.8,1.047,0).material(nickel)
+    tongue = plate([[-6mm,0],[6mm,0],[6mm,1mm],[-4mm,8mm],[-6mm,8mm]],22mm)
+        .rotate(y=90).offset(.8014,1.036,0).material(satin)
     for s in [-1,1]:
-        rose = cylinder(27mm,9mm,1mm).offset(.741,1.047,s*19mm).rotate(x=s*90).material(nickel)
-        lever = sweep([[741mm,1.047,s*26mm],[741mm,1.047,s*66mm],[625mm,1.044,s*66mm]],9mm,22mm).material(ink)
+        rose = cylinder(26mm,6mm,1mm).offset(.741,1.047,s*20.5mm).rotate(x=s*90).material(nickel)
+        washer = ring(10mm,19mm,1.6mm,.5mm).offset(.741,1.047,s*26.5mm).rotate(x=s*90).material(satin)
+        collar = cylinder(12mm,11mm,1mm).offset(.741,1.047,s*27mm).rotate(x=s*90).material(nickel)
+        for y in [1.026,1.068]:
+            screw = cylinder(2.4mm,1mm,.35mm,sides=16).offset(.741,y,s*26.5mm).rotate(x=s*90).material(satin)
+            slot = box(3.2mm,.52mm,.32mm).offset(.741,y-.26mm,s*27.55mm).material(matte_ink)
+        lever = sweep([[741mm,1.047,s*36mm],[741mm,1.047,s*66mm],[625mm,1.047,s*66mm]],8mm,20mm).material(nickel)
+        grip = cylinder(10mm,87mm,2mm).rotate(z=90).offset(.712,1.047,s*66mm).material(matte_ink)
+        endcap = cylinder(9mm,3mm,1mm).rotate(z=90).offset(.625,1.047,s*66mm).material(nickel)
     for y in [.18,1.01,1.87]:
-        hinge = cylinder(7mm,122mm,1mm).offset(0,y,-.018).material(nickel)
-door = glazed_door().offset(-1.673,0,2.785).rotate(y=13)
-# The view through the door ends at the panelled cupboard across the threshold.
-hallway = box(.91,32mm,1.21).offset(-2.225,-32mm,2.426).material(timber).uv("box")
-cupboard = box(55mm,2.59,1.21).offset(-2.68,0,2.426).material(plaster)
-reveal = box(880mm,2.59,48mm).offset(-2.21,0,3.006).material(plaster)
-for s in [-1,1]:
-    hall_door = box(34mm,2.15,554mm,2mm).offset(-2.64,0,2.407+s*.279).material(trim)
-    handle = cylinder(16mm,38mm,5mm).rotate(z=-90).offset(-2.624,1.038,2.407+s*.063).material(nickel)
-    for y,h in [[.39,.56],[1.403,1.17]]:
-        hall_panel = box(13mm,h,.389,5mm).offset(-2.619,y-h/2,2.407+s*.279).material(trim)
-        for t in [-1,1]:
-            rail_trim = box(19mm,23mm,.414,4mm).offset(-2.614,y+t*h/2-.012,2.407+s*.279).material(trim)
-            stile_trim = box(19mm,h,23mm,4mm).offset(-2.614,y-h/2,2.407+s*.279+t*.199).material(trim)
+        hinge = cylinder(5mm,122mm,1mm).offset(0,y,-.021).material(nickel)
+        flange = plate([26mm,108mm,2mm],1.6mm,bevel=.4mm).rotate(x=-90).offset(.014,y+.061,-.0205).material(satin)
+        for j in range(3):
+            barrel = cylinder(7mm,38mm,.7mm,sides=24).offset(0,y+.003+j*.039,-.021).material(satin)
+            hinge_screw = cylinder(2.6mm,1mm,.32mm,sides=16).rotate(x=-90).offset(.017,y+.022+j*.039,-.0221).material(nickel)

@@ -586,10 +586,7 @@ pub(crate) fn insert(
             let uv = Uv::default();
             textures.map_mesh(&mut mesh, if host { &p.uv } else { &uv }, lightmap)?;
             scene.triangles += mesh.triangles.len();
-            require(
-                scene.triangles <= 3_000_000 && scene.parts.len() < 4096,
-                "scene exceeds 3M triangles or 4096 instances",
-            )?;
+            require(scene.triangles <= 3_000_000, "scene exceeds 3M triangles")?;
             let parent = if host {
                 p.on.as_deref()
                     .and_then(|s| s.split_once('.'))

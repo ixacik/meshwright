@@ -1,0 +1,335 @@
+# The galley runs from the hall towards the glazed garden door. Dimensions in
+# the room frame measure along the counter from the entry, +Z into the aisle.
+kit_white = material("#eeeae0",.39,clearcoat=.14,grain=.024,tile=[52mm,52mm])
+kit_ceramic = material("#e4e0d6",.23,clearcoat=.36)
+kit_grout = material("#ada699",.75)
+kit_stone = material("#222121",.24,grain=.17,normal_scale=.15,tile=[125mm,125mm],clearcoat=.25)
+kit_glass = material("#c8d2cf",.085,transmission=.90,thickness=2mm,ior=1.48)
+kit_night = material("#161b20",.08,.54,clearcoat=.8)
+kit_frosted = material("#707370",.37,transmission=.31,thickness=5mm)
+kit_aluminium = material("#b9b5ad",.26,.75,grain=.035,tile=[36mm,36mm])
+kit_oak = material("#daba88",.52,finish="maple",grain=.18,tile=[.52,.213])
+kit_teal = material("#6da09e",.36)
+kit_berry = material("#862541",.34)
+kit_downlight = material("#fff4d8",.3,emissive="#fff9ee")
+kit_denim = material("#1b2840",.24,.15)
+kit_green = material("#203b2e",.18,.21,clearcoat=.5)
+kit_lemon = material("#eec054",.38)
+kit_honey = material("#bc7635",.46)
+kit_linen = material("#e5dfd1",.81,finish="fabric",grain=.27,tile=[87mm,87mm])
+
+# One metric tile repeats across each splashback. Grout carries the height,
+# occlusion and roughness channels, including alternating half-brick offsets.
+kit_tile = material("#e4e0d6",.23,clearcoat=.36,size=[.2,.2],padding=0,resolution=512)
+    .mask("bed",rect=[[0,.483],[1,.517]],repeat=[1,2],color="#a09c91",height=-.002,roughness=.71,ao=.67,feather=.0017)
+    .mask("joint",rect=[[.24,0],[.26,.25]],color="#a09c91",height=-.002,roughness=.71,ao=.67,feather=.0017)
+    .mask("mid",rect=[[.74,.25],[.76,.75]],color="#a09c91",height=-.002,roughness=.71,ao=.67,feather=.0017)
+    .mask("end",rect=[[.24,.75],[.26,1]],color="#a09c91",height=-.002,roughness=.71,ao=.67,feather=.0017)
+kit_panel = material("#eeeae0",.39,size=[.56,.764],resolution=512)
+    .mask("groove",rect=[[.483,0],[.517,1]],repeat=[8,1],color="#b2ac9b",height=-.0019,ao=.81,feather=.001)
+kit_boards = material("#e8e2d9",.51,size=[.79,.799],resolution=512)
+    .mask("groove",rect=[[0,.483],[1,.517]],repeat=[1,8],color="#9a9387",height=-.002,ao=.81,feather=.0012)
+kit_jar = material("#862541",.34,size=[.35,.118],resolution=256)
+    .mask("paper",rect=[[0,.2],[1,.62]],color="#daba88",height=.0008,roughness=.58)
+    .mask("stripe",rect=[[0,.21],[1,.24]],color="#8c4729")
+    .mask("print",rect=[[.22,.31],[.78,.41]],repeat=[3,1],color="#916242")
+component kit_shallow_side():
+    # Radiator with lattice cover and a narrow ledge of bottle glass.
+    radiator = box(.683,1.083,.159,.002).offset(2.396,0,.933).material(trim)
+    mesh = box(.521,.017,.799).rotate(x=-90).offset(2.396,.534,.855).material(kit_white)
+        .perforate(.014,pitch=.022,stagger=.5,representation="baked")
+    for x in [2.089,2.703]:
+        end = box(.077,1.088,.171,.002).offset(x,0,.923).material(kit_white)
+    for h in [.051,.933]:
+        face = box(.571,.093,.028,.002).offset(2.396,h,.843).material(kit_white)
+    rad_cap = box(.741,.031,.216,.004).offset(2.396,1.083,.922).material(kit_white)
+    inlet = cylinder(.019,.151,sides=12).rotate(z=-90).offset(1.982,.082,.957).material(kit_white)
+    valve_head = cylinder(.028,.039,.004,sides=16).offset(2.016,.082,.957).material(kit_white)
+    bottle = revolve([[.033,0],[.039,.009],[.039,.204],[.031,.232],[.029,.246]]).offset(2.47,1.114,.913).material(ink)
+    athlete = cylinder(.031,.041,.002,sides=18).offset(2.47,1.36,.913).material(gap)
+    spout = cylinder(.011,.019,sides=16).offset(2.456,1.401,.908).material(ink)
+    brewer = revolve([[.062,0],[.071,.009],[.074,.039],[.04,.104],[.036,.123],[.047,.17],[.078,.225]])
+        .offset(2.241,1.114,.915).material(kit_glass)
+    collar = revolve([[.047,0],[.044,.021],[.055,.052]]).offset(2.241,1.214,.915).material(kit_oak)
+    cord = ring(.043,.047,.006).offset(2.241,1.236,.915).material(kit_honey)
+    knot = cylinder(.009,.021,sides=10).rotate(x=-90).offset(2.241,1.239,.876).material(kit_honey)
+    cleaning = cylinder(.036,.202,sides=16).offset(2.638,1.114,.931).material(kit_white)
+    spray = box(.085,.044,.032,.006).offset(2.645,1.311,.927).material(trim)
+    nozzle = box(.024,.024,.024,.003).offset(2.693,1.323,.927).material(kit_berry)
+
+    # Refuse caddy at the garden door and a small lidded container.
+    bin = loft([[0,.308,.32,.034],[.016,.316,.329,.038],[.674,.361,.376,.05]])
+        .offset(3.128,0,.801).material(nickel)
+    liner = plate([.379,.389,.053],.047,bevel=.004).offset(3.128,.655,.797).material(kit_denim)
+    hinge = box(.268,.048,.053,.006).offset(3.128,.692,.953).material(ink)
+    lid = loft([[0,.38,.395,.057],[.033,.379,.394,.057],[.043,.362,.377,.059]])
+        .offset(3.128,.695,.797).rotate(x=-6).material(satin)
+    pedal = box(.16,.026,.082,.005).offset(3.128,.016,.617).material(ink)
+    caddy = plate([.193,.232,.021],.237).offset(2.831,0,.695).material(ink)
+    flap = plate([.201,.24,.029],.024,bevel=.004).offset(2.831,.236,.695).material(kit_linen)
+    clasp = box(.082,.025,.024,.003).offset(2.831,.228,.575).material(satin)
+    soap = revolve([[.032,0],[.033,.141],[.023,.162],[.013,.177],[.013,.197]]).offset(2.691,0,.618).material(kit_glass)
+    cap_soap = cylinder(.014,.019,sides=12).offset(2.691,.197,.618).material(kit_berry)
+
+component kit_trolley():
+    # Rounded mobile pantry trolley and stacked spice tins.
+    cart = plate([.533,.337,.043],.015,bevel=.003).offset(1.641,.839,.816).material(kit_oak)
+    for x in [1.427,1.855]:
+        for z in [.697,.935]:
+            wheel = cylinder(.033,.023,sides=16).rotate(z=-90).offset(x-.011,.033,z).material(ink)
+            stem_cart = box(.023,.055,.029,.003).offset(x,.038,z).material(metal)
+    for x in [1.616,1.666]:
+        for z in [.646,.986]:
+            tube = box(.019,.76,.019,.003).offset(x,.08,z).material(kit_white)
+    for y in [.08,.383,.731]:
+        basket = plate([.548,.351,.049],.113,cuts=[[[0,0],[.531,.334,.043],.102,.0023]],bevel=.0023)
+            .offset(1.641,y,.816).material(kit_white)
+        rail_cart = box(.069,.024,.022,.003).offset(1.641,y+.093,.637).material(trim)
+    for i in range(4):
+        for j in range(2):
+            jar = cylinder(.056,.118,sides=16).offset(1.445+i*.126,.394,.725+j*.146).material(kit_jar).uv("wrap")
+            jar_lid = cylinder(.058,.013,sides=16).offset(1.445+i*.126,.512,.725+j*.146).material(kit_aluminium)
+    for x in [1.463,1.639,1.816]:
+        pantry = box(.143,.184,.259,.004).offset(x,.091,.811).material(kit_green)
+        wrap = box(.146,.058,.263,.004).offset(x,.19,.811).material(kit_linen)
+    # A loaf in a crinkled open sleeve, onions, garlic and avocado net.
+    bread = loft([[0,.162,.13,.033],[.043,.179,.137,.039],[.109,.164,.122,.042],[.132,.113,.09,.04]])
+        .offset(1.535,.854,.808).rotate(y=-11).material(kit_oak)
+    bag = profile_loft([[0,[[-.092,-.064],[.079,-.078],[.09,.064],[-.078,.081]]],
+        [.086,[[-.103,-.063],[.098,-.091],[.095,.071],[-.099,.089]]],
+        [.162,[[-.084,-.057],[.09,-.07],[.082,.071],[-.08,.078]]],
+        [.226,[[-.099,-.059],[.073,-.055],[.077,.091],[-.085,.087]]],
+        [.338,[[-.112,-.067],[.093,-.055],[.096,.089],[-.065,.104]]]],smooth=false)
+        .offset(1.535,.854,.808).rotate(y=-11).material(kit_glass)
+    onion = revolve([[.019,0],[.037,.018],[.042,.044],[.033,.071],[.014,.08],[.012,.094]])
+        .offset(1.702,.854,.818).material(kit_honey)
+    skin = cylinder(.012,.036,sides=9).offset(1.702,.94,.818).rotate(z=-13).material(kit_honey)
+    bulb_garlic = ellipsoid([.031,.026,.032]).offset(1.743,.854,.909).material(kit_linen)
+    clove = ellipsoid([.019,.015,.013]).offset(1.694,.854,.894).material(trim)
+    avo = revolve([[.019,0],[.036,.011],[.04,.038],[.036,.061],[.022,.094],[.009,.105]],smooth=true)
+        .offset(1.779,.879,.771).rotate(z=-74).material(kit_green)
+    lime = ellipsoid([.033,.031,.032]).offset(1.804,.854,.696).material(kit_lemon)
+    cloth = box(.089,.043,.125,.02).offset(1.654,.854,.702).rotate(y=-19).material(kit_linen)
+    rag = box(.059,.09,.023,.009).offset(1.665,.797,.639).rotate(z=9).material(kit_linen)
+    for x,z in [[1.117,.799],[1.226,.828],[1.317,.799],[1.293,.669]]:
+        flask = revolve([[.027,0],[.032,.009],[.032,.126],[.014,.154],[.014,.19]]).offset(x,0,z).material(kit_green)
+        cap_flask = cylinder(.016,.017,sides=12).offset(x,.19,z).material(kit_aluminium)
+        label_flask = cylinder(.033,.056,sides=18).offset(x,.049,z).material(kit_linen)
+    for x in [1.137,1.281]:
+        oil_flask = revolve([[.032,0],[.041,.011],[.041,.174],[.02,.216],[.018,.243]]).offset(x,0,.933).material(kit_glass)
+        oil_lid = cylinder(.02,.021,sides=16).offset(x,.243,.933).material(kit_lemon)
+    can = cylinder(.042,.083,sides=18).offset(1.019,0,.88).material(kit_berry)
+    can_lid = cylinder(.044,.007,sides=18).offset(1.019,.083,.88).material(kit_oak)
+
+component kit_outside_door():
+    # Garden door and transom. The glazing reads dark after sunset.
+    for z in [-.245,.615]:
+        jamb = box(.084,2.659,.065,.002).offset(3.412,0,z).material(trim)
+        edge = box(.014,2.64,.018,.002).offset(3.367,0,z).material(kit_white)
+    for y,h in [[0,.042],[2.125,.091],[2.603,.061]]:
+        head = box(.078,h,.804,.002).offset(3.411,y,.185).material(trim)
+    light = box(.019,.396,.798).offset(3.439,2.213,.185).material(kit_night)
+    door = box(.047,2.082,.79,.002).offset(3.421,.042,.185).material(kit_white)
+    pane = box(.013,1.107,.606,.001).offset(3.392,.916,.185).material(kit_night)
+    for z in [-.122,.492]:
+        bead = box(.024,1.132,.017,.003).offset(3.385,.903,z).material(trim)
+    for y in [.901,2.021]:
+        glazing = box(.024,.017,.601,.003).offset(3.385,y,.185).material(trim)
+    board = box(.009,.793,.788,.002).offset(3.394,.087,.185).material(kit_boards).uv("fit")
+    blind = cylinder(.027,.695,sides=20).rotate(x=90).offset(3.37,2.1,-.163).material(kit_grout)
+    bottom = box(.014,.053,.682,.002).offset(3.393,2.048,.185).material(satin)
+    latch = box(.018,.138,.038,.004).offset(3.389,.886,-.167).material(gold)
+    spindle = cylinder(.012,.065,sides=16).rotate(z=90).offset(3.39,.988,-.167).material(nickel)
+    lever = cylinder(.01,.122,.003,sides=16).rotate(x=90).offset(3.325,.988,-.177).material(ink)
+    key = cylinder(.008,.003,sides=12).rotate(z=90).offset(3.381,.921,-.167).material(gap)
+    sign = cylinder(.132,.019,.004).rotate(z=90).offset(3.451,2.22,-.418).material(kit_teal)
+    tin = box(.008,.154,.106,.003).offset(3.43,2.142,-.418).material(trim)
+    fruit = box(.006,.078,.105,.002).offset(3.425,2.142,-.418).material(kit_berry)
+    rim = box(.007,.011,.118,.002).offset(3.425,2.288,-.418).material(nickel)
+
+component kit_galley():
+    # The full-size hob and sink share a short 2.58 m run with a slim dishwasher.
+    endwall = box(.095,2.71,1.56).offset(2.8075,0,-.25).material(plaster)
+    garden = kit_outside_door().offset(-.69,0,-.177)
+    aisle = kit_shallow_side().offset(-.69,0,-.50)
+    pantry = kit_trolley().offset(-.69,0,-.50)
+    switch = wall_switch().rotate(y=180).offset(.471,1.106,.53)
+    plug = box(.086,.082,.012,.003).offset(.482,.171,.511).material(kit_white)
+    sockets = cylinder(.019,.012,sides=12).rotate(x=-90).offset(.46,.211,.512).material(trim).array(2,[.044,0,0])
+    for x in [.52,1.47,2.42]:
+        bezel = cylinder(.055,.007,sides=22).offset(x,2.703,.01).material(nickel)
+        recess = cylinder(.044,.004,sides=22).offset(x,2.7,.01).material(ink)
+        bulb = cylinder(.034,.005,sides=22).offset(x,2.697,.01).material(kit_downlight)
+
+    # Chimney breast with a tiled recess, gas hob and brushed inset oven.
+    breast = box(.96,.886,.62).offset(.66,1.824,-.72).material(plaster)
+    for x,w in [[.2125,.065],[1.0925,.095]]:
+        pier = box(w,.918,.62).offset(x,0,-.72).material(trim)
+        skirting = box(w,.121,.023,.002).offset(x,0,-.399).material(kit_white)
+        trim_cap = box(w,.018,.642,.002).offset(x,.9,-.709).material(kit_white)
+        post = box(w,.91,.616).offset(x,.917,-.722).material(kit_grout)
+    cheek = box(.061,.91,.612).offset(.2095,.917,-.719).material(plaster)
+    nose = box(.094,.905,.013,.002).offset(1.0925,.918,-.41).material(kit_tile).uv("fit",scale=[.47,4.52],offset=[.015,.25])
+    for x in [.247,1.043,1.142]:
+        return_tile = box(.012,.905,.609,.002).offset(x,.918,-.717).material(kit_tile).uv("fit",scale=[3.04,4.52],offset=[.25,.25])
+    backer = box(.802,.907,.025,.001).offset(.645,.918,-1.0175).material(kit_tile).uv("fit",scale=[4,4.53],offset=[.25,.25])
+    back_tile = box(1.615,.603,.025,.001).offset(1.9525,.918,-1.0175).material(kit_tile).uv("fit",scale=[11.5,3],offset=[.25,.25])
+    splash = box(.032,.602,.62,.001).offset(2.744,.918,-.718).material(kit_tile).uv("fit",scale=[4,3],offset=[.25,.25])
+    hood = loft([[1.687,.708,.37,.012],[1.706,.719,.385,.012],[1.833,.65,.297,.013]]).offset(.645,0,-.815).material(kit_aluminium)
+    screen = box(.569,.007,.264).rotate(x=180).offset(.645,1.689,-.815).material(nickel).perforate(.004,pitch=.006,inset=.006,representation="baked")
+    selector = box(.012,.007,.017,.001).offset(.689,1.684,-.633).material(ink).array(5,[.023,0,0])
+    stove = box(.8,.752,.57).offset(.645,.14,-.739).material(kit_white)
+    toe = box(.799,.15,.515).offset(.645,0,-.77).material(kit_grout)
+    top = box(.82,.029,.64,.002).offset(.645,.889,-.71).material(kit_stone)
+    fascia = box(.663,.467,.039,.004).offset(.645,.343,-.437).material(kit_aluminium)
+    reveal = box(.601,.393,.011,.003).offset(.645,.38,-.413).material(gap)
+    surround = box(.493,.385,.019,.003).offset(.596,.384,-.402).material(metal)
+    seal = box(.432,.309,.014,.006).offset(.596,.421,-.388).material(ink)
+    oven = box(.391,.257,.012,.004).offset(.596,.447,-.379).material(mirror)
+    keypad = box(.086,.383,.017,.002).offset(.895,.384,-.402).material(kit_aluminium)
+    timer = box(.073,.004,.046).rotate(x=90).offset(.895,.715,-.394).material(gap)
+        .label("19:47",size=.019,color="#8afe53",emissive="#64d520")
+    turn = cylinder(.032,.024,.002,sides=22).rotate(x=90).offset(.895,.527,-.395).material(metal)
+    keytop = box(.03,.014,.006,.001).offset(.86,.644,-.391).material(satin).grid(2,3,[.039,-.027,0])
+    button = box(.061,.026,.008,.003).offset(.895,.417,-.39).material(metal)
+    # Stainless inset hob, cast-iron pan supports, individual gas jets.
+    hob = plate([.596,.514,.017],.009,bevel=.0028).offset(.645,.918,-.702).material(kit_aluminium)
+    for x in [.381,.593,.809]:
+        rail = box(.011,.026,.434,.003).offset(x,.927,-.702).material(ink)
+    for z in [-.909,-.702,-.495]:
+        cross = box(.431,.026,.012,.003).offset(.595,.927,z).material(ink)
+    for x,z,d in [[.487,-.805,.048],[.7,-.805,.035],[.487,-.598,.034],[.7,-.598,.041]]:
+        foot = cylinder(d+.014,.008,sides=20).offset(x,.926,z).material(nickel)
+        burner = cylinder(d,.015,sides=20).offset(x,.934,z).material(ink)
+        cap = cylinder(d+.003,.005,sides=20).offset(x,.949,z).material(gap)
+        prong = box(.047,.016,.013,.002).offset(x-.082,.94,z).material(ink).array(2,[.164,0,0])
+        grate = box(.013,.016,.047,.002).offset(x,.94,z-.082).material(ink).array(2,[0,0,.164])
+    for i in range(4):
+        hub = cylinder(.024,.024,sides=18).offset(.876,.927,-.566-.089*i).material(ink)
+        fin = box(.016,.017,.041,.002).offset(.876,.947,-.566-.089*i).material(ink)
+        dot = box(.004,.003,.008).offset(.876,.963,-.579-.089*i).material(trim)
+    skillet = revolve([[.076,0],[.083,.004],[.099,.044],[.1,.051]]).offset(.487,.956,-.805).material(ink)
+    oil = cylinder(.095,.003,sides=24).offset(.487,1.007,-.805).material(gap)
+    handle = box(.213,.024,.036,.007).rotate(y=-12,z=5).offset(.667,.996,-.768).material(ink)
+    pan_base = revolve([[.099,0],[.103,.006],[.092,.05],[.069,.082],[.055,.084]]).offset(.485,1.01,-.805).material(kit_denim)
+    pan_rim = ring(.052,.059,.006).offset(.485,1.094,-.805).material(nickel)
+    for x,r,h in [[.983,.039,.243],[.901,.035,.178]]:
+        cruet = revolve([[r*.91,0],[r,.009],[r,h*.7],[r*.89,h*.76],[.013,h*.82],[.013,h]]).offset(x,.918,-.957).material(kit_green)
+        neck = cylinder(.015,.028,sides=16).offset(x,.918+h,-.957).material(gap)
+        sticker = cylinder(r+.001,.079,sides=32).offset(x,.97,-.957).material(kit_oak)
+
+    # Four glazed fronts above three base units. Narrow rails, stiles and
+    # mullions stand proud of the satin etched panes and the reveal lines.
+    carcass = box(1.5,.737,.308).offset(1.89,1.517,-.872).material(kit_grout)
+    crown = box(1.519,.031,.358,.002).offset(1.89,2.246,-.851).material(kit_white)
+    lower_trim = box(1.51,.019,.345,.002).offset(1.89,1.5,-.857).material(kit_white)
+    for i in range(4):
+        x = 1.3275+i*.375
+        glass = box(.298,.645,.01).offset(x,1.559,-.714).material(kit_frosted)
+        front = plate([.372,.726,0],.032,plane="xy",bevel=.001,cuts=[
+            [[-.075,-.243],[.134,.129,0],0,.001],[[.075,-.243],[.134,.129,0],0,.001],
+            [[-.075,0],[.134,.325,0],0,.001],[[.075,0],[.134,.325,0],0,.001],
+            [[-.075,.243],[.134,.129,0],0,.001],[[.075,.243],[.134,.129,0],0,.001]])
+            .offset(x,1.882,-.718).material(kit_white)
+    for x in [1.514,2.264]:
+        for dx in [-.027,.027]:
+            pull = cylinder(.007,.436,sides=12).offset(x+dx,1.602,-.651).material(kit_aluminium)
+            fixing = cylinder(.005,.037,sides=12).rotate(x=90).offset(x+dx,1.66,-.687).material(nickel).array(2,[0,.321,0])
+    kick = box(1.569,.126,.495).offset(1.924,0,-.78).material(kit_grout)
+    base = box(1.577,.566,.55).offset(1.925,.125,-.755).material(kit_grout)
+    for x,w in [[1.421,.562],[2.466,.481]]:
+        cupboard = box(w,.203,.55).offset(x,.689,-.755).material(trim)
+    for x in [1.42,1.983]:
+        groove = box(.561,.766,.021).offset(x,.123,-.473).material(kit_grout)
+        panel = box(.557,.763,.019,.001).offset(x,.124,-.454).material(kit_panel).uv("fit")
+        lip = box(.559,.019,.025,.001).offset(x,.855,-.444).material(kit_aluminium)
+    # Dishwasher caught just off its catch.
+    seal_dish = box(.448,.75,.038,.004).offset(2.49,.126,-.47).material(gap)
+    dish = box(.443,.711,.044,.002).rotate(x=7).offset(2.49,.126,-.438).material(kit_white)
+    controls = box(.442,.111,.063,.003).rotate(x=7).offset(2.49,.736,-.36).material(kit_aluminium)
+    slot = box(.197,.037,.011,.002).rotate(x=7).offset(2.49,.775,-.32).material(ink)
+    presets = cylinder(.009,.009,sides=12).rotate(x=90).offset(2.339,.771,-.326).material(ink).array(3,[.029,0,0])
+    endcap = box(.046,.89,.592,.0015).offset(2.732,0,-.733).material(trim)
+    counter = plate([1.577,.623,.006],.029,cuts=[[[.056,.014],[.486,.37,.045],0,.001]],bevel=.0015)
+        .offset(1.9285,.889,-.7185).material(kit_stone)
+    sink = plate([.51,.396,.061],.188,cuts=[[[0,0],[.457,.349,.052],.179,.004]],bevel=.002)
+        .offset(1.9845,.734,-.7045).material(kit_aluminium)
+    strainer = cylinder(.048,.005,sides=24).offset(1.9845,.743,-.719).material(nickel)
+        .perforate(.004,pitch=.008,inset=.006,representation="baked")
+    mixer = cylinder(.027,.121,sides=24).offset(1.985,.918,-.954).material(bezel)
+    tap = sweep([[1.985,1.023,-.954],[1.985,1.246,-.954],[1.985,1.246,-.744],[1.985,1.143,-.744]],.013,.09).material(ink)
+    aerator = cylinder(.019,.059,.003,sides=20).offset(1.985,1.1,-.744).material(ink)
+    stem = cylinder(.023,.037,sides=16).rotate(z=-90).offset(1.991,.986,-.954).material(ink)
+    valve = box(.012,.091,.012,.003).rotate(x=14).offset(2.026,.981,-.954).material(ink)
+    # Countertop to the left of the sink. Blender, oven mitt and drying crockery.
+    blender = loft([[0,.159,.162,.029],[.035,.166,.183,.034],[.196,.146,.168,.026],[.254,.13,.159,.029]])
+        .offset(1.265,.918,-.895).material(ink)
+    blender_knob = cylinder(.024,.022,.003,sides=20).rotate(x=90).offset(1.265,1.005,-.807).material(kit_aluminium)
+    blender_plate = box(.108,.01,.055,.003).rotate(x=90).offset(1.265,1.08,-.815).material(gap)
+        .label("NINJA",color="#d6d3cc",size=.023)
+    collar_b = cylinder(.069,.032,.003,sides=20).offset(1.265,1.168,-.895).material(kit_aluminium)
+    jug = loft([[0,.118,.115,.033],[.09,.129,.135,.034],[.192,.153,.149,.031]])
+        .offset(1.265,1.2,-.895).material(kit_glass)
+    jug_cap = plate([.165,.161,.037],.027,bevel=.004).offset(1.265,1.39,-.895).material(ink)
+    cord_b = sweep([[1.286,.944,-.961],[1.359,.927,-.966],[1.47,.924,-.983],[1.474,1.008,-.987],[1.477,1.11,-.99]],.003,.024).material(ink)
+    outlet = box(.078,.081,.013,.003).offset(1.477,1.087,-1.001).material(trim)
+    charger = cylinder(.021,.027,sides=14).rotate(x=90).offset(1.477,1.126,-1.003).material(ink)
+    hook = cylinder(.009,.058,sides=14).rotate(z=-90).offset(1.13,1.295,-.451).material(kit_aluminium)
+    loop = ring(.014,.019,.016).rotate(z=-90).offset(1.158,1.283,-.451).material(kit_linen)
+    glove = loft([[0,.051,.056,.023],[.029,.058,.094,.025],[.12,.066,.136,.03],
+        [.222,.056,.127,.025],[.318,.042,.118,.019],[.33,.038,.11,.015]],smooth=true)
+        .offset(1.173,.944,-.453).rotate(x=2).material(kit_linen)
+    thumb = ellipsoid([.031,.066,.032]).rotate(z=-18).offset(1.188,.97,-.409).material(kit_linen)
+    cuff = plate([.051,.126,.019],.023,bevel=.003).offset(1.174,1.238,-.44).material(trim)
+    towel_spool = cylinder(.053,.229,sides=24).rotate(z=-90).offset(1.553,1.45,-.813).material(kit_linen)
+    spindle_towel = cylinder(.011,.276,sides=12).rotate(z=-90).offset(1.526,1.45,-.813).material(nickel)
+    bracket = box(.014,.054,.021,.003).offset(1.538,1.449,-.813).material(ink).array(2,[.253,0,0])
+    sheet = box(.223,.083,.003).offset(1.668,1.363,-.762).rotate(x=-2).material(kit_linen)
+    for i in range(3):
+        plate_stack = revolve([[.061,0],[.071,.003],[.094,.019],[.095,.024]]).offset(1.338,.918+.024*i,-.674).material(kit_ceramic)
+    bowl_blue = revolve([[.054,0],[.064,.008],[.088,.057],[.088,.061]]).offset(1.338,.99,-.674).material(kit_denim)
+    edge_bowl = ring(.082,.089,.005).offset(1.338,1.051,-.674).material(nickel)
+    steel_dish = revolve([[.081,0],[.08,.01],[.065,.044],[.051,.048]]).offset(1.338,1.05,-.674).material(kit_aluminium)
+    cup = cylinder(.039,.075,.002,sides=18).offset(1.305,.918,-.503).material(ink)
+    ear = ring(.019,.024,.01).rotate(x=90).offset(1.269,.956,-.506).material(trim)
+    coffee = cylinder(.036,.001,sides=18).offset(1.305,.993,-.503).material(gap)
+    for i in range(4):
+        bowl = revolve([[.038,0],[.046,.01],[.054,.031],[.054,.035]]).offset(1.568,.918+.023*i,-.537).material(kit_lemon)
+    insert = cylinder(.048,.002,sides=20).offset(1.568,1.022,-.537).material(kit_honey)
+    for x,z in [[1.45,-.508],[1.683,-.474],[1.561,-.927]]:
+        water = revolve([[.027,0],[.034,.009],[.034,.058],[.032,.073],[.034,.093],[.034,.156],[.032,.17],[.014,.199],[.014,.212]])
+            .offset(x,.918,z).material(kit_glass)
+    blue = cylinder(.016,.017,sides=12).offset(1.45,1.13,-.508).material(kit_teal)
+    violet = cylinder(.016,.019,sides=12).offset(1.683,1.13,-.474).material(kit_denim)
+    mineral = cylinder(.0345,.062,sides=28).offset(1.683,1.011,-.474).material(kit_denim)
+    band = cylinder(.0349,.009,sides=28).offset(1.683,1.02,-.474).material(trim)
+    squash = cylinder(.0347,.065,sides=28).offset(1.561,1.008,-.927).material(kit_honey)
+    stack = revolve([[.08,0],[.104,.011],[.118,.099],[.112,.105]]).offset(1.598,.918,-.731).material(kit_honey)
+    serving = cylinder(.126,.012,.002,sides=28).offset(1.598,1.023,-.731).material(kit_denim)
+    spreader = box(.165,.006,.014,.002).offset(1.591,1.035,-.746).rotate(y=-21).material(kit_aluminium)
+    hilt = box(.077,.013,.019,.003).offset(1.64,1.034,-.726).rotate(y=-21).material(kit_oak)
+
+    # In the bowl a used glass and loose utensils. Magnetic bar along the splashback.
+    glass_stem = revolve([[.028,0],[.035,.004],[.038,.106],[.038,.108]]).offset(2.072,.743,-.641).material(kit_glass)
+    ladle = ellipsoid([.036,.016,.047]).offset(1.857,.743,-.682).material(nickel)
+    steel_handle = sweep([[1.858,.76,-.675],[1.867,.876,-.538],[1.851,.93,-.478],[1.85,.926,-.38]],.005,.028).material(kit_aluminium)
+    rail_knives = box(.339,.042,.019,.002).offset(2.278,1.285,-.996).material(nickel)
+    for x,h in [[2.153,.146],[2.219,.159],[2.276,.12],[2.339,.143],[2.406,.156]]:
+        blade = extrude([[-.019,0],[.019,.008],[.018,h-.034],[-.018,h]],.006,plane="xy").offset(x,1.216,-.987).material(kit_aluminium)
+        shaft = box(.018,.099,.019,.003).offset(x-.004,1.121,-.983).material(ink)
+    # Air fryer and bowl at the far end.
+    fryer = loft([[0,.249,.26,.048],[.017,.278,.287,.06],[.20,.31,.309,.073],[.307,.295,.296,.071],
+        [.326,.281,.278,.071]],smooth=true).offset(2.462,.918,-.835).material(ink)
+    basket_fryer = plate([.257,.174,.031],.053,bevel=.004,plane="xy").offset(2.462,1.023,-.72).material(bezel)
+    key_fryer = box(.257,.02,.088,.007).rotate(x=79).offset(2.462,1.17,-.696).material(gap)
+        .label("−      180°      +",size=.021,color="#d8d6ce")
+    chrome_bar = box(.248,.006,.016,.002).offset(2.462,1.214,-.7).material(kit_aluminium)
+    lift = box(.04,.037,.078,.009).offset(2.462,1.054,-.64).material(ink)
+    grip_fryer = box(.031,.127,.031,.007).offset(2.462,.958,-.612).material(kit_aluminium)
+    pan_top = revolve([[.087,0],[.119,.038],[.132,.082],[.132,.087]]).offset(2.462,1.244,-.839).material(kit_berry)
+    basin = cylinder(.124,.004,sides=32).offset(2.462,1.331,-.839).material(gap)
+    scale = plate([.2,.166,.015],.02,bevel=.003).offset(2.384,.918,-.508).rotate(y=-9).material(metal)
+    lcd = box(.064,.003,.022).offset(2.372,.938,-.454).rotate(y=-9).material(kit_night)
+    weighing = cylinder(.054,.008,sides=22).offset(2.386,.938,-.528).material(kit_aluminium)
+
+kit = kit_galley().rotate(y=180).offset(-3.96,0,5.087)

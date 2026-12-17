@@ -17,6 +17,8 @@ For a new project, run `./mw preview examples/Project.mesh` **before the source 
 
 Drag to orbit, Shift-drag to pan and pinch to zoom. Click a part for its source or double-click to isolate it. Press I for lighting, detail levels and exterior checks. Use Design to inspect surfaces, Realtime for materials and Photography for progressive rendering. Copy view shares the current angle and selection on the same computer.
 
+On macOS, `./mw walk --build-only` creates the [native Metal walkthrough](docs/walkthrough.md) of the living room. It follows edits to `examples/LivingRoom.mesh` and its dependencies. The full flat remains available through `examples/Setup.mesh`.
+
 `./mw preview` starts or reuses a background server on loopback. Use `./mw live` to run a foreground server, `./mw live --restart` after server updates and `./mw live --stop` to stop it. See the [viewer guide](docs/viewer.md) for tab behavior, rendering limits, ports and final delivery.
 
 ## Author with .mesh

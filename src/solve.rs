@@ -510,47 +510,72 @@ fn insert(
             }
             _ => build(&p.form, n, &path, lod).map_err(locate)?,
         };
-        if !p.modifiers.is_empty() {
-            require(
-                p.radial.is_none()
-                    || !p
-                        .modifiers
-                        .iter()
-                        .any(|op| matches!(op, crate::modifiers::Modifier::Conform { .. })),
-                "conform needs an individual instance, not a shared radial mesh",
-            )?;
-            crate::modifiers::apply(
-                &p.modifiers,
-                &mut mesh,
-                &mut path,
-                base.child(p.offset, rot),
-                scene,
-                lod,
-                &mut crease,
-            )?;
-            mesh.modifier_resolution = Some((n, lod));
+        let mut sample_lod = lod;
+        loop {
+            if !p.modifiers.is_empty() {
+                require(
+                    p.radial.is_none()
+                        || p.modifiers.iter().all(|op| {
+                            op.inputs().is_empty()
+                                && !matches!(op, crate::modifiers::Modifier::FollowEdge(_))
+                        }),
+                    "target fitting needs an individual instance. Expand radial copies with for",
+                )?;
+                crate::modifiers::apply(
+                    &p.modifiers,
+                    &mut mesh,
+                    &mut path,
+                    base.child(p.offset, rot),
+                    scene,
+                    lod,
+                    &mut crease,
+                )?;
+                mesh.modifier_resolution = Some((n, lod));
+            }
+            mesh.finish_shaded(crease, p.shading).map_err(locate)?;
+            let auto = p.shading == crate::spec::Shading::Auto;
+            if auto && p.modifiers.is_empty() {
+                crate::geometry::shade(&p.form, &mut mesh, crease);
+            }
+            if matches!(p.form, Form::Box { .. }) {
+                mesh.implicit_normals = Vec::new();
+            }
+            if p.regions.is_empty() {
+                crate::patch::shade(p, &mut mesh, scene)?;
+            }
+            if auto {
+                match &p.form {
+                    Form::Blend(b) => crate::blend::fair_join_normals(&mut mesh, b.radius > 0.),
+                    Form::Sdf(s) => crate::blend::fair_join_normals(&mut mesh, s.radius > 0.),
+                    _ => (),
+                }
+            }
+            if matches!(
+                p.form,
+                Form::Panel { .. } | Form::Patch(_) | Form::Bridge(_)
+            ) {
+                mesh.retain_surface();
+            }
+            mesh.classify_thin();
+            // A subdivision step can flatten a wall triangle against a cap
+            // even when all of the input triangles have healthy proportions.
+            // Retry with finer rings only. Material, modifier and scene levels
+            // remain unchanged, and each retry strictly decreases sample_lod.
+            if mesh.thin.count > 0
+                && let Form::ProfileLoft(loft) = &p.form
+                && let Some(level) = loft.finer_level(sample_lod)
+                && p.modifiers
+                    .iter()
+                    .any(|op| matches!(op, crate::modifiers::Modifier::Subdivide { .. }))
+            {
+                sample_lod = level;
+                mesh = loft.build_lod(n, level).map_err(locate)?;
+                crease = 55.;
+                path.clear();
+                continue;
+            }
+            break;
         }
-        mesh.finish_shaded(crease, p.shading).map_err(locate)?;
-        let auto = p.shading == crate::spec::Shading::Auto;
-        if auto && p.modifiers.is_empty() {
-            crate::geometry::shade(&p.form, &mut mesh, crease);
-        }
-        if matches!(p.form, Form::Box { .. }) {
-            mesh.implicit_normals = Vec::new();
-        }
-        if p.regions.is_empty() {
-            crate::patch::shade(p, &mut mesh, scene)?;
-        }
-        if auto && matches!(&p.form, Form::Blend(_) | Form::Sdf(_)) {
-            crate::blend::fair_normals(&mut mesh);
-        }
-        if matches!(
-            p.form,
-            Form::Panel { .. } | Form::Patch(_) | Form::Bridge(_)
-        ) {
-            mesh.retain_surface();
-        }
-        mesh.classify_thin();
         scene.textures[material].map_mesh(&mut mesh, &p.uv, lightmap)?;
         Arc::new(mesh)
     };
@@ -558,10 +583,7 @@ fn insert(
     mesh.report_bevels(&p.id, &mut scene.warnings);
     mesh.report_thin(&p.id, &mut scene.warnings);
     scene.triangles += mesh.triangles.len() * count;
-    require(
-        scene.triangles <= 3_000_000 && scene.parts.len() + count <= 4096,
-        "scene exceeds 3M triangles or 4096 instances",
-    )?;
+    require(scene.triangles <= 3_000_000, "scene exceeds 3M triangles")?;
     for i in 0..count {
         let id = if p.radial.is_some() {
             format!("{}[{i}]", p.id)
@@ -645,6 +667,13 @@ impl<'a> Compiler<'a> {
         for (name, m) in &asset.materials {
             m.validate_optics()
                 .map_err(|e| format!("E002 material '{name}': {e}"))?;
+            if let Some(source) = &m.runoff_from
+                && !asset.materials.contains_key(source)
+            {
+                return Err(format!(
+                    "E002 material '{name}': unknown runoff_from material '{source}'"
+                ));
+            }
             if !valid_name(name)
                 || !valid_color(&m.color)
                 || m.sheen_color.as_deref().is_some_and(|s| !valid_color(s))
@@ -785,10 +814,7 @@ impl<'a> Compiler<'a> {
                 pending.push(p)
             }
         }
-        require(
-            !pending.is_empty() && pending.len() <= 4096,
-            "provide 1..4096 retained parts",
-        )?;
+        require(!pending.is_empty(), "provide at least one retained part")?;
         let mut active = BTreeSet::new();
         for p in &pending {
             active.insert(p.id.clone());
@@ -822,9 +848,7 @@ impl<'a> Compiler<'a> {
                     refs.extend(blend.parts.iter().map(|s| (s.as_str(), true)));
                 }
                 for op in &p.modifiers {
-                    if let crate::modifiers::Modifier::Conform { target, .. } = op {
-                        refs.push((target.as_str(), false))
-                    }
+                    refs.extend(op.dependencies().map(|name| (name, false)));
                 }
                 for &(name, group) in &refs {
                     if !(scene.parts.contains_key(name)

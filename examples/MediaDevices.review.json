@@ -1,0 +1,23 @@
+{
+  "zones": [
+    {"name":"Inactive 11-inch panel","view":{"position":[-0.244,0.15,0.43],"target":[-0.237,0.09,0.081],"projection":"orthographic","span":0.12,"width":65},"allow":["av_set_ipad_tablet_display"]},
+    {"name":"Phone charging pad","view":{"position":[0.058,0.16,0.28],"target":[0.058,0.09,0.082],"projection":"orthographic","span":0.03,"width":65},"allow":["av_set_cubenest_grip"]},
+    {"name":"Raised watch puck","view":{"position":[0.058,0.15,-0.08],"target":[0.058,0.05,0.06],"projection":"orthographic","span":0.01,"width":65},"allow":["av_set_cubenest_seat"]},
+    {"name":"Air quality display","view":{"position":[0.228,0.8,-0.07],"target":[0.228,0.364,-0.071],"projection":"orthographic","span":0.084,"width":65},"allow":["av_set_philips_panel"]}
+  ],
+  "contact": [
+    ["av_set_ipad_sole","av_set_ipad_prop"],
+    ["av_set_ipad_prop","av_set_ipad_crease_2"],
+    ["av_set_ipad_crease_2","av_set_ipad_tablet_leaf"],
+    ["av_set_cubenest_heel","av_set_cubenest_base"],
+    ["av_set_cubenest_bridge","av_set_cubenest_knuckle"],
+    ["av_set_cubenest_crown","av_set_cubenest_phone"],
+    ["av_set_cubenest_watch","av_set_cubenest_tab"],
+    ["av_set_philips_skirt","av_set_philips_intake[0]"],
+    ["av_set_philips_panel","av_set_philips_hub"]
+  ],
+  "clearance_groups": [
+    {"name":"Three independent devices","parts":["av_set_cubenest_*"],"against":["av_set_ipad_*","av_set_philips_*"]},
+    {"name":"Room for watch","parts":["av_set_cubenest_watch"],"against":["av_set_cubenest_phone","av_set_cubenest_bridge"]}
+  ]
+}

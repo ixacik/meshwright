@@ -26,3 +26,7 @@ After the Meshwright build, daylight.py optionally renders the exported model wi
     python examples/liberty/daylight.py portrait,threequarter,bust 16 100
 
 The final two parameters set Cycles samples and image size as a percentage.
+
+## Compact native edition
+
+Use [liberty-compact.mesh](../liberty-compact.mesh) for new edits. All geometry and materials are editable directly in Meshwright. Keep the six texture PNGs alongside it in the liberty folder. The original author.py script only regenerates the older expanded model. See the [edit benchmark](../../docs/authoring.md#organic-editing-benchmark) for controls and repeatable comparisons.

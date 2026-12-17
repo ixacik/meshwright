@@ -118,15 +118,15 @@ fn individual_materials_and_labels_can_follow_a_row() {
 #[test]
 fn bad_expansions_report_actionable_errors() {
     for (bad, hint) in [
-        ("for i in range(4097):\n        y = 1", "4096"),
+        ("for i in range(65537):\n        y = 1", "expansion budget"),
         ("for i in range(4,5,0):\n        y = 1", "zero"),
         ("for x,y in [[0,1],[2,3,4]]:\n        y2 = y", "row 1"),
         ("for i in range(2):\n        y = 1/i", "iteration 0"),
         ("for i in [1,2]:", "indented"),
         ("a = [1]\n    d = a[1]", "out of range"),
         (
-            "x = cylinder(1,1).material(m).grid(100,100,[1,1,0])",
-            "4096",
+            "x = cylinder(1,1).material(m).grid(300,300,[1,1,0])",
+            "expansion budget",
         ),
         (
             "x = cylinder(1,1).material(m).array(2,[1,0,0])\n    x_1 = 0",
@@ -413,5 +413,79 @@ fn single_line_assembly_aliases_preserve_member_ids() {
     assert_eq!(
         scene.parts["row_1_cap"].source,
         scene.parts["direct_cap"].source
+    );
+}
+
+#[test]
+fn large_low_cost_scenes_compile_and_reuse_in_both_front_ends() {
+    use serde_json::json;
+    let mesh = parse(
+        "asset Tiles:\n    m = material()\n    tile = box(1,1,1).material(m).grid(65,65,[2,0,2])\n",
+    )
+    .unwrap();
+    let parts: Vec<_> = (0..4225)
+        .map(|i| {
+            json!({
+                "id":format!("tile_{i}"), "material":"m", "offset":[2*(i%65),0,2*(i/65)],
+                "form":{"box":{"width":1,"height":1,"depth":1}}
+            })
+        })
+        .collect();
+    let json = parse(&json!({"name":"Tiles","materials":{"m":{"color":"#ffffff","roughness":0.5}},"parts":parts}).to_string()).unwrap();
+    for asset in [mesh, json] {
+        let mut cache = meshwright::CompileCache::default();
+        for _ in 0..2 {
+            let scene = cache.compile(&asset, 0).unwrap();
+            assert_eq!(scene.parts.len(), 4225);
+            assert_eq!(scene.triangles, 4225 * 16);
+            assert_eq!(scene.parts["tile_4224"].frame.p, Vec3::new(128., 0., 128.));
+        }
+        assert_eq!(cache.reused(), 4225);
+    }
+}
+
+#[test]
+fn independent_loops_reuse_expression_locals_without_claiming_public_names() {
+    let source = r#"asset Local:
+    m = material()
+    t = 99
+    t_0 = 8
+    fn times_two(x) = 2*x
+    for i in range(2):
+        t = i+1
+        dims = [t,2]
+        row = box(dims[0],dims[1],1).offset(x=t_0).material(m)
+    for i in range(2):
+        t = times_two(i+2)
+        dims = [t,3]
+        column = box(dims[0],dims[1],1).offset(x=t).material(m)
+        for k in range(1):
+            t = k+10
+            nested = box(1,1,1).offset(x=t).material(m)
+        after = box(1,1,1).offset(x=t).material(m)
+    outside = box(1,1,1).offset(x=t,y=t_0).material(m)
+    cap = box(1,1,1).attach(column_1.top).material(m)
+"#;
+    let s = compile(&parse(source).unwrap(), 0).unwrap();
+    assert_eq!(s.parts["row_0"].frame.p.x, 8.);
+    assert_eq!(s.parts["row_1"].mesh.bounds()[1].x, 1.);
+    assert_eq!(s.parts["column_0"].frame.p.x, 4.);
+    assert_eq!(s.parts["nested_1_0"].frame.p.x, 10.);
+    assert_eq!(s.parts["after_1"].frame.p.x, 6.);
+    assert_eq!(s.parts["outside"].frame.p, Vec3::new(99., 8., 0.));
+    assert_eq!(s.parts["cap"].frame.p, Vec3::new(6., 3., 0.));
+    let local = source.replace("dims = [t,2]", "t = 2");
+    assert!(
+        parse(&local)
+            .err()
+            .unwrap()
+            .contains("duplicate local name t")
+    );
+    let duplicate = source.replace("column = box", "row = box");
+    assert!(
+        parse(&duplicate)
+            .err()
+            .unwrap()
+            .contains("duplicate name row_0")
     );
 }

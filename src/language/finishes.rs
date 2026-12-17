@@ -28,7 +28,26 @@ pub(super) fn lower(p: &mut Parser<'_>, material: &mut Args) -> Result<()> {
             ("metallic", "exposed_metallic"),
         ],
         "cavity_dirt" => &[("amount", "cavity_dirt"), ("width", "wear_width")],
-        "oxidation" => &[("amount", "oxidation")],
+        "oxidation" => &[
+            ("amount", "oxidation"),
+            ("exposure", "oxidation_exposure"),
+            ("tint", "oxidation_tint"),
+        ],
+        "macro_noise" => &[("scale", "macro_scale"), ("strength", "macro_noise")],
+        "instance_variation" => &[
+            ("hue", "instance_hue"),
+            ("value", "instance_value"),
+            ("phase", "instance_phase"),
+        ],
+        "stochastic_tile" => &[],
+        "exposure" => &[("amount", "exposure")],
+        "runoff" => &[
+            ("amount", "runoff"),
+            ("length", "runoff_length"),
+            ("from", "runoff_from"),
+            ("tint", "runoff_tint"),
+            ("direction", "runoff_direction"),
+        ],
         "scratches" => &[
             ("density", "amount"),
             ("direction", "scratch_angle"),
@@ -94,6 +113,25 @@ pub(super) fn lower(p: &mut Parser<'_>, material: &mut Args) -> Result<()> {
                 json!([count, length, width, width * 0.09]),
             );
             expanded.entry("scratch_roughness").or_insert(json!(0.52));
+        }
+        "stochastic_tile" => {
+            expanded.insert("stochastic_tile".into(), json!(true));
+        }
+        "macro_noise" => {
+            expanded.entry("macro_noise").or_insert(json!(0.25));
+        }
+        "instance_variation" => {
+            if expanded.is_empty() {
+                expanded.insert("instance_value".into(), json!(0.15));
+            }
+        }
+        "runoff" => {
+            expanded.entry("runoff").or_insert(json!(0.5));
+            if let Some(direction) = expanded.get_mut("runoff_direction")
+                && direction.as_str() == Some("down")
+            {
+                *direction = json!([0, -1, 0]);
+            }
         }
         _ if !args.contains_key("amount") => return Err(format!("{kind} requires amount")),
         _ => {}

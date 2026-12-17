@@ -1,0 +1,5 @@
+asset MediaDevices:
+    segments = 48
+    include "materials/electronics.mesh"
+    include "living/devices.mesh"
+    av_set = av_devices().rotate(y=180)

@@ -10,7 +10,7 @@ use glam::{Vec2, Vec3};
 use rayon::prelude::*;
 use std::f32::consts::TAU;
 
-mod bvh;
+pub(crate) mod bvh;
 mod transport;
 use transport::Path;
 mod hdr;
@@ -480,7 +480,9 @@ impl<'a> Studio<'a> {
         let q = part.instance.frame.q;
         let oriented = |v: Vec3| q * (if h.back { -v } else { v });
         let normal = oriented(maps.perturb(tex, n, tangent, part.normal_scale));
-        let base = maps.base(tex).truncate() * dust(oriented(n), mat.dust);
+        let base = maps.base(tex).truncate()
+            * dust(oriented(n), mat.dust)
+            * mesh.instance_tint.unwrap_or(Vec3::ONE);
         let data = maps.data(tex);
         let rough = data.y;
         let metal = data.z;

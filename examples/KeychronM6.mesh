@@ -1,0 +1,5 @@
+asset KeychronM6:
+    segments = 48
+    include "materials/electronics.mesh"
+    include "setup/m6.mesh"
+    m6 = keychron()

@@ -1,0 +1,86 @@
+# The dark spare room. Welded loft frame, ladder, training bench and bike.
+gy_rail = material("#242127",.31,.69,clearcoat=.22)
+gy_canvas = material("#dad5c8",.86,finish="fabric",grain=.19,tile=[110mm,110mm])
+gy_grey = material("#53555e",.82,finish="fabric",grain=.22,tile=[70mm,70mm])
+gy_foam = material("#29292c",.62,finish="leather",grain=.13,tile=[52mm,52mm])
+gy_glass = material("#101422",.08,.54)
+gy_navy = material("#253045",.68,finish="fabric",grain=.26,tile=[90mm,90mm])
+gy_opal = material("#f1f2f4",.36,emissive="#e8efff")
+gy_mount = cylinder(.108,.021,.004).offset(-.58,2.689,4.52).material(gy_rail)
+gy_lens = revolve([[0,0],[.061,.001],[.087,.005],[.096,.011],[.096,.016]],smooth=true)
+    .offset(-.58,2.673,4.52).material(gy_opal)
+component gy_loft():
+    bed = box(2.07,.073,1.411,.012).offset(.572,1.472,4.01).material(gy_rail)
+    pad = box(2.01,.176,1.364).fillet(plan=.072,top=.042,bottom=.03).offset(.572,1.545,4.01).material(gy_canvas)
+    sheet = box(1.48,.104,1.323).fillet(plan=.046,top=.048,bottom=.02).offset(.343,1.721,4.012).rotate(y=-2).material(gy_grey)
+    pillow = box(.443,.134,.65,.065).offset(1.335,1.721,3.876).rotate(y=8).material(gy_canvas)
+    for x in [-.44,1.58]:
+        for z in [3.334,4.685]:
+            post = box(.064,2.035,.064,.005).offset(x,0,z).material(gy_rail)
+            foot = box(.07,.04,.07).offset(x,0,z).material(ink)
+        for i in range(4):
+            head = box(.024,.024,1.337).offset(x,1.621+i*.119,4.01).material(gy_rail)
+    for i in range(4):
+        guard = box(1.0,.022,.028).offset(.04,1.612+i*.121,4.688).material(gy_rail)
+        far = box(2.02,.022,.028).offset(.57,1.612+i*.121,3.334).material(gy_rail)
+    upright = box(.042,.49,.038).offset(.545,1.51,4.688).material(gy_rail)
+    for i in range(4):
+        footguard = box(.38,.022,.028).offset(1.41,1.612+i*.121,4.688).material(gy_rail)
+    bench = box(1.312,.108,.352,.047).offset(.7,.396,4.024).material(gy_foam)
+    support = box(1.26,.084,.093).offset(.7,.332,4.024).material(gy_rail)
+    for x in [.193,1.207]:
+        benchleg = box(.075,.346,.075).offset(x,.012,4.024).material(gy_rail)
+        cross = box(.081,.068,.607,.011).offset(x,0,4.024).material(ink)
+    for z in [3.621,4.417]:
+        for j in range(2):
+            shaft = cylinder(.019,.384,sides=16).rotate(z=-90).offset(.305+j*.48,.106,z).material(nickel)
+            for s in [-1,1]:
+                plate = cylinder(.106,.098,sides=12).rotate(z=-90).offset(.444+j*.48+s*.124,.106,z).material(seal_rubber)
+                core = cylinder(.028,.115,sides=16).rotate(z=-90).offset(.436+j*.48+s*.124,.106,z).material(satin)
+gy_loftset = gy_loft().offset(0,0,-0.196)
+component gy_steps():
+    for x in [-.433,.14]:
+        ladder = box(.052,1.715,.08,.006).offset(x,.018,5.44).rotate(x=-26).material(gy_rail)
+    for i in range(6):
+        tread = box(.575,.049,.19,.006).offset(-.146,.188+i*.231,5.342-i*.113).material(gy_rail)
+        mat = box(.491,.006,.155).offset(-.146,.237+i*.231,5.342-i*.113).material(seal_rubber)
+    steps = box(.615,.021,.77).offset(-.146,0,5.067).material(seal_rubber)
+gy_stepsset = gy_steps().offset(1.02,0,-0.196)
+component gy_storage():
+    shelf = box(.4,1.93,1.051).offset(-1.476,0,4.443).material(fo_white)
+    open = box(.014,1.861,.989).offset(-1.276,.03,4.443).material(fo_grey)
+    for i in range(5):
+        plank = box(.358,.029,1.03).offset(-1.103,.04+.375*i,4.443).material(trim)
+        fold = box(.301,.113,.421,.032).offset(-1.095,.069+.375*i,4.247).rotate(y=i*1.6).material(gy_navy)
+        fold2 = box(.311,.086,.416,.031).offset(-1.095,.182+.375*i,4.238).rotate(y=-4).material(gy_grey)
+        fold3 = box(.301,.147,.412,.03).offset(-1.105,.069+.375*i,4.692).material(gy_canvas)
+gy_storageset = gy_storage().offset(0,0,-0.775)
+component gy_light():
+    window = box(.043,1.81,1.21).offset(1.74,.58,5.714).material(trim)
+    pane = box(.018,1.675,1.106).offset(1.712,.647,5.714).material(gy_glass)
+    sill = box(.214,.046,1.31,.004).offset(1.633,.56,5.714).material(trim)
+    for i in range(10):
+        drape = box(.097,2.401,.06,.025).offset(1.57,.087,5.957+i*.049).rotate(y=26).material(gy_grey)
+gy_lightset = gy_light().offset(0,0,-1.07)
+component gy_trainer():
+    # Stationary trainer with weighted flywheel and crank.
+    bike = box(1.37,.071,.089,.009).offset(.282,.075,6.389).material(gy_rail)
+    for x in [-.337,.893]:
+        base = cylinder(.041,.61,sides=16).rotate(x=90).offset(x,.046,6.091).material(gy_rail)
+        for z in [6.083,6.64]:
+            grip = cylinder(.047,.064,sides=16).rotate(x=90).offset(x,.047,z).material(ink)
+    wheel = cylinder(.244,.075,.009).rotate(x=90).offset(.623,.384,6.35).material(metal)
+    rim = ring(.218,.25,.081).rotate(x=90).offset(.623,.384,6.347).material(gy_rail)
+    frame = sweep([[-.316,.108,6.389],[.578,.353,6.389],[.856,.107,6.389]],.046,.048).material(fo_white)
+    postseat = sweep([[.258,.135,6.389],[-.099,.881,6.389],[-.218,.916,6.389]],.036,.051).material(fo_white)
+    seat = box(.308,.086,.198,.04).offset(-.134,.886,6.389).material(gy_foam)
+    stem = sweep([[.627,.377,6.389],[.727,1.022,6.389],[.501,1.074,6.389]],.032,.04).material(gy_rail)
+    bar = sweep([[.679,1.153,6.172],[.501,1.074,6.172],[.501,1.074,6.606],[.679,1.153,6.606]],.022,.027).material(seal_rubber)
+    computer = box(.048,.243,.342,.009).offset(.704,1.126,6.389).rotate(z=-13).material(ink)
+    screen = box(.007,.209,.312).offset(.683,1.146,6.389).rotate(z=-13).material(optic)
+    crank = cylinder(.093,.182).rotate(x=90).offset(.158,.33,6.297).material(gy_rail)
+    for s in [-1,1]:
+        arm = box(.174,.031,.018).offset(.158+s*.085,.315,6.389+s*.094).material(metal)
+        pedal = box(.092,.044,.126,.008).offset(.158+s*.163,.308,6.389+s*.16).material(ink)
+    mount = sweep([[.537,1.066,6.389],[.72,1.143,6.389]],.022).material(gy_rail)
+gy_trainerset = gy_trainer().offset(-1.026,0,-1.195)

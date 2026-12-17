@@ -1,6 +1,7 @@
 //! Bake geometry-dependent weathering into ordinary texture maps. Keep the
 //! original tangent frame, so source normal maps and anisotropy still follow
 //! the authored grain after the coordinates are packed.
+use super::spatial::{Climate, Surface, Tiles};
 use super::*;
 use crate::{Mesh, Scene, contact::Node, spec::Asset};
 use std::{collections::HashMap, sync::Arc};
@@ -96,11 +97,18 @@ impl Creases {
 struct Sample {
     uv: Vec2,
     effects: Vec2,
+    climate: Climate,
 }
 
 // Find source coordinates at texel centres. Rasterize one cell at a time
 // to bound working memory even when a material appears on many small parts.
-fn raster(mesh: &Mesh, atlas: &[[Vec2; 3]], size: usize, m: &Material) -> Result<Vec<Sample>> {
+fn raster(
+    mesh: &Mesh,
+    atlas: &[[Vec2; 3]],
+    size: usize,
+    surface: &Surface<'_>,
+) -> Result<Vec<Sample>> {
+    let m = surface.material;
     let mut hits = vec![None; size * size];
     let mut budget = 32_000_000 + size * size * 20;
     for (i, t) in atlas.iter().enumerate() {
@@ -135,7 +143,7 @@ fn raster(mesh: &Mesh, atlas: &[[Vec2; 3]], size: usize, m: &Material) -> Result
             }
         }
     }
-    let creases = Creases::new(mesh);
+    let creases = m.weather_edges().then(|| Creases::new(mesh));
     let [lo, hi] = mesh.bounds();
     let radius = m.wear_width.unwrap_or((hi - lo).max_element() * 0.023);
     let mut pixels: Vec<_> = hits
@@ -149,8 +157,11 @@ fn raster(mesh: &Mesh, atlas: &[[Vec2; 3]], size: usize, m: &Material) -> Result
             let a = 1. - b - c;
             let pos = a * p + b * q + c * r;
             Sample {
-                uv: a * x + b * y + c * z,
-                effects: creases.coverage(pos, radius, m.seed),
+                uv: a * x + b * y + c * z + surface.offset,
+                effects: creases
+                    .as_ref()
+                    .map_or(Vec2::ZERO, |creases| creases.coverage(pos, radius, m.seed)),
+                climate: surface.evaluate(pos, (q - p).cross(r - p).normalize_or_zero()),
             }
         })
         .collect();
@@ -193,6 +204,12 @@ fn bake(t: &Textures, m: &Material, samples: &[Sample]) -> Textures {
     let size = m.resolution;
     let wood = m.finish.organic();
     let substrate = m.exposed_color.as_deref().map(crate::spec::hex_linear);
+    let oxide_tint = m
+        .oxidation_tint
+        .as_deref()
+        .map(crate::spec::hex_linear)
+        .unwrap_or(Vec3::new(0.145, 0.038, 0.009));
+    let sediment = crate::spec::hex_linear(m.runoff_tint.as_deref().unwrap_or("#433427"));
     let metal = m.exposed_metallic.unwrap_or(if wood { 0. } else { 0.95 });
     let rough = m
         .exposed_roughness
@@ -206,12 +223,24 @@ fn bake(t: &Textures, m: &Material, samples: &[Sample]) -> Textures {
         .zip(&mut coat)
         .zip(samples)
         .for_each(|(((a, o), c), sample)| {
-            let Sample { uv, effects } = *sample;
+            let Sample {
+                uv,
+                effects,
+                climate,
+            } = *sample;
+            let Climate {
+                tone,
+                exposure,
+                stain,
+                oxide,
+            } = climate;
+            let tiles = Tiles::new(uv, m);
             let wear = m.edge_wear * effects.x;
             let grime = m.cavity_dirt * effects.y;
-            let rgba = t.base(uv);
-            let data = t.data(uv);
-            let base = rgba.truncate();
+            let rgba = tiles.mix(|p| t.base(p));
+            let mut data = tiles.mix(|p| t.data(p));
+            let base = rgba.truncate().lerp(oxide_tint, oxide);
+            data = data.lerp(Vec3::new(data.x * 0.83, 0.81, 0.035), oxide);
             let bare = substrate.unwrap_or_else(|| {
                 if wood {
                     base * 1.35 + Vec3::new(0.093, 0.041, 0.02)
@@ -221,16 +250,21 @@ fn bake(t: &Textures, m: &Material, samples: &[Sample]) -> Textures {
             });
             let colour = base
                 .lerp(bare, wear)
-                .lerp(Vec3::new(0.021, 0.013, 0.008), grime);
+                .lerp(Vec3::new(0.021, 0.013, 0.008), grime)
+                * (1. + tone)
+                * (1. - 0.45 * exposure);
+            let colour = colour.lerp(sediment, stain);
+            data.y += 0.24 * (exposure - tone);
             let [r, g, b] = colour.to_array().map(|x| byte(srgb(x)));
             *a = [r, g, b, byte(rgba.w)];
             *o = data
                 .lerp(Vec3::new(data.x, rough, metal), wear)
                 .lerp(Vec3::new(data.x * 0.36, 0.91, 0.), grime)
+                .lerp(Vec3::new(data.x, 0.82, 0.), stain)
                 .extend(1.)
                 .to_array()
                 .map(byte);
-            let layer = t.coat_at(uv, m);
+            let layer = tiles.mix(|p| t.coat_at(p, m));
             *c = [
                 byte(layer.x / m.clearcoat.max(f32::MIN_POSITIVE) * (1. - wear) * (1. - grime)),
                 byte(layer.y),
@@ -239,11 +273,24 @@ fn bake(t: &Textures, m: &Material, samples: &[Sample]) -> Textures {
             ];
         });
     let image = |px| Image::new(size, size, px);
-    let repack = |map: &Image| {
+    let repack = |map: &Image, normal: bool| {
         image(
             samples
                 .par_iter()
-                .map(|s| map.sample(s.uv, false).to_array().map(byte))
+                .map(|s| {
+                    let tiles = Tiles::new(s.uv, m);
+                    let mut pixel = tiles.mix(|p| map.sample(p, !normal && m.stochastic_tile));
+                    if m.stochastic_tile {
+                        let v = pixel.truncate();
+                        let rgb = if normal {
+                            (v * 2. - 1.).try_normalize().unwrap_or(Vec3::Z) * 0.5 + 0.5
+                        } else {
+                            Vec3::from_array(v.to_array().map(srgb))
+                        };
+                        pixel = rgb.extend(pixel.w);
+                    }
+                    pixel.to_array().map(byte)
+                })
                 .collect(),
         )
     };
@@ -254,15 +301,20 @@ fn bake(t: &Textures, m: &Material, samples: &[Sample]) -> Textures {
         occlusion: true,
         albedo: Some(image(albedo)),
         orm: Some(image(orm)),
-        normal: t.normal.as_ref().map(repack),
-        coat_normal: t.coat_normal.as_ref().map(repack),
+        normal: t.normal.as_ref().map(|map| repack(map, true)),
+        coat_normal: t.coat_normal.as_ref().map(|map| repack(map, true)),
         coat: (m.clearcoat > 0.).then(|| image(coat)),
-        emissive: t.emissive.as_ref().map(repack),
+        emissive: t.emissive.as_ref().map(|map| repack(map, false)),
         ..*t
     }
 }
 
 pub(crate) fn apply(scene: &mut Scene, asset: &Asset) -> Result<()> {
+    let rain = scene
+        .textures
+        .keys()
+        .any(|key| asset.materials[key].rain_effects())
+        .then(|| spatial::Rain::new(scene));
     for (key, t) in &mut scene.textures {
         let m = &asset.materials[key];
         if !m.weathered() {
@@ -270,11 +322,23 @@ pub(crate) fn apply(scene: &mut Scene, asset: &Asset) -> Result<()> {
         }
         let mut slots = HashMap::new();
         let mut sources = vec![];
-        for part in scene.parts.values().filter(|p| p.material == *key) {
-            slots.entry(Arc::as_ptr(&part.mesh)).or_insert_with(|| {
-                sources.push(part.mesh.clone());
-                sources.len() - 1
+        let mut assignments = Vec::new();
+        for (id, part) in scene.parts.iter().filter(|(_, p)| p.material == *key) {
+            // Assembly-space shading cannot share an atlas cell between copies.
+            let shared = (!m.spatial())
+                .then(|| slots.get(&Arc::as_ptr(&part.mesh)).copied())
+                .flatten();
+            let slot = shared.unwrap_or_else(|| {
+                let slot = sources.len();
+                slots.insert(Arc::as_ptr(&part.mesh), slot);
+                sources.push((
+                    id.clone(),
+                    part.mesh.clone(),
+                    Surface::new(m, id, part, rain.as_ref()),
+                ));
+                slot
             });
+            assignments.push(slot);
         }
         if sources.is_empty() {
             continue;
@@ -288,9 +352,22 @@ pub(crate) fn apply(scene: &mut Scene, asset: &Asset) -> Result<()> {
                     .into(),
             ));
         }
-        let mut samples = vec![Sample::default(); m.resolution * m.resolution];
+        // A single full-resolution cell can go straight into the baker.
+        // Avoid a second 128 MiB sample buffer at 2048².
+        let mut samples = if grid == 1 {
+            Vec::new()
+        } else {
+            vec![Sample::default(); m.resolution * m.resolution]
+        };
         let mut meshes = Vec::new();
-        for (i, source) in sources.iter().enumerate() {
+        for (i, (id, source, surface)) in sources.iter().enumerate() {
+            let error = |s: String| {
+                error(format!(
+                    "'{id}' ({size}px cell, {} cells in {}px): {s}",
+                    sources.len(),
+                    m.resolution
+                ))
+            };
             if source.charts.len() != source.triangles.len()
                 || source.wrapped.len() != source.triangles.len()
             {
@@ -299,11 +376,15 @@ pub(crate) fn apply(scene: &mut Scene, asset: &Asset) -> Result<()> {
                 ));
             }
             let atlas = source.atlas(size).map_err(error)?;
-            let cell = raster(source, &atlas, size, m).map_err(error)?;
+            let cell = raster(source, &atlas, size, surface).map_err(error)?;
             let (x, y) = (i % grid * size, i / grid * size);
-            for (j, row) in cell.chunks_exact(size).enumerate() {
-                let dst = (y + j) * m.resolution + x;
-                samples[dst..dst + size].copy_from_slice(row);
+            if grid == 1 {
+                samples = cell;
+            } else {
+                for (j, row) in cell.chunks_exact(size).enumerate() {
+                    let dst = (y + j) * m.resolution + x;
+                    samples[dst..dst + size].copy_from_slice(row);
+                }
             }
             let mut mesh = (**source).clone();
             mesh.charts.clear();
@@ -315,10 +396,27 @@ pub(crate) fn apply(scene: &mut Scene, asset: &Asset) -> Result<()> {
                 .collect();
             meshes.push(Arc::new(mesh));
         }
-        for part in scene.parts.values_mut().filter(|p| p.material == *key) {
-            part.mesh = meshes[slots[&Arc::as_ptr(&part.mesh)]].clone();
+        for (part, slot) in scene
+            .parts
+            .values_mut()
+            .filter(|p| p.material == *key)
+            .zip(assignments)
+        {
+            part.mesh = meshes[slot].clone();
         }
         *t = Arc::new(bake(t, m, &samples));
+    }
+    for (id, p) in &mut scene.parts {
+        let m = &asset.materials[&p.material];
+        if m.instance_phase > 0. && !m.weathered() {
+            let phase = spatial::phase(id, m);
+            for p in Arc::make_mut(&mut p.mesh).uv.iter_mut().flatten() {
+                *p += phase;
+            }
+        }
+        if m.instance_hue > 0. || m.instance_value > 0. {
+            Arc::make_mut(&mut p.mesh).instance_tint = Some(spatial::tint(id, m));
+        }
     }
     Ok(())
 }

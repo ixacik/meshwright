@@ -38,11 +38,51 @@ The `.mesh` modifiers above lower to the same material fields. Each setting shou
 - `.edge_wear(amount=…,width=…,exposed=…,metallic=…,roughness=…)` selects the edge effect, width and exposed material. `.cavity_dirt(amount=…,width=…)` and `.oxidation(amount=…)` select the other weathering effects.
 - `.scratches(density=0.08,direction=12deg)` or `.micro_scratches(amount=0.12)` set a single scratch layer. Both accept `direction`, `spread` and `roughness` (default 0.52). Set the tile before using these, otherwise the shortcut uses a 10 cm square. The count rounds density times 750 or amount times 2400 up to a whole number. Length and width are 13.5% and 0.3% of the shorter tile side for regular scratches, 4.4% and 0.15% for micro scratches. Depth is 9% of width. For precise control use the metric array below.
 
+## Detail across many parts
+
+For repeated stone, wood or concrete pieces, start with `.instance_variation(hue=0.07,value=0.24,phase=1)`. The seed and full instance identifier control each piece. This preserves the resolution of the original tile, including imported normals. A change to a neighbouring block leaves the other names stable. Rename a piece to give it a different sample.
+
+For a continuous weathering pattern across seams, add `.macro_noise(scale=2m,strength=0.25)`. Use the same metre scale and seed on adjacent materials. The three noise frequencies follow assembly coordinates through rotations and reflections. For detailed patterned maps that still visibly repeat within a part, use `.stochastic_tile()` to blend three translated copies. Choose seamless irregular maps for this technique. Translation preserves grain orientation and all PBR channels use the same offsets and weights.
+
+```python
+asset Rain:
+    copper = material("#976848",0.31,0.83,resolution=512,seed=8)
+        .macro_noise(scale=70cm,strength=0.25)
+        .oxidation(0.85,exposure=true,tint="#4B9682")
+    limestone = material("#BFAE94",0.61,finish="cast",grain=0.26,resolution=1024,seed=8)
+        .macro_noise(scale=70cm,strength=0.32)
+        .instance_variation(hue=0.06,value=0.21)
+        .stochastic_tile()
+        .exposure(0.36)
+        .runoff(from=copper,tint="#457663",amount=0.82,length=85cm)
+    wall = box(2m,1m,40cm).material(limestone).uv("box")
+    flashing = box(1m,3cm,48cm).attach(wall.top).material(copper)
+```
+
+The chains lower to these flat `material(...)` and JSON fields. Strengths range from 0 to 1. Distances use metres in JSON.
+
+| Chain | Fields and effect |
+| --- | --- |
+| `.instance_variation(hue=…,value=…,phase=…)` | `instance_hue` varies relative channel attenuation, `instance_value` varies brightness attenuation, and `instance_phase` shifts each tile origin by up to the specified fraction of a tile. The empty chain sets `instance_value=0.15`. |
+| `.macro_noise(scale=…,strength=…)` | `macro_scale` defaults to 1 m. `macro_noise` sets the strength of the variation in albedo and roughness. The chain defaults to 0.25. |
+| `.stochastic_tile()` | `stochastic_tile=true` randomizes the phase per instance and blends triangular patches. This already includes a full phase shift. Use a separate material for mask graphics when using either phase randomization or stochastic tiling. |
+| `.exposure(amount=…)` | `exposure` darkens and roughens exposed surfaces. Upward slopes receive the most rain. Sheltered areas stay dry. |
+| `.oxidation(amount=…,exposure=true,tint="#4B9682")` | `oxidation` controls coverage. Optional `oxidation_tint` replaces orange rust. `oxidation_exposure=true` restricts oxide to wet surfaces, using `macro_scale` to size the patches. |
+| `.runoff(amount=…,length=…,from=…,tint=…,direction=…)` | `runoff` controls stain strength. The chain defaults to 0.5. `runoff_length` defaults to 1 m, `runoff_tint` to `"#433427"`. Optional `runoff_from` is a material name. `runoff_direction` is a nonzero vector pointing with gravity and sets the direction for all rain effects. The chain accepts `direction=down` for the default `[0,-1,0]`. |
+
+Rain tests cast a ray upward from each occupied atlas texel in the assembled rest pose. All triangles provide shelter, including glazing. With a source, the first surface overhead must use the named material, and stains fade with the distance to that surface. Leave out the source for streaks on exposed areas measured from the highest point of each piece. The streaks model vertical deposition without fluid transport around corners. A narrow cap needs to overhang the receiving wall to cast stains on its side.
+
+### Inspect the pattern
+
+Use `./mw render FILE repeat.png 33 19 900 repeat` to see the source tile, including phase shifts and stochastic blending. U is red, V is green and a blue line marks each tile boundary. Compare with `uv` for the packed coordinates.
+
+Use `./mw render FILE weather.png 33 19 900 weather` to see macro noise as grey, rain exposure as green, exposure-driven oxidation as red and runoff as blue. The pass samples these fields at display resolution. Compare with `albedo` and `roughness` to spot details lost during atlas packing. Keep the whole assembly visible for rain tests. Isolating a part removes its neighbours from the diagnostic rays.
+
 ### Atlas and resolution
 
 Edge wear and cavity dirt integrate the turning angle of nearby mesh edges within the wear radius. They respond to the mesh itself, including rounded bevels. They do not measure contacts with other objects or simulate usage history. Adjacent walls closer than the radius may influence each other.
 
-A weathered material bakes its maps to a single square atlas at `resolution`. Unique meshes share equal square cells, and repeated instances of the same mesh reuse a cell. Authored UVs locate grain, scratches and labels before packing. The packed coordinates become UV0, so keep the exported tangent frames for normal maps and anisotropy. The independent lightmap stays intact. Use the same weathered material on a reflected mesh and its source.
+Instance variation by itself keeps the original images. It writes glTF vertex colours and shifted UVs, so differently tinted copies require separate stored geometry. Edge wear, cavity dirt, macro noise, stochastic tiling and rain effects bake their maps to a single square atlas at `resolution`. Unique meshes share equal square cells. Repeated copies can share a cell for edge wear and cavity dirt alone. Assembly-space effects, stochastic tiling or phase shifts require one cell per instance. A 1024 atlas on 16 such copies gives each a 256-pixel cell before charts and gutters. Authored UVs locate grain, scratches and labels before packing. The packed coordinates become UV0, so keep the exported tangent frames for normal maps and anisotropy. The independent lightmap stays intact. Use the same weathered material on a reflected mesh and its source.
 
 Small charts and details may lose resolution. Increase `resolution` to 1024 or 2048, or give prominent parts separate materials. Use the albedo, UV, metallic, AO and roughness views to inspect coverage. New tile variation and scratch roughness also resample affected maps at `resolution`. Leave these controls at zero or absent to preserve native scan resolution.
 

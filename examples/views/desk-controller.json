@@ -1,0 +1,9 @@
+{
+  "position": [-0.521,0.971,0.113],
+  "target": [-0.599,0.767,-0.047],
+  "projection": "orthographic",
+  "clip_at_eye": true,
+  "span": 0.226,
+  "width": 1080,
+  "exposure": 0.6
+}

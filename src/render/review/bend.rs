@@ -138,6 +138,7 @@ impl Bend {
             target: center,
             up,
             projection: Projection::Orthographic,
+            clip_at_eye: false,
             span,
             width: 480,
             light: eye + up - right,

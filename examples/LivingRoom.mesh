@@ -1,0 +1,8 @@
+asset LivingRoom:
+    # +X from dining area toward the window, +Z from the workstation toward the TV.
+    segments = 48
+    triangle_budget = 2900000
+    include "room-layout.mesh"
+    # Close the glazed leaf and its reveal at the edge of the isolated room.
+    entrance = glazed_door().offset(-1.673,0,2.785).rotate(y=90)
+    entry_return = box(12mm,2.15,.85).offset(-1.776,0,2.3695).material(plaster).uv("box")

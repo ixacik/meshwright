@@ -1,0 +1,132 @@
+# The front of the cabinet faces -Z. Use the same placements in the detail study.
+av_graphite = material("#47474a",.49,finish="molded",grain=.064,normal_scale=.23,tile=[48mm,48mm])
+av_abs_dark = material("#343437",.52)
+av_space = material("#77777c",matte_hardware,.48)
+av_cover = material("#29292e",matte_surface,grain=.075,normal_scale=.18,tile=[20mm,20mm])
+
+# 11-inch iPad Pro, third generation. Landscape with the Thunderbolt port
+# at the viewer's right. The inactive panel sits inside the black cover glass.
+av_retina = material("#141a22",matte_display)
+av_flash = material("#ebe1cc",.43)
+av_camera = material("#16171b",.39)
+av_sensor_glass = material("#313338",.42)
+
+component av_ipad():
+    unibody = box(247.6mm,5.25mm,178.5mm).fillet(plan=12mm,top=.4mm,bottom=.36mm)
+        .pocket("usb",[3.24mm,9.12mm,1.54mm],5.4mm,face="left",at=[.29mm,0],liner=gap,lining=.14mm,bevel=.08mm)
+        .rotate(x=-90).offset(0,89.25mm,2.95mm).material(av_space).shading("machined")
+    pin = plate([6.36mm,.74mm,.36mm],4.6mm,bevel=.06mm,auto_bevel=true).rotate(z=90).offset(-118.4mm,89.25mm,0).material(matte_ink)
+    lens = box(246mm,.61mm,177mm).fillet(plan=11.2mm,top=.23mm,bottom=.08mm)
+        .rotate(x=-90).offset(0,89.25mm,-2.3mm).material(matte_bezel)
+    display = plate([229.75mm,160.48mm,7.9mm],.05mm).rotate(x=-90).offset(0,89.25mm,-2.9mm).material(av_retina)
+    for h,r in [[75,1.27],[84,.55],[89.25,1.76],[99,1.44],[105,.65]]:
+        sensor = cylinder(r*1mm,.05mm,sides=20).rotate(x=-90).offset(119mm,h*1mm,-2.91mm).material(av_camera)
+    iris = cylinder(1.09mm,.035mm,sides=20).rotate(x=-90).offset(119mm,89.25mm,-2.96mm).material(optic)
+    for s in [-1,1]:
+        for h in [20.4mm,130.3mm]:
+            grille = cylinder(.72mm,.12mm,sides=12).offset(s*123.76mm,h,0).rotate(z=-s*90).material(gap)
+                .array(12,[0,2.48mm,0])
+        aperture = cylinder(.48mm,.1mm,sides=12).offset(123.76mm,89.25mm+5.4mm*s,0).rotate(z=-90).material(shadow)
+    power = plate([11mm,2.52mm,1.24mm],.64mm,bevel=.18mm,auto_bevel=true).offset(123.8mm,161mm,0).rotate(z=-90).material(av_space)
+    volume = plate([10mm,2.36mm,1.16mm],.62mm,bevel=.16mm,auto_bevel=true).offset(84.5mm,178.5mm,0).material(av_space).array(2,[12mm,0,0])
+    pencil = plate([33mm,3.8mm,1.89mm],.08mm).offset(0,178.5mm,0).material(av_sensor_glass)
+    mic = cylinder(.5mm,.08mm,sides=12).offset(-24mm,178.5mm,0).material(shadow)
+
+    # Magnetic backing with a through opening around the dual cameras.
+    back = box(249mm,1.65mm,180mm).fillet(plan=12.4mm,top=.55mm,bottom=.4mm)
+        .cut("cameras",[30.8mm,30.8mm,8.6mm],at=[104.9mm,-70.35mm],bevel=.28mm)
+        .rotate(x=90).offset(0,89.25mm,2.95mm).material(av_cover)
+    chamfer = box(28.7mm,1.73mm,28.7mm).fillet(plan=7.65mm,top=.64mm,bottom=.17mm)
+        .rotate(x=90).offset(104.9mm,159.6mm,2.95mm).material(av_space)
+    island = plate([27.5mm,27.5mm,7.1mm],.29mm,bevel=.1mm,auto_bevel=true).attach(chamfer.top).material(av_camera)
+    for x in [-6.25mm,6.25mm]:
+        barrel = cylinder(5.5mm,.6mm,.18mm).attach(island.top).offset(x,0,-6.25mm).material(av_camera)
+        glass = cylinder(5.14mm,.13mm,.05mm).attach(barrel.top).material(matte_bezel)
+        pupil = cylinder(2.42mm,.046mm).attach(glass.top).material(optic)
+        stop = cylinder(1.17mm,.034mm).attach(pupil.top).material(shadow)
+    lidar = cylinder(3.96mm,.05mm).attach(island.top).offset(0,0,6.36mm).material(av_sensor_glass)
+    flash = cylinder(2.03mm,.12mm,.045mm).attach(island.top).offset(8.36mm,0,6.36mm).material(av_flash)
+    rear_mic = cylinder(1.01mm,.05mm).attach(island.top).offset(-8.36mm,0,6.36mm).material(matte_ink)
+
+    # Inner leaf folds flush against the back, completing the triangle.
+    leaf = box(248mm,1.72mm,56mm).fillet(plan=5.6mm,top=.57mm,bottom=.54mm)
+        .rotate(x=90).offset(0,29mm,4.6mm).material(av_cover)
+
+component av_folio():
+    tablet = av_ipad().rotate(x=21).offset(0,3.38mm,0)
+    sole = box(248mm,1.85mm,61mm,.8mm).offset(z=31.6mm).material(av_cover)
+    prop = box(248mm,62.9mm,1.85mm,.8mm).offset(0,1.05mm,61.7mm).rotate(x=-34.3).material(av_cover)
+    for h,z in [[1.14,1.6],[1.14,61.6],[52.95,26.2]]:
+        crease = cylinder(1.13mm,246mm,.38mm,sides=16).rotate(z=-90).offset(-123mm,h*1mm,z*1mm).material(av_cover)
+
+# Grey SQ312 Ultra. The folded plates have a 62 mm square footprint.
+# The centre leaf hinges at the rear of the base. Its bore accepts the watch
+# puck when folded, and remains open under the cantilevered puck in use.
+av_sq_edge = material("#c1c0c3",.68,.65)
+av_sq_body = material("#a4a4a7",matte_hardware,.5)
+av_sq_base = material(albedo_map="sq312_base.png",roughness=matte_hardware,metallic=.08)
+av_sq_pad = material(albedo_map="sq312_phone.png",roughness=matte_hardware,metallic=.08)
+av_sq_ceramic = material("#ecebec",.58)
+component av_sq312():
+    rubber = box(58mm,.55mm,58mm).fillet(plan=7.8mm,top=.12mm,bottom=.18mm).material(matte_rubber)
+    base = box(62mm,5.25mm,62mm).fillet(plan=9mm,top=.37mm,bottom=.42mm)
+        .offset(y=.55mm).material(av_sq_body)
+    pad = box(60.8mm,.38mm,57mm).fillet(plan=8.6mm,top=.16mm,bottom=.07mm)
+        .offset(0,5.8mm,-1.85mm).rotate(y=180).material(av_sq_base).uv("top")
+    mark = plate([26mm,4mm,.4mm],.055mm).rotate(x=-90).offset(0,3.2mm,-30.99mm).material(av_sq_body)
+        .label("cubenest",size=4.05mm,color="#767679",density=22000).uv("top",[-1,-1],[1,1])
+    heel = cylinder(2.8mm,17.4mm,.33mm).offset(-8.7mm,6.35mm,28.5mm).rotate(z=-90).material(av_sq_edge)
+    knuckle = box(17mm,5mm,5.4mm,.55mm).offset(0,5.85mm,28mm).rotate(x=-35).material(av_sq_body)
+    bridge = box(62mm,5mm,60mm).fillet(plan=9mm,top=.32mm,bottom=.32mm)
+        .cut("watch",[38mm,38mm,18.99mm],bevel=.35mm)
+        .rotate(x=55).offset(0,31.8mm,10mm).material(av_sq_body).shading("machined")
+    bore = ring(18.9mm,19.65mm,.35mm,.12mm).attach(bridge.top).offset(y=-.16mm).material(av_sq_edge)
+    crown = cylinder(2.8mm,17.4mm,.33mm).offset(-8.7mm,57.6mm,-5mm).rotate(z=-90).material(av_sq_edge)
+    lug = box(17mm,6mm,4mm,.65mm).offset(0,55mm,-5mm).rotate(x=18).material(av_sq_body)
+    phone = box(62mm,3.65mm,62mm).fillet(plan=9mm,top=.35mm,bottom=.35mm)
+        .rotate(x=-66).offset(0,86.5mm,7.6mm).material(av_sq_body)
+    disc = cylinder(29.8mm,4.1mm,.45mm).attach(phone.top).material(av_sq_edge)
+    grip = cylinder(29.2mm,.52mm,.18mm).attach(disc.top).material(av_sq_pad).uv("top",[-1,-1],[1,1])
+    groove = ring(24.1mm,24.5mm,.13mm,.045mm).attach(grip.top).material(av_sq_body)
+    axle = cylinder(2mm,12mm,.14mm).offset(-6mm,49.8mm,1.3mm).rotate(z=-90).material(nickel)
+    tab = box(12mm,4mm,7mm,.4mm).offset(0,47.8mm,5mm).rotate(x=9).material(av_sq_body)
+    watch = cylinder(18mm,4.8mm,.55mm).offset(0,44.7mm,20.5mm).rotate(x=9).material(av_sq_edge)
+    seat = cylinder(17.25mm,.38mm,.14mm).attach(watch.top).material(av_sq_ceramic)
+    coil = ring(12.55mm,12.85mm,.2mm,.07mm).attach(seat.top).material(av_sq_body)
+    lip = ring(10.3mm,12.58mm,.45mm,.21mm).attach(seat.top).material(av_sq_ceramic)
+    socket = plate([8.8mm,3.05mm,1.51mm],.3mm,bevel=.08mm,auto_bevel=true).rotate(x=90).offset(-6mm,3mm,30.85mm).material(shadow)
+    tongue = plate([5.9mm,.64mm,.28mm],.2mm).rotate(x=90).offset(-6mm,3mm,31.15mm).material(nickel)
+
+# AC0951/13. The ink follows the shell, while the top has a separate illuminated
+# touch surface. Regenerate the four device maps with device_prints.py.
+av_ph_shell = material(albedo_map="pureprotect.png",roughness=.63,normal_scale=.63,normal_map="molded_n.png",roughness_map="molded_r.png")
+av_ph_keys = material("#232327",.16,emissive_map="pureprotect_led.png")
+av_filter_felt = material("#242527",.93,finish="fabric",grain=.35,tile=[38mm,38mm])
+component av_pureprotect(keys):
+    foot = cylinder(95mm,1.8mm,.62mm).material(matte_rubber)
+    skirt = revolve([[96mm,1.8mm],[106mm,4mm],[114mm,11mm],[118mm,19mm],[119.5mm,26mm]],smooth=true).material(av_graphite)
+    filter = cylinder(104mm,137mm).offset(y=26mm).material(av_filter_felt).uv("wrap")
+    # Recessed retaining bands visible between the vertical vanes.
+    for y in [26mm,159mm]:
+        band = ring(103.8mm,106.4mm,4mm,.55mm).offset(y=y).material(matte_ink)
+    shroud = cylinder(109mm,29mm).offset(y=163mm).material(av_abs_dark)
+    intake = box(13mm,166mm,4.7mm,.38mm).attach(foot.origin).offset(y=26mm).radial(84,113.1mm).material(av_graphite)
+    joint = ring(109mm,118.6mm,.95mm,.16mm).offset(y=192mm).material(matte_ink)
+    shell = revolve([[118.8mm,192.95mm],[119.75mm,193.5mm],[120mm,194.4mm],[120mm,321mm],[119mm,338mm],[117.8mm,345mm],[116.5mm,349.5mm]],smooth=true)
+        .material(av_ph_shell).uv("wrap")
+    rim = ring(110mm,116.5mm,11mm,2.85mm).taper(.046).offset(y=349.5mm).material(av_graphite)
+    outlet = cylinder(110mm,.3mm).offset(y=349.5mm).material(shadow)
+    inner_lip = ring(63.3mm,68.5mm,1.5mm,.33mm).offset(y=359.6mm).material(av_graphite)
+    ribs = box(46mm,9.8mm,2.2mm,.27mm).attach(foot.origin).offset(y=349.65mm).rotate(z=3).radial(60,85mm).material(av_graphite)
+    recess = cylinder(63.5mm,11.3mm,.7mm).offset(y=349.8mm).material(matte_ink)
+    hub = revolve([[63mm,361mm],[66mm,362.1mm],[67mm,363.25mm]],smooth=true).material(av_abs_dark)
+    panel = cylinder(67mm,.75mm,.34mm).offset(y=363.25mm).rotate(y=180).material(keys).uv("top")
+    inlet = plate([21mm,11mm,4mm],2.8mm,bevel=.52mm,auto_bevel=true).offset(0,16mm,116mm).rotate(x=90).material(matte_ink)
+    relief = cylinder(4.1mm,10mm,1.2mm).offset(0,16mm,118.8mm).rotate(x=90).material(matte_rubber)
+
+component av_devices_with_panel(keys):
+    ipad = av_folio().offset(244mm,0,-112mm).rotate(y=-13)
+    cubenest = av_sq312().offset(-58mm,0,-82mm)
+    philips = av_pureprotect(keys).offset(-228mm,0,71mm)
+
+component av_devices() = av_devices_with_panel(av_ph_keys)

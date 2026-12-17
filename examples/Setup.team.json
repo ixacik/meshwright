@@ -1,12 +1,17 @@
 {
-  "shared":["materials/electronics.mesh"],
+  "shared":["room-layout.mesh","materials/electronics.mesh"],
   "sections":[
-    {"name":"shell","files":["setup/room.mesh","living/window.mesh"],"triangles":450000},
-    {"name":"workstation","files":["setup/leap.mesh","setup/desk.mesh","setup/display.mesh","setup/controls.mesh","setup/wiring.mesh","setup/systems.mesh","setup/strat.mesh","setup/desktop.mesh"],"needs":["shell"],"triangles":630000,"exports":["desk.top","face.top","series_housing.center"]},
+    {"name":"shell","files":["setup/wall_controls.mesh","setup/room.mesh","living/window.mesh","setup/door.mesh"],"triangles":450000},
+    {"name":"workstation","files":["setup/leap.mesh","setup/desk.mesh","setup/display.mesh","setup/controls.mesh","setup/m6.mesh","setup/wiring.mesh","setup/systems.mesh","setup/strat.mesh","setup/desktop.mesh","setup/xbox.mesh"],"needs":["shell"],"triangles":630000,"exports":["desk.top","face.top","series_housing.center"]},
     {"name":"daybed","files":["living/daybed.mesh"],"triangles":550000},
-    {"name":"media","files":["living/media.mesh"],"triangles":450000},
+    {"name":"media","files":["living/media.mesh","living/devices.mesh","living/books.mesh","living/lamp.mesh"],"triangles":450000},
     {"name":"dining","files":["living/dining.mesh"],"triangles":450000},
     {"name":"laundry","files":["living/laundry.mesh"],"triangles":440000},
-    {"name":"textiles","files":["living/textiles.mesh"],"needs":["shell"],"triangles":520000}
+    {"name":"textiles","files":["living/textiles.mesh","living/cat_corner.mesh","living/bolsters.mesh","living/toy_cloth.mesh"],"needs":["shell"],"triangles":520000},
+    {"name":"hall","files":["flat/hall.mesh"],"needs":["shell"],"triangles":450000},
+    {"name":"bedroom","files":["flat/bed.mesh"],"needs":["shell"],"triangles":310000},
+    {"name":"bathroom","files":["flat/bath.mesh"],"needs":["shell"],"triangles":310000},
+    {"name":"kitchen","files":["flat/kitchen.mesh"],"needs":["shell"],"triangles":310000},
+    {"name":"workout","files":["flat/workout.mesh"],"needs":["shell"],"triangles":250000}
   ]
 }

@@ -1,20 +1,11 @@
 asset Setup:
     # +X from dining area toward the window, +Z from the workstation toward the TV.
     segments = 48
-    triangle_budget = 3050000
-    include "materials/electronics.mesh"
-    include "setup/room.mesh"
-    include "living/window.mesh"
-    include "setup/leap.mesh"
-    include "setup/desk.mesh"
-    include "setup/display.mesh"
-    include "setup/controls.mesh"
-    include "setup/wiring.mesh"
-    include "setup/systems.mesh"
-    include "setup/strat.mesh"
-    include "setup/desktop.mesh"
-    include "living/daybed.mesh"
-    include "living/media.mesh"
-    include "living/dining.mesh"
-    include "living/textiles.mesh"
-    include "living/laundry.mesh"
+    triangle_budget = 2900000
+    include "room-layout.mesh"
+    include "setup/door.mesh"
+    include "flat/hall.mesh"
+    include "flat/bed.mesh"
+    include "flat/bath.mesh"
+    include "flat/kitchen.mesh"
+    include "flat/workout.mesh"

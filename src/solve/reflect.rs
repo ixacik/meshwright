@@ -85,8 +85,8 @@ pub(super) fn insert(
     let sign = Vec3::ONE - 2. * plane.axis.unit();
     let count = p.radial.as_ref().map_or(1, |r| r.count);
     require(
-        (1..=256).contains(&count) && scene.parts.len() + count <= 4096,
-        "invalid reflected pattern count or instance limit",
+        (1..=256).contains(&count),
+        "invalid reflected pattern count",
     )?;
     let material = p
         .lod_material

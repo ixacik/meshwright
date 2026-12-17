@@ -1,8 +1,8 @@
 # Leap 462, black frame. Horizontal sections through the LiveBack shell.
-onyx = material("#17181b",0.39,finish="molded",grain=0.052,normal_scale=0.23,tile=[38mm,38mm])
-graphite = material("#242528",0.36,0.12)
+onyx = material("#17181b",.83,finish="molded",grain=0.052,normal_scale=0.23,tile=[38mm,38mm])
+graphite = material("#242528",matte_hardware,.08)
 woven = material("#16171a",0.83,finish="fabric",grain=0.18,normal_scale=0.54,sheen_color="#36363a",sheen_roughness=0.74,tile=[70mm,70mm])
-pads = material("#212225",0.51,finish="leather",grain=0.09,normal_scale=0.17,tile=[55mm,55mm])
+pads = material("#212225",.68,finish="leather",grain=0.09,normal_scale=0.17,tile=[55mm,55mm])
 fn bow(w,t,c,b) = mirror2(path(
     bezier([[0,c+t],[w*0.52,c+t],[w-t,c+b+t]],steps=18),
     arc([w-t,c+b],t,90,-90,10),
@@ -19,7 +19,7 @@ component caster_leg():
     swivel = cylinder(9mm,30mm,1mm).offset(0,37mm,326mm).material(graphite)
     fork = box(17mm,39mm,43mm,6mm).offset(0,19mm,337mm).material(onyx)
     for s in [-1,1]:
-        wheel = cylinder(30mm,17mm,3mm).rotate(z=-90).offset(s*17mm-8.5mm,30mm,349mm).material(seal_rubber)
+        wheel = cylinder(30mm,17mm,3mm).rotate(z=-90).offset(s*17mm-8.5mm,30mm,349mm).material(matte_rubber)
         disc = cylinder(23mm,17.8mm,1.9mm).rotate(z=-90).offset(s*17mm-8.9mm,30mm,349mm).material(onyx)
         axle = cylinder(8mm,18.6mm,1mm).rotate(z=-90).offset(s*17mm-9.3mm,30mm,349mm).material(graphite)
 component leap():
@@ -62,7 +62,7 @@ component leap():
             [[0,[39mm,60mm,17mm]],[0.06,[57mm,82mm,21mm]],[0.96,[55mm,81mm,20mm]],[1,[51mm,77mm,18mm]]],up=[1,0,0]).material(onyx)
         slider = profile_sweep([[271mm,489mm,2mm],[274mm,613mm,37mm]],
             [[0,[31mm,52mm,9mm]],[1,[31mm,52mm,9mm]]],up=[1,0,0]).material(graphite)
-        catch = box(9mm,39mm,23mm,4mm).offset(289mm,552mm,25mm).rotate(x=16).material(ink)
+        catch = box(9mm,39mm,23mm,4mm).offset(289mm,552mm,25mm).rotate(x=16).material(matte_ink)
         ledge = loft([[601mm,37mm,58mm,12mm],[620mm,46mm,85mm,17mm],[639mm,73mm,173mm,29mm]],smooth=true).offset(272mm,0,38mm).material(onyx)
         track = box(83mm,14mm,209mm).fillet(plan=38mm,top=3mm,bottom=4mm).offset(268mm,635mm,49mm).material(onyx)
         pad = loft([[646mm,85mm,229mm,37mm],[649mm,96mm,248mm,44mm],[660mm,96mm,251mm,44mm],
@@ -79,8 +79,8 @@ component leap():
         coupling = cylinder(38mm,53mm,4mm).rotate(z=-90).offset(176mm,447mm,-127mm).material(onyx)
         cover = cylinder(30mm,8mm,3mm).rotate(z=-90).offset(226mm,447mm,-127mm).material(graphite)
         knob = cylinder(26mm,37mm,5mm).rotate(z=-90).offset(163mm,351mm,94mm).material(onyx)
-        control = cylinder(11mm,99mm,2mm).rotate(z=-90).offset(75mm,351mm,94mm).material(ink)
-    recline = cylinder(28mm,17mm,4mm).rotate(z=-90).offset(233mm,447mm,-127mm).material(ink)
+        control = cylinder(11mm,99mm,2mm).rotate(z=-90).offset(75mm,351mm,94mm).material(matte_ink)
+    recline = cylinder(28mm,17mm,4mm).rotate(z=-90).offset(233mm,447mm,-127mm).material(matte_ink)
     spine = box(150mm,33mm,87mm,11mm).offset(0,813mm,-298mm).rotate(x=-5).material(onyx)
     bridge_base = box(308mm,41mm,64mm,17mm).offset(0,455mm,-266mm).material(onyx)
     toggle = sweep([[55mm,331mm,40mm],[116mm,317mm,63mm],[158mm,314mm,78mm]],5mm,18mm).material(onyx)

@@ -1,10 +1,14 @@
-porcelain = material("#eeeae1",0.39,grain=0.024,tile=[74mm,74mm])
-powder = material("#1c1c20",0.44,0.38,finish="cast",grain=0.052,tile=[46mm,46mm])
+porcelain = material("#eeeae1",.69,grain=0.024,tile=[74mm,74mm])
+powder = material("#1c1c20",.76,.12,finish="cast",grain=0.052,tile=[46mm,46mm])
 desk = box(1.4,22mm,70cm,1.3mm).offset(y=718mm).material(porcelain)
+# Rear-facing diffused bias strip in a narrow aluminium channel.
+bias_led = material("#fff1d2",.54,emissive="#ffb466")
+bias_channel = box(1.28,13mm,4mm,.8mm).offset(0,722mm,-352mm).material(powder)
+bias_strip = box(1.264,9mm,2mm,.65mm).offset(0,724mm,-355mm).material(bias_led)
 for x in [-599mm,599mm]:
     shoe = box(78mm,25mm,650mm,8mm).offset(x,5mm,0).material(powder)
     column = box(71mm,407mm,83mm,4mm).offset(x,29mm,0).material(powder)
-    inner = box(65mm,275mm,77mm,3mm).offset(x,435mm,0).material(ink)
+    inner = box(65mm,275mm,77mm,3mm).offset(x,435mm,0).material(matte_ink)
     bracket = box(83mm,27mm,525mm,3mm).offset(x,691mm,0).material(powder)
 beam = box(1180mm,48mm,96mm,3mm).offset(y=670mm).material(powder)
 chair = leap().rotate(y=-113).offset(163mm,0,896mm)

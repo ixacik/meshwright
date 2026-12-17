@@ -10,6 +10,7 @@ use crate::{
 use glam::{Vec2, Vec3};
 use rayon::prelude::*;
 
+pub mod feedback;
 pub mod review;
 pub mod risks;
 pub mod studio;
@@ -34,6 +35,7 @@ struct Surface {
 struct Camera {
     principal: Vec2,
     focal: Option<f32>,
+    eye_depth: f32,
     right: Vec3,
     up: Vec3,
     eye: Vec3,
@@ -72,6 +74,7 @@ impl Camera {
             size,
             principal: Vec2::splat(0.5 * size as f32),
             focal: None,
+            eye_depth: f32::INFINITY,
             studio_radius: (max - min).length() * scale * 0.9,
         }
     }
@@ -96,6 +99,11 @@ impl Camera {
             scale,
             size,
             focal,
+            eye_depth: if view.clip_at_eye {
+                view.position.distance(view.target) * scale
+            } else {
+                f32::INFINITY
+            },
             principal: Vec2::splat(0.5 * size as f32),
             studio_radius: view.studio_radius.map_or(size as f32 * 2., |r| r * scale),
         };
@@ -115,6 +123,7 @@ impl Camera {
         self.size *= 2;
         self.principal *= 2.;
         self.scale *= 2.;
+        self.eye_depth *= 2.;
         self.studio_radius *= 2.;
         self.focal = self.focal.map(|f| f * 2.);
         self
@@ -170,7 +179,13 @@ impl Camera {
         let height = self.size.div_ceil(bands);
         let mut bins = vec![vec![]; bands];
         let mut projected = Vec::new();
-        for (id, part) in scene.parts.values().enumerate() {
+        let rain = (matches!(mode, Mode::Weather)
+            && scene
+                .parts
+                .values()
+                .any(|p| asset.materials[&p.material].rain_effects()))
+        .then(|| crate::texture::spatial::Rain::new(scene));
+        for (id, (name, part)) in scene.parts.iter().enumerate() {
             let mat = &asset.materials[&part.material];
             if mode.optical() && (mat.transmission > 0.) != previous.is_some() {
                 continue;
@@ -198,13 +213,16 @@ impl Camera {
                     bin.push((projected.len() as u32, i as u32));
                 }
             }
-            projected.push((id, part, mat, maps, points, curvatures));
+            let field = matches!(mode, Mode::Weather | Mode::Repeat)
+                .then(|| crate::texture::spatial::Surface::new(mat, name, part, rain.as_ref()));
+            projected.push((id, part, mat, maps, points, curvatures, field));
         }
         let draw = |band: usize, depth: &mut [f32], mut surfaces: Option<&mut [Surface]>| {
             let first = band * height;
             let last = first + depth.len() / self.size;
             for &(index, tri) in &bins[band] {
-                let (id, part, mat, maps, ref points, ref curvatures) = projected[index as usize];
+                let (id, part, mat, maps, ref points, ref curvatures, ref field) =
+                    projected[index as usize];
                 let i = tri as usize;
                 let mesh = &part.mesh;
                 let t = mesh.triangles[i];
@@ -235,6 +253,11 @@ impl Camera {
                             [h, j, k]
                         };
                         let z = a.z + u.z * j + v.z * k;
+                        // In an interior view a triangle may straddle the eye
+                        // plane. Clip each sample after depth interpolation.
+                        if z >= self.eye_depth {
+                            continue;
+                        }
                         let idx = (y - first) * self.size + x;
                         if let Some(last) = previous {
                             // Adjacent triangles can both include a shared edge.
@@ -266,6 +289,15 @@ impl Camera {
                         }
                         depth[idx] = z;
                         if let Some(s) = surfaces.as_deref_mut() {
+                            if let Some(field) = field {
+                                s[idx].color = field.debug(
+                                    mesh,
+                                    i,
+                                    Vec3::new(h, j, k),
+                                    matches!(mode, Mode::Repeat),
+                                );
+                                continue;
+                            }
                             let [na, nb, nc] = mesh.normals[i];
                             let n = (h * na + j * nb + k * nc).normalize_or_zero();
                             if matches!(
@@ -313,7 +345,9 @@ impl Camera {
                                 tangent: q * axis,
                                 coat: maps.coat_at(uv, mat),
                                 coat_n: q * coat * if det > 0. { -1. } else { 1. },
-                                color: base.truncate() * tint,
+                                color: base.truncate()
+                                    * tint
+                                    * mesh.instance_tint.unwrap_or(Vec3::ONE),
                                 rough: data.y,
                                 metal: data.z,
                                 ao: 1. + mat.ao_strength * (data.x - 1.),
@@ -496,6 +530,8 @@ pub enum Mode {
     Metallic,
     Occlusion,
     Checker,
+    Weather,
+    Repeat,
     Emission,
     Ids,
     Paint,
@@ -662,6 +698,7 @@ fn view(asset: &Asset, scene: &Scene, light: &Light, camera: Camera, mode: Mode)
                 s.rough = 0.13;
                 s.ao = 1.;
             }
+            Mode::Weather | Mode::Repeat => return s.color,
             Mode::Albedo => return Vec3::from_array(s.color.to_array().map(srgb)),
             Mode::Roughness => return Vec3::splat(s.rough),
             Mode::Metallic => return Vec3::splat(s.metal),
@@ -885,6 +922,7 @@ pub fn capture_view(scene: &Scene, width: usize, azimuth: f32, elevation: f32) -
         target,
         up: cam.up,
         projection: Projection::Orthographic,
+        clip_at_eye: false,
         width,
         span,
         fov: 45.,
@@ -961,6 +999,8 @@ fn render_from(
         "metallic" => Mode::Metallic,
         "ao" => Mode::Occlusion,
         "uv" => Mode::Checker,
+        "weather" => Mode::Weather,
+        "repeat" => Mode::Repeat,
         "emissive" => Mode::Emission,
         "ids" => Mode::Ids,
         _ => return Err(format!("E502 unknown pass '{pass}'")),

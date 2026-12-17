@@ -1,0 +1,125 @@
+# Sections across the full width. Coordinates are (height, depth) in mm,
+# referenced to the desk, with the shoulder buttons toward negative Z.
+xb_abs = material("#252528",.83,finish="molded",grain=0.052,normal_scale=0.17,tile=[14mm,14mm])
+xb_grip = material("#1a1b1e",.88,finish="molded",grain=0.12,normal_scale=0.35,tile=[9mm,9mm])
+xb_carbon = material("#303135",matte_hardware,.08)
+fn xb_slice(x,p) = [x*1mm,transform2(spline2(p,steps=4,closed=true),scale=[-1mm,1mm])]
+xb_core = [[34,-37],[43,-36.6],[48,-32],[48,-22],[46.9,-11],[45,3],[42.8,17],[40.6,29],[39,33],[36,34],[30,34],[25,32],[22,25],[20,12],[17,0],[12,-12],[10,-26],[13,-34],[22,-37]]
+xb_hip = [[34,-36],[43,-35.7],[47.6,-31],[47.9,-22],[46.8,-11],[45,3],[42.7,17],[40.4,29],[38.8,33],[36,34.2],[30,34.2],[24,32],[20,25],[18,12],[16,0],[13,-12],[11,-26],[14,-33],[22,-36]]
+xb_waist = [[34,-35],[42,-34.5],[47,-30],[47.7,-22],[46.7,-11],[44.9,3],[42.6,17],[40.1,29],[37.6,35],[34,37],[28,37],[22,34],[18,26],[16,12],[15,0],[14,-12],[13,-25],[16,-32],[24,-35]]
+xb_palm = [[34,-34],[42,-33.5],[46.3,-29],[47.2,-22],[46.4,-11],[44.6,3],[42.1,17],[39,30],[35,39],[30,44],[23,45],[17,41],[14,32],[13,16],[13,0],[14,-12],[15,-24],[19,-31],[25,-34]]
+xb_curve = [[34,-32],[41,-31.5],[45.2,-28],[46.2,-21],[45.8,-10],[44,4],[41.4,18],[37.3,33],[31.8,46],[24.4,55],[17.2,56],[11,51],[8,40],[9,22],[12,4],[14,-10],[16,-22],[20,-29],[26,-32]]
+xb_tip = [[34,-28],[39,-27],[42.4,-23],[44,-17],[44,-8],[43,6],[40,20],[35.8,35],[29,51],[19,62],[11,64.5],[5,60],[2.5,50],[5,30],[10,10],[14,-6],[17,-17],[21,-25],[27,-28]]
+xb_toe = [[32,-22],[36,-21],[39,-17],[41,-10],[41.4,-2],[40.8,10],[38,23],[33.5,38],[26,54],[16.4,64],[9,65],[3.3,60],[0.13,51],[2.7,33],[8,15],[12,1],[16,-10],[21,-18],[26,-21]]
+xb_edge = [[29,-10],[33,-8],[35.5,-4],[37,2],[37,9],[36,18],[33.6,29],[29,42],[22.5,53],[15,60],[9,60.6],[3.3,56],[0.021,48],[1.5,35],[5,22],[10,10],[15,0],[19,-6],[24,-9]]
+xb_roll = [[23,5],[27,6],[29.5,10],[31,15],[31,20],[30,26],[28.2,33],[24.5,42],[20,49],[14.5,53],[9.4,53],[5,49],[2.7,43],[3.4,35],[6,26],[9,18],[13,11],[16,7],[20,5]]
+xb_flank = [[19,19],[22,20],[23.3,22],[24,25],[24,28],[23.5,31],[22,35],[20,40],[17,43],[14,44],[11,43],[9,41],[8,38],[8,34],[9,30],[10,26],[12,22],[14,20],[16,19]]
+fn xb_end(x,k) = [x*1mm,transform2(spline2(xb_flank,steps=4,closed=true),scale=[-k*1mm,k*1mm],offset=[-16mm*(1-k),31mm*(1-k)])]
+xb_black = material("#0c0c10",matte_hardware,.08,resolution=256)
+xb_thumb = material("#242426",matte_surface,grain=0.08,tile=[7mm,7mm],normal_scale=0.17)
+xb_knurl = material("#262629",matte_surface,size=[50mm,4mm],resolution=1024,padding=0)
+    .mask("diamond",polygon=[[0,0.5],[0.5,0],[1,0.5],[0.5,1]],repeat=[84,6],height=0.045mm,feather=0.07mm,color="#303033")
+xb_icon = material("#16171a",matte_surface,resolution=256)
+xb_mark = material("#dedfe1",matte_surface,resolution=512)
+    .mask("arcs",polygon=svg_path("M 0.08 0.91 Q 0.12 0.55 0.36 0.28 Q 0.23 0.14 0.13 0.13 L 0.21 0.06 Q 0.32 0.05 0.5 0.16 Q 0.68 0.05 0.79 0.06 L 0.87 0.13 Q 0.77 0.14 0.64 0.28 Q 0.88 0.55 0.92 0.91 L 0.86 0.92 Q 0.86 0.75 0.5 0.43 Q 0.14 0.75 0.14 0.92 Z",steps=14),color="#1a1b1d")
+
+component xb_stick():
+    surround = revolve([[14.7mm,-1.7mm],[13.8mm,-0.4mm],[12.4mm,1.4mm],[11.3mm,2.1mm],[10.5mm,2.25mm]],smooth=true).material(xb_abs)
+    well = cylinder(10.27mm,1.05mm,0.3mm).offset(y=1.27mm).material(shadow)
+    ball = revolve([[9.3mm,2.1mm],[8.6mm,2.85mm],[7.2mm,3.8mm],[5.3mm,4.6mm],[3.4mm,5mm]],smooth=true).material(matte_ink)
+    neck = revolve([[3.5mm,4.5mm],[3.15mm,6mm],[3.2mm,9.3mm],[3.9mm,10.1mm],[7.8mm,11.3mm],[8.3mm,12mm],[8.3mm,13mm]],smooth=true).material(matte_rubber)
+    cup = cylinder(6.6mm,2.7mm,0.4mm).offset(y=11.6mm).material(xb_thumb)
+        .sculpt([0,2.7mm,0],[6.6mm,2.4mm,6.6mm],[0,-1.13mm,0],samples=3)
+    tread = ring(5.77mm,8.52mm,3.75mm,1.21mm).offset(y=11.76mm).material(xb_knurl).uv("wrap")
+
+component xb_key(letter,tint):
+    seat = cylinder(5.83mm,1.38mm,0.38mm).offset(y=-1.05mm).material(shadow)
+    lens = cylinder(5.05mm,5.7mm,1.53mm).offset(y=-1.95mm).material(xb_black)
+        .label(letter,size=8.3mm,color=tint,ink=0.14mm,density=30000)
+component xb_arm():
+    ramp = box(7.86mm,2mm,7.54mm).fillet(plan=1.1mm,top=0.37mm,bottom=0.33mm).offset(0,0.37mm,7.45mm).rotate(x=-10).material(xb_carbon)
+component xb_direction():
+    seat = cylinder(12.88mm,1.6mm,0.56mm).offset(y=-1.34mm).material(shadow)
+    dish = cylinder(11.62mm,1.6mm,0.56mm).offset(y=-0.3mm).material(xb_carbon)
+    hub = box(7.86mm,1.3mm,7.86mm,0.14mm).offset(y=0.45mm).material(xb_carbon)
+    for i in range(4):
+        arm = xb_arm().rotate(y=i*90)
+        bevel = plate([[3.96mm,3.96mm],[10.76mm,3.96mm],[10mm,5.7mm],[8.13mm,8.13mm],[5.7mm,10mm],[3.96mm,10.76mm]],1.25mm,bevel=0.16mm)
+            .offset(y=0.15mm).rotate(y=i*90).material(matte_ink)
+
+component xbox_pad():
+    center = profile_loft([
+        xb_end(-76.5,0.09),xb_end(-76,0.65),xb_slice(-75,xb_flank),xb_slice(-72,xb_roll),
+        xb_slice(-68,xb_edge),xb_slice(-63,xb_toe),xb_slice(-58,xb_tip),xb_slice(-50,xb_curve),
+        xb_slice(-41,xb_palm),xb_slice(-34,xb_waist),xb_slice(-26,xb_hip),xb_slice(0,xb_core),
+        xb_slice(26,xb_hip),xb_slice(34,xb_waist),xb_slice(41,xb_palm),xb_slice(50,xb_curve),
+        xb_slice(58,xb_tip),xb_slice(63,xb_toe),xb_slice(68,xb_edge),xb_slice(72,xb_roll),
+        xb_slice(75,xb_flank),xb_end(76,0.65),xb_end(76.5,0.09)]).rotate(z=-90).material(xb_abs)
+
+    left_stick = xb_stick().offset(-39.6mm,46.6mm,-13mm).rotate(x=6,z=3)
+    right_stick = xb_stick().offset(20.3mm,43.7mm,10.6mm).rotate(x=8)
+    dpad = xb_direction().offset(-20.3mm,43.45mm,13mm).rotate(x=9)
+    a = xb_key("A","#8fcb42").offset(39.6mm,45.55mm,-1.6mm).rotate(x=8,z=-3)
+    b = xb_key("B","#f04839").offset(49.9mm,45.92mm,-11.8mm).rotate(x=6,z=-7)
+    xkey = xb_key("X","#39a5ff").offset(29.3mm,46.95mm,-12mm).rotate(x=7,z=-1)
+    ykey = xb_key("Y","#ffd833").offset(39.6mm,47.48mm,-22.3mm).rotate(z=-4)
+    guide_seat = cylinder(6.32mm,1.6mm,0.55mm).offset(0,47mm,-27.9mm).material(shadow)
+    guide = cylinder(5.87mm,3.15mm,1.24mm).offset(0,46.6mm,-27.9mm).material(xb_mark).uv("top")
+    for x in [-11.2mm,11.2mm]:
+        bezel = cylinder(3.94mm,1.22mm,0.42mm).offset(x,46.17mm,-12.1mm).rotate(x=7).material(shadow)
+    menu = cylinder(3.45mm,2.6mm,0.72mm).offset(11.2mm,45.95mm,-12.1mm).rotate(x=7).material(xb_icon)
+        .label("≡",size=5.8mm,color="#bbbbbb")
+    view = cylinder(3.45mm,2.6mm,0.72mm).offset(-11.2mm,45.95mm,-12.1mm).rotate(x=7).material(xb_icon)
+        .decal(svg_path("M .24 .28 H .61 V .4 H .56 V .33 H .29 V .51 H .38 V .56 H .24 Z"),color="#bbbbbb")
+        .decal(svg_path("M .42 .44 H .76 V .72 H .42 Z"),color="#bbbbbb")
+        .decal(svg_path("M .47 .49 H .71 V .67 H .47 Z"),color="#16171a")
+    share_reveal = box(9.3mm,1.55mm,5.95mm).fillet(plan=2.95mm,top=0.35mm,bottom=0.2mm).offset(0,44.88mm,-3.6mm).rotate(x=8).material(shadow)
+    share = box(8.42mm,2.66mm,5.14mm).fillet(plan=2.55mm,top=0.79mm,bottom=0.24mm).offset(0,44.8mm,-3.6mm).rotate(x=8).material(xb_icon)
+        .decal(svg_path("M .25 .38 H .29 V .64 H .71 V .38 H .75 V .7 H .25 Z"),color="#bbbbbb")
+        .decal(svg_path("M .41 .38 L .5 .22 L .59 .38 H .52 V .56 H .48 V .38 Z"),color="#bbbbbb")
+
+    # Shoulder buttons follow the swept-back corners, the trigger feet and
+    # palm heels share a resting plane.
+    mirror(x):
+        shoulder = profile_loft([
+            [26mm,rounded_rect(26mm,11mm,4mm,center=[39mm,-31mm])],
+            [30mm,rounded_rect(32mm,14mm,5mm,center=[39mm,-33mm])],
+            [36mm,rounded_rect(33mm,15mm,6mm,center=[39mm,-33mm])],
+            [41.3mm,rounded_rect(29mm,14mm,5mm,center=[39mm,-33mm])],
+            [44mm,rounded_rect(23mm,11mm,4mm,center=[39mm,-33mm])],
+            [44.8mm,rounded_rect(17mm,8mm,3mm,center=[39mm,-33mm])]]).rotate(y=-5).offset(z=-3.4mm).material(matte_ink)
+        trigger = profile_loft([
+            [0,rounded_rect(4mm,4mm,1.9mm,center=[42mm,-37mm])],
+            [0.8mm,rounded_rect(8mm,8mm,3.8mm,center=[42mm,-37mm])],
+            [2.4mm,rounded_rect(11mm,10mm,4.7mm,center=[42mm,-36.8mm])],
+            [10mm,rounded_rect(16mm,11mm,5mm,center=[42mm,-35mm])],
+            [18mm,rounded_rect(22mm,13mm,6mm,center=[42mm,-33mm])],
+            [24mm,rounded_rect(25mm,16mm,7mm,center=[42mm,-32mm])],
+            [28mm,rounded_rect(26mm,14mm,6mm,center=[42mm,-31mm])],
+            [29mm,rounded_rect(23mm,11mm,5mm,center=[42mm,-31mm])]]).material(xb_grip)
+        side_joint = profile_sweep([[0,30mm,33.96mm],[18mm,30mm,34.06mm],[26mm,30mm,34.16mm],
+            [34mm,28mm,36.96mm],[41mm,23mm,44.96mm],[50mm,17.2mm,55.96mm],[58mm,11mm,64.46mm],
+            [61mm,9.5mm,65.34mm],[63mm,9mm,64.96mm],[67mm,8.8mm,61mm]],
+            [[0,arc([0,0],0.22mm,0,360,10)],[1,arc([0,0],0.22mm,0,360,10)]]).material(gap)
+    # Accessory socket and 3.5 mm jack at the player-facing edge.
+    extension = box(20mm,2.4mm,6.8mm).fillet(plan=1.6mm,top=0.58mm,bottom=0.58mm)
+        .offset(0,29mm,32.4mm).rotate(x=90).material(matte_ink)
+    recess = box(15mm,0.6mm,3.6mm,0.29mm).offset(0,29mm,34.32mm).rotate(x=90).material(shadow)
+    tongue = box(11.9mm,0.4mm,1mm,0.16mm).offset(0,29mm,34.87mm).rotate(x=90).material(xb_carbon)
+    contacts = box(0.38mm,0.15mm,0.56mm).offset(-4.75mm,29mm,35.21mm).rotate(x=90).material(gold).detail().array(11,[0.95mm,0,0])
+    socket = ring(1.82mm,2.66mm,1.8mm,0.16mm).offset(-16mm,30mm,32.89mm).rotate(x=90).material(matte_ink)
+    jack = cylinder(1.92mm,1.2mm).offset(-16mm,30mm,33.1mm).rotate(x=90).material(shadow)
+    # Rear I/O bridge, sync button and removable battery cover
+    bridge = box(47mm,3.1mm,18.2mm).fillet(plan=4mm,top=1.3mm,bottom=1.3mm)
+        .offset(0,33mm,-35.3mm).rotate(x=-90).material(matte_ink)
+    usb_c = box(10.3mm,0.86mm,4.32mm).fillet(plan=2.14mm,top=0.27mm,bottom=0.27mm)
+        .offset(0,35mm,-38.2mm).rotate(x=-90).material(shadow)
+    usb_pin = box(6.6mm,0.42mm,0.82mm,0.17mm).offset(0,35mm,-39mm).rotate(x=-90).material(nickel)
+    pairing = cylinder(2.4mm,1.24mm,0.48mm).offset(-11mm,35mm,-38.12mm).rotate(x=-90).material(xb_carbon)
+    saddle = loft([[0,59mm,43mm,6mm],[1.65mm,65mm,47mm,7mm],[5mm,73mm,52mm,10mm],[11mm,81mm,56mm,12mm],[19mm,82mm,55mm,12mm]],smooth=true)
+        .offset(0,9.7mm,-10.7mm).rotate(x=-5).material(xb_abs)
+    battery_lip = box(55.8mm,12mm,40.5mm).fillet(plan=4.8mm,top=3.1mm,bottom=4mm)
+        .offset(0,9.05mm,-15.7mm).rotate(x=-5).material(gap)
+    battery = box(55mm,12mm,39.8mm).fillet(plan=4.5mm,top=4mm,bottom=3.1mm)
+        .offset(0,20.45mm,-16.75mm).rotate(x=175).material(matte_ink)
+        .label("XBOX",size=3.4mm,at=[0.5,0.8],color="#48484a",tracking=0.19mm,density=10000)

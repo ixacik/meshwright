@@ -14,6 +14,7 @@ pub struct EvaluationCache {
     retained: usize,
 }
 struct Entry {
+    samples: Option<super::provenance::Samples>,
     result: Value,
     calls: usize,
     values: usize,
@@ -60,12 +61,19 @@ fn key(p: &Parser<'_>, name: &str, depth: usize) -> Option<(u64, usize)> {
         level == 0
     })? + 1;
     let mut hash = DefaultHasher::new();
-    (name, depth, &p.tokens[..last]).hash(&mut hash);
+    (
+        name,
+        depth,
+        p.functions.surface.is_some(),
+        &p.tokens[..last],
+    )
+        .hash(&mut hash);
     let mut seen = BTreeSet::new();
     let mut pending = vec![&p.tokens[..last]];
     if let Some(f) = p.components.get(name) {
-        (f.value, &f.params, &f.body).hash(&mut hash);
+        (f.value, &f.params, &f.body, &f.locals).hash(&mut hash);
         pending.push(&f.body);
+        pending.extend(f.locals.iter().map(|l| l.tokens.as_slice()));
     }
     while let Some(body) = pending.pop() {
         for t in body {
@@ -75,8 +83,9 @@ fn key(p: &Parser<'_>, name: &str, depth: usize) -> Option<(u64, usize)> {
             t.hash(&mut hash);
             p.vars.get(t).hash(&mut hash);
             if let Some(f) = p.components.get(t) {
-                (f.value, &f.params, &f.body).hash(&mut hash);
+                (f.value, &f.params, &f.body, &f.locals).hash(&mut hash);
                 pending.push(&f.body);
+                pending.extend(f.locals.iter().map(|l| l.tokens.as_slice()));
             } else {
                 false.hash(&mut hash);
             }
@@ -87,6 +96,7 @@ fn key(p: &Parser<'_>, name: &str, depth: usize) -> Option<(u64, usize)> {
 fn cost(v: &Value) -> usize {
     match v {
         Value::Array(a) => 1 + a.iter().map(cost).sum::<usize>(),
+        Value::Object(a) => 1 + a.values().map(cost).sum::<usize>(),
         Value::String(s) => 1 + s.len() / 16,
         _ => 1,
     }
@@ -113,6 +123,9 @@ impl Parser<'_> {
             let mut next = pass.next.borrow_mut();
             next.hits += 1;
             next.remember(key, entry.clone());
+            if let (Some(slot), Some(samples)) = (&budget.surface, &entry.samples) {
+                slot.replace(Some(samples.clone()));
+            }
             return Ok(entry.result.clone());
         }
         let result = self.eval_call(name, depth)?;
@@ -121,6 +134,11 @@ impl Parser<'_> {
             pass.next.borrow_mut().remember(
                 key,
                 Rc::new(Entry {
+                    samples: budget
+                        .surface
+                        .as_ref()
+                        .filter(|_| name == "parametric")
+                        .and_then(|slot| slot.borrow().clone()),
                     result: result.clone(),
                     query_points: budget.query_points.get() - queries,
                     calls: budget.calls.get() - calls,

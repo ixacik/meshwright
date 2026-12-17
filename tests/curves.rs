@@ -201,7 +201,7 @@ fn full_examples_in_the_curve_guide_compile() {
             count += 1;
         }
     }
-    assert_eq!(count, 4);
+    assert_eq!(count, 5);
 }
 
 fn loops(operation: &str) -> Vec<Vec<Vec2>> {

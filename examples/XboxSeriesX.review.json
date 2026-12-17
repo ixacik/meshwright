@@ -1,0 +1,19 @@
+{
+  "zones": [
+    {"name":"Home mark","view":{"position":[0,0.1,-0.028],"target":[0,0,-0.028],"up":[0,0,-1],"projection":"orthographic","span":0.007,"width":65},"allow":["pad_guide"]},
+    {"name":"Share","view":{"position":[0,0.1,-0.0035],"target":[0,0,-0.0035],"up":[0,0,-1],"projection":"orthographic","span":0.003,"width":65},"allow":["pad_share"]},
+    {"name":"D-pad center","view":{"position":[-0.0203,0.1,0.013],"target":[-0.0203,0,0.013],"up":[0,0,-1],"projection":"orthographic","span":0.005,"width":65},"allow":["pad_dpad_hub"]},
+    {"name":"Left thumb cup","view":{"position":[-0.04,0.1,-0.011],"target":[-0.04,0,-0.011],"up":[0,0,-1],"projection":"orthographic","span":0.006,"width":65},"allow":["pad_left_stick_cup"]},
+    {"name":"Right thumb cup","view":{"position":[0.0203,0.1,0.0125],"target":[0.0203,0,0.0125],"up":[0,0,-1],"projection":"orthographic","span":0.006,"width":65},"allow":["pad_right_stick_cup"]},
+    {"name":"A","view":{"position":[0.04,0.1,-0.001],"target":[0.04,0,-0.001],"up":[0,0,-1],"projection":"orthographic","span":0.005,"width":65},"allow":["pad_a_lens"]},
+    {"name":"B","view":{"position":[0.05,0.1,-0.012],"target":[0.05,0,-0.012],"up":[0,0,-1],"projection":"orthographic","span":0.005,"width":65},"allow":["pad_b_lens"]},
+    {"name":"X","view":{"position":[0.029,0.1,-0.012],"target":[0.029,0,-0.012],"up":[0,0,-1],"projection":"orthographic","span":0.005,"width":65},"allow":["pad_xkey_lens"]},
+    {"name":"Y","view":{"position":[0.04,0.1,-0.022],"target":[0.04,0,-0.022],"up":[0,0,-1],"projection":"orthographic","span":0.005,"width":65},"allow":["pad_ykey_lens"]}
+  ],
+  "contact":[["pad_center","pad_left_stick_surround"],["pad_center","pad_right_stick_surround"],["pad_center","pad_trigger_0"],["pad_center","pad_trigger_1"]],
+  "clearance_groups":[
+    {"name":"Right stick travel","parts":["pad_right_stick_tread"],"against":["pad_*_lens","pad_share","pad_menu"]},
+    {"name":"Left stick travel","parts":["pad_left_stick_tread"],"against":["pad_dpad_*","pad_view"]}
+  ],
+  "no_self_intersections":["pad_center"]
+}

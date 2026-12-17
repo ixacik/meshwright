@@ -269,8 +269,9 @@ export class Camera {
     this.eye = add(this.target, z, dist);
     // Keep useful depth precision without clipping an imported closeup.
     const nearest = dist - dot(z, add(model.center, this.target, -1)) - model.span * 0.501;
-    // Animated nodes can move outside the bounds of their resting pose.
-    const near = this.distance
+    // Animated nodes can move outside their rest bounds. Use the same depth
+    // range as orbit playback for saved views, including close-ups inside a room.
+    const near = this.distance && !model.animated
         ? Math.max(dist * 1e-5, nearest)
         : Math.max(0.000001, Math.min(depth, dist) * 0.01, model.animated ? 0 : nearest),
       far = dist + 2 * depth;

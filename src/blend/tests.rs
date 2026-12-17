@@ -120,3 +120,12 @@ fn positive_radius_keeps_overlapping_planes_flat() {
         .fold(0., f32::max);
     assert!((0.022..0.045).contains(&reach), "fillet reach {reach}");
 }
+
+#[test]
+fn tight_smooth_join_requires_a_front_facing_normal_on_both_sides() {
+    let sloping = glam::Vec3::new(0.8, -0.6, 0.);
+    let faces = [glam::Vec3::Y, sloping];
+    let n = super::shared_normal(glam::Vec3::Y, &faces).unwrap();
+    assert!(n.is_normalized() && faces.iter().all(|&f| f.dot(n) > 0.05));
+    assert!(super::shared_normal(glam::Vec3::X, &[sloping, -sloping]).is_none());
+}
