@@ -1,5 +1,7 @@
 # Exterior review
 
+Use [inline rules](native.md#keep-the-evidence-with-the-model) for topology, first-hit windows and geometric checks in .mesh or JSON assets.
+
 Run `./mw review examples/f40/F40.mesh` to reproduce the left wheel opening defect. On LOD 0 the ray from (1200, 540, 1500) mm along −X first hits LRadiator_wall at X ≈ 424.46 mm. The independent section at Z = 1500 mm measures a 33.895 mm vertical gap. The bonnet and engine deck header edges are about 7 mm apart. A failed seam comparison alone cannot establish that the interior is exposed.
 
 ```sh
@@ -8,7 +10,7 @@ Run `./mw review examples/f40/F40.mesh` to reproduce the left wheel opening defe
 ./mw build examples/f40/F40.mesh
 ```
 
-The command automatically uses a sibling named like `F40.review.json`. With a sibling, build runs the plan on all three levels and records W406 on failed tests. The command still exports the asset for inspection. Use `review FILE --strict` to exit with status 1 when the verdict is false. Use [doctor](doctor.md) to require coverage and surface the largest independent problems. Command errors such as a misspelled part return a failing exit code. Choose parts retained in every LOD for build plans or use separate files with explicit `review` commands.
+The command automatically uses a sibling named like `F40.review.json`. With a sibling, build runs the plan at full detail by default or on all three levels with `--all-lods` and records W406 on failed tests. The command still exports the asset for inspection. Use `review FILE --strict` to exit with status 1 when the verdict is false. Use [doctor](doctor.md) to require coverage and surface the largest independent problems. Command errors such as a misspelled part return a failing exit code. Choose parts retained in every LOD for build plans or use separate files with explicit `review` commands.
 
 The short report includes up to three distinct findings. Open its `report` path for the full metrics, per-view observations and unverified edge list. For each camera the eight largest distinct problem types and parts get marked PNG crops and saved cameras. Red marks rejected pixels and yellow marks a representative ray. Replay a crop using its reported `crop_pixel` coordinates and `view` file.
 
@@ -205,3 +207,28 @@ Compare geometry with dark ink on the host's local top or with another geometric
 ```
 
 Use exactly one of `ink` and `against`. For geometry, replace `ink` and `threshold` with `"against":["wordmark"]`. For [ink](graphics.md#attach-a-mark-to-printed-ink), supply normalized UV corners and an optional brightness threshold. Choose local X or Z, default Z. Offset and tolerance use metres. Offset is the desired target centre minus body centre. The signed `error_mm` is the distance to move the body on that axis after allowing the offset. The first eight rules save a face-normal camera and an SVG overlay with body, whole mark and target bounds. The measurement uses final mesh vertices and prepared texture pixels. It does not infer typography or perceptual weight from a photograph.
+
+## Local joins, silhouettes and finish limits
+
+The [LineaBar plan](../examples/LineaBar.review.json) uses three checks alongside contact and clearance. All coordinates in these checks are local to the part. The suffix `_mm` denotes millimetres. They also work inside the native `review(...)` declaration.
+
+```json
+{
+  "region_contacts": [
+    {"part":"ear","host":"bowl","anchor":"start","max_gap_mm":0.1,"max_embed_mm":0.2},
+    {"part":"ear","host":"bowl","anchor":"end","max_gap_mm":0.1,"max_embed_mm":0.2}
+  ],
+  "silhouettes": [
+    {"part":"housing","axis":"x","stations_mm":[[141,-74.5,74.5]],"tolerance_mm":1}
+  ],
+  "finish_limits": [
+    {"part":"panel","max_ratio":2,"max_fraction":0.02,"max_roughness_span":0.08,"max_repeat_mm":60,"max_peak_slope":0.15}
+  ]
+}
+```
+
+- **Join** checks a named anchor independently of other contacts. Add `radius_mm` for a 25-point disk in the anchor plane and `min_fraction` (default 1) to set the required supported fraction. A sample must be on or inside the feature within 0.01 mm and meet the host gap and penetration bounds. Penetration uses nearest boundary distance and the winding of the closed host. Check the sample counts and worst witness. A disk approximates the interface. It cannot certify tangent continuity, fusion, or inner-wall clearance. A centre-only check covers just one point.
+- **Silhouette** intersects triangles at up to 128 local Y heights. Each row gives the height and the two signed limits along X or Z. Each edge must meet the tolerance, even when total width is correct. Missing sections fail. Use [fit-sections](fit-sections.md) to propose a correction. The LineaBar stations record an approved size baseline. They are not measurements from a calibrated photo.
+- **Finish** bounds the fraction of measured area above a UV stretch ratio. The ratio comes from the singular values of the mapping to real triangle coordinates. For metric mappings the declared physical tile dimensions cancel before measurement, so a rectangular brush tile alone does not count as stretching. Unmeasured area is reported. A completely unmeasured surface fails. The optional roughness limit bounds the sampled range of the generated map. Use `max_repeat_mm` to catch uniformly oversized patterns. It bounds the longer of the U and V repeat vectors on every measured triangle. The repeat covers the whole tile, which can contain many grooves. Inspect `repeat_position` for the worst case, including on bevels. Use `max_peak_slope` to bound the sampled tangent normal slope after strength scaling. Run `./mw finish-review` for channel and bridge evidence.
+
+Use `python3 -B scripts/bench_espresso.py` after a release build. It checks the original plan and injects one fault at a time into independent temporary sources. The lower handle's original centre is about 0.94 mm away from the host. Its 1 mm limit catches further displacement. It does not certify a continuous joint. For a fitted joint use the stricter rule above.

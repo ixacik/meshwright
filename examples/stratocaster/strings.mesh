@@ -1,0 +1,29 @@
+# .009–.042 set. The witness points follow the fingerboard radius and saddle adjustments.
+wire_steel = material("#c8c9c6",.222,.94)
+gauges = [.042,.032,.024,.016,.011,.009]
+fn wind(t,i,r):
+    a = 720*t
+    return [postx(i)+(2.635mm+r)*cos(a),51.39mm+max(2.42mm,4.35*r)*t,postz(i)+neck_shift-(2.635mm+r)*sin(a)]
+fn section3(q,r) = [-q[2],arc([q[0],q[1]],r,0,360,16)]
+fn straight(t,a,b,r) = section3(mix(a,b,t),r)
+fn span3(a,b,r) = sample(straight,0,1,ceil(distance(a,b)/(56*r)),a,b,r)
+component string_set():
+    for i in range(6):
+        x = saddle_x(i)
+        z = saddle_z(i)
+        r = gauges[i]*12.7mm
+        nx = (i-2.5)*7.01mm
+        h = saddle_top(i)+r-.045mm
+        ny = crown(nx)+1.426mm+r
+        # The two plain treble strings pass under the butterfly guide.
+        end = wind(0,i,r)
+        via = mix(end,[nx,51.57mm,-893.4mm+neck_shift],clamp(i-3,0,1))
+        run = span3([x,h,z],[nx,ny,-nut_line],r)
+        head_run = span3([nx,ny,-nut_line-3.1mm],via,r)
+        bridge_end = [section3([x,46mm,z+13mm],r),section3([x,h-.6mm,z+10mm],r),section3([x,h,z+9mm],r)]
+        string = profile_loft(cat(bridge_end,run,head_run)).rotate(x=-90).material(wire_steel)
+        turns = sweep(sample(wind,0,1,44,i,r),r,1.85mm).material(wire_steel)
+        endbit = cylinder(r,6.53mm,sides=12).rotate(z=-90).offset(postx(i)-3.58mm,wind(1,i,r)[1],postz(i)+neck_shift).material(wire_steel)
+    for k in [4,5]:
+        r = gauges[k]*12.7mm
+        leader = profile_loft(span3([(k-2.5)*7.01mm,51.57mm,-893.4mm+neck_shift],wind(0,k,r),r)).rotate(x=-90).material(wire_steel)

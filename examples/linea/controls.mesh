@@ -1,0 +1,66 @@
+pilot = material("#E32511",0.22,emissive="#FB210B",clearcoat=0.8)
+window = material("#FCFDFB",0.046,transmission=1,ior=1.48)
+ink = material("#121212",0.47)
+fn knurl(u,v):
+    a = 360*u
+    r = pchip([[0,24],[0.12,26],[0.84,25],[0.96,24],[1,21]],v)
+    r += 1.65*cos(12*a)
+    return [r*cos(a)*1mm,v*47mm,-r*sin(a)*1mm]
+component valve():
+    socket = cylinder(24mm,12mm,2mm).material(phenol)
+    lip = cylinder(25mm,4mm,1mm).offset(y=10mm).material(rubber)
+    grip = parametric(knurl,144,16).offset(y=13mm).material(phenol)
+    bevel = ring(13mm,21mm,2mm,0.8mm).offset(y=59mm).material(phenol)
+    disc = cylinder(13.5mm,4mm,1.3mm).offset(y=59mm).material(ivory)
+        .label("S",size=15mm,color="#58554E",density=12000)
+component pads():
+    bezel = box(131mm,5mm,45mm,1.5mm).material(phenol)
+    keys = box(124mm,2mm,39mm,0.7mm).material(ink).offset(y=5mm)
+        .label("LA MARZOCCO",size=5mm,tracking=0.9mm,offset=[0,-14mm],color="#ED493F",density=11000)
+        .label("FIRENZE                          ITALIA",size=4mm,tracking=0.7mm,offset=[0,15mm],color="#F14A3A")
+    for p in range(5):
+        d = (p-2)*23mm
+        lens = cylinder(1.48mm,0.8mm,0.3mm,sides=16).offset(d,7mm,-8.7mm).material(scarlet)
+    active = cylinder(1.35mm,0.85mm,0.3mm,sides=16).offset(-23mm,7mm,-8.7mm).material(pilot)
+    for p in range(4):
+        d = (p-2)*23mm
+        pad = plate([17mm,15mm,4mm],1.3mm,bevel=0.45mm).offset(d,7mm,2mm).material(ivory)
+            .decal([[0.11,0.24],[0.87,0.24],[0.75,0.68],[0.56,0.78],[0.38,0.78],[0.22,0.68]],material=ink,density=14000)
+        ear = ring(2mm,3.8mm,1mm,0.25mm).offset(d+8mm,7.2mm,0).material(ivory)
+    for p in [1,3]:
+        twin = box(8mm,0.5mm,2mm,0.22mm).offset((p-2)*23mm,8.3mm,2mm).material(ivory)
+    stop = plate([17mm,15mm,3mm],1.3mm,bevel=0.45mm).offset(46mm,7mm,2mm).material(ivory)
+        .label("O",size=14mm,color="#CE1113",density=12000)
+component rocker(mark):
+    gasket = box(27mm,5mm,34mm,2mm).material(phenol)
+    button = box(20mm,9mm,27mm,1.8mm).offset(y=3mm).rotate(x=10).material(ivory)
+        .label(mark,size=8mm,color="#443D37",density=14000)
+for s in [-1,1]:
+    steam = valve().offset(s*278mm,361mm,233mm).rotate(x=90)
+    controls = pads().offset(s*128mm,378mm,233mm).rotate(x=90)
+    brew = rocker("II").offset(s*62mm,335mm,233mm).rotate(x=90)
+water = rocker("~~").offset(211mm,378mm,233mm).rotate(x=90)
+flush = rocker("I").offset(177mm,335mm,233mm).rotate(x=90)
+power = box(27mm,4mm,34mm,1mm).offset(-211mm,378mm,233mm).rotate(x=90).material(phenol)
+switch = box(20mm,8mm,27mm,1.5mm).offset(-211mm,378mm,236mm).rotate(x=82).material(scarlet)
+    .label("I",size=7mm,offset=[0,-6mm],density=8500)
+    .label("O",size=7mm,offset=[0,6mm])
+component manometer():
+    rim = cylinder(34mm,9mm,1mm).material(satin)
+    glass_seat = ring(29.5mm,34.8mm,6mm,1.7mm).material(chrome).offset(y=8mm)
+    dial = cylinder(30mm,1mm).offset(y=9mm).material(ivory)
+        .label("LA MARZOCCO",size=3.4mm,color="#AF1916",offset=[0,-5mm],density=17500)
+        .label("bar",size=2.7mm,color="#252224",offset=[0,5mm])
+        .label("0    1    2    3",size=4mm,color="#252224",offset=[0,-17mm])
+        .label("0   4    8   12",size=4mm,color="#252224",offset=[0,17mm])
+    for q in [-1,1]:
+        for i in range(31):
+            a = (i-15)*5.5
+            tick = box(0.39mm,0.24mm,2mm).offset(26mm*sin(a),10mm,q*26mm*cos(a)).rotate(y=q*a).material(ink)
+        for i in range(7):
+            a = (i-3)*27.5
+            dash = box(0.75mm,0.27mm,4mm).offset(25mm*sin(a),10mm,q*25mm*cos(a)).rotate(y=q*a).material(scarlet)
+        needle = box(1.2mm,0.5mm,30mm,0.15mm).offset(-9mm,10.6mm,q*6.8mm).rotate(y=-q*68).material(ink)
+        axle = cylinder(2.4mm,1.7mm,0.4mm).offset(0,10mm,q*3.2mm).material(phenol)
+    glass = cylinder(30mm,1mm,0.4mm).material(window).offset(y=12mm)
+gauge = manometer().offset(0,363mm,233mm).rotate(x=90)

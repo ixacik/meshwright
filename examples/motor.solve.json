@@ -1,0 +1,7 @@
+{
+  "controls": [{"name": "length", "min": 280, "max": 345}],
+  "protect": ["rail"],
+  "goals": [
+    {"from": "body.origin", "to": "body.top", "measure": "y", "target": 320, "tolerance": 0.05}
+  ]
+}

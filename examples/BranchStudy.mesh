@@ -1,0 +1,12 @@
+asset BranchStudy:
+    porcelain = material("#95bbb5",.43)
+    root_blend = 24mm
+    tip_radius = 7mm
+    twig = [[0,0,0,.026],[.045,.005,0,.021],[.068,.011,0,.017],[.081,.027,0,.014],[.087,.047,0,.012],[.082,.066,0,.011],[.067,.079,0,.01],[.047,.082,0,.009],[.034,.073,0,tip_radius]]
+    fn sprout(x,y,z):
+        bulb = egg(x,y,z,.055,.06,.044)
+        shoot = tube(x,y,z,twig)
+        return smin(bulb,shoot,root_blend*smoothstep(.058,.024,y)+.0001)
+    branch = implicit(sprout,lo=[-.07,-.075,-.06],hi=[.11,.105,.06],resolution=116).material(porcelain)
+    topology(branch)
+    review(no_self_intersections=[branch])

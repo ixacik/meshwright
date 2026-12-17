@@ -4,7 +4,9 @@ use glam::{Vec2, Vec3};
 use rayon::prelude::*;
 use serde::Deserialize;
 
+mod envelope;
 mod project;
+pub use envelope::Envelope;
 
 #[derive(Default, Deserialize, Clone, Copy, PartialEq)]
 #[serde(rename_all = "snake_case")]
@@ -79,16 +81,25 @@ impl Sdf {
         )?;
         let mut shapes = Vec::new();
         for row in &self.balls {
-            let (a, b, r) = match *row.as_slice() {
-                [x, y, z, r] => (Vec3::new(x, y, z), Vec3::new(x, y, z), r),
-                [x, y, z, u, v, w, r] => (Vec3::new(x, y, z), Vec3::new(u, v, w), r),
-                _ => return Err("E200 use [x,y,z,r] spheres or [x,y,z,u,v,w,r] capsules".into()),
+            let (a, b, r, r1) = match *row.as_slice() {
+                [x, y, z, r] => (Vec3::new(x, y, z), Vec3::new(x, y, z), r, r),
+                [x, y, z, u, v, w, r] => (Vec3::new(x, y, z), Vec3::new(u, v, w), r, r),
+                [x, y, z, u, v, w, r, r1] => (Vec3::new(x, y, z), Vec3::new(u, v, w), r, r1),
+                _ => return Err(
+                    "E200 use [x,y,z,r] spheres, [x,y,z,u,v,w,r] capsules or [x,y,z,u,v,w,r0,r1] tapers".into()
+                ),
             };
             require(
-                a.is_finite() && b.is_finite() && r.is_finite() && r > 0.,
+                a.is_finite()
+                    && b.is_finite()
+                    && a.distance(b).is_finite()
+                    && r.is_finite()
+                    && r > 0.
+                    && r1.is_finite()
+                    && r1 > 0.,
                 "sdf requires finite coordinates and positive radii",
             )?;
-            shapes.push(Shape::Capsule(a, b, r));
+            shapes.push(Shape::taper(a, b, r, r1));
         }
         build(
             &shapes,
@@ -108,12 +119,14 @@ struct Facet {
 
 enum Shape {
     Capsule(Vec3, Vec3, f32),
+    Taper(envelope::Taper),
     Solid(Node, Vec<Facet>),
 }
 
 impl Shape {
     fn bounds(&self) -> (Vec3, Vec3) {
         match self {
+            Self::Taper(t) => t.bounds(),
             Self::Capsule(a, b, r) => (a.min(*b) - *r, a.max(*b) + *r),
             Self::Solid(tree, _) => (tree.lo, tree.hi),
         }
@@ -262,6 +275,7 @@ fn build(
                 for (i, val) in row.iter_mut().enumerate().take(end).skip(start) {
                     let v = p.with_x(p.x + i as f32 * pitch);
                     let d = match *shape {
+                        Shape::Taper(t) => t.sample(v).0,
                         Shape::Capsule(a, b, r) => {
                             let u = b - a;
                             let t = ((v - a).dot(u) / u.length_squared().max(f32::MIN_POSITIVE))
@@ -378,6 +392,10 @@ fn fraction(a: f32, b: f32) -> f32 {
 
 impl Grid {
     fn extract(&self, d: &[f32]) -> Result<Mesh> {
+        self.extract_on_axes(d, None)
+    }
+
+    fn extract_on_axes(&self, d: &[f32], axes: Option<&[Vec<f32>; 3]>) -> Result<Mesh> {
         let [nx, ny, nz] = self.dims;
         let stride = [1, nx, nx * ny];
         let corner: [Vec3; 8] = std::array::from_fn(|i| {
@@ -490,10 +508,31 @@ impl Grid {
                 }
             }
         }
+        if let Some(axes) = axes {
+            // Contour topology is built in lattice space. Convert to physical
+            // distances before fairing to avoid seams at a change of density.
+            for p in &mut mesh.points {
+                for (i, axis) in axes.iter().enumerate() {
+                    let j = (p[i] as usize).min(axis.len() - 2);
+                    p[i] = axis[j] + (axis[j + 1] - axis[j]) * (p[i] - j as f32);
+                }
+            }
+        }
         finish_surface(&mut mesh);
         Ok(mesh)
     }
 }
+
+pub(crate) fn extract_field(axes: &[Vec<f32>; 3], samples: &[f32]) -> Result<Mesh> {
+    let grid = Grid {
+        dims: axes.each_ref().map(Vec::len),
+        origin: Vec3::ZERO,
+        pitch: 1.,
+    };
+    grid.extract_on_axes(samples, Some(axes))
+}
+
+pub(crate) use project::apply_targets;
 
 fn finish_surface(mesh: &mut Mesh) {
     // A Taubin pass attenuates sampling ripples without bulk shrinkage.
@@ -512,7 +551,7 @@ fn finish_surface(mesh: &mut Mesh) {
     }
 }
 
-fn map_surface(mesh: &mut Mesh) {
+pub(crate) fn map_surface(mesh: &mut Mesh) {
     // Natural UVs use a dominant-axis projection in metres. A closed
     // implicit surface has no authoring seam: allocate a distinct texel
     // region per triangle for the optional non-overlapping chart.

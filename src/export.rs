@@ -89,6 +89,7 @@ fn geometry(
     let m = &p.mesh;
     let mut verts = HashMap::new();
     let mut baked = vec![];
+    let mut rough = vec![];
     let (mut pts, mut ns, mut tex, mut colors, mut idx, mut tangents) =
         (vec![], vec![], vec![], vec![], vec![], vec![]);
     for (i, t) in m.triangles.iter().enumerate() {
@@ -107,7 +108,13 @@ fn geometry(
                     append(&mut baked, v)
                 }
                 append(&mut tangents, tangent.to_array());
-                let tint = m.instance_tint.unwrap_or(Vec3::ONE);
+                let mut tint = m.instance_tint.unwrap_or(Vec3::ONE);
+                if let Some(sample) = m.fields.paint.get(k) {
+                    tint *= sample.truncate();
+                    if m.fields.rough {
+                        append(&mut rough, [sample.w]);
+                    }
+                }
                 append(
                     &mut colors,
                     (tint * dust(p.frame.q * n, dust_amount)).to_array(),
@@ -130,6 +137,11 @@ fn geometry(
         json!({"POSITION":pos,"NORMAL":norm,"TANGENT":tangent,"TEXCOORD_0":uv,"COLOR_0":col});
     if !baked.is_empty() {
         attributes["TEXCOORD_1"] = json!(buf.accessor(&baked, "VEC2", 2))
+    }
+    if !rough.is_empty() {
+        let id = buf.accessor(&rough, "SCALAR", 1);
+        buf.accessors[id]["componentType"] = json!(5126);
+        attributes["_MW_ROUGH"] = json!(id);
     }
 
     json!({"attributes":attributes,"indices":indices,"material":material})
@@ -203,6 +215,16 @@ pub(crate) fn channels(t: &Textures) -> impl Iterator<Item = (&'static str, &Ima
     .filter_map(|(label, image)| Some((label, image.as_ref()?)))
 }
 
+pub use crate::texture::finish_report;
+pub fn inspect_finish(asset: &Asset, scene: &Scene, material: &str) -> Result<Value> {
+    let m = asset.materials.get(material).ok_or("unknown material")?;
+    let t = scene
+        .textures
+        .get(material)
+        .ok_or("missing prepared finish")?;
+    Ok(finish_report(m, t))
+}
+
 fn provenance(m: &crate::spec::Material, t: &crate::texture::Textures) -> Value {
     // Report the dimensions of the maps actually delivered, after packing
     // and mask padding. Avoid embedding local paths in a portable GLB.
@@ -239,7 +261,7 @@ fn provenance(m: &crate::spec::Material, t: &crate::texture::Textures) -> Value 
         defaults.push("smooth coat");
     }
     json!({"source":m.source,"author":m.author,"license":m.license,"version":m.version,
-        "tile_m":m.tile,"orientation_deg":m.orientation,"channels":channels,
+        "tile_m":t.tile,"orientation_deg":t.orientation,"finish":finish_report(m,t),"channels":channels,
         "normal_input":m.normal_map.as_ref().map(|_|if m.flip_green {"-Y"}else{"+Y"}),
         "channel_defaults":defaults})
 }
@@ -471,7 +493,7 @@ fn encode(
             coat["clearcoatRoughnessTexture"] = json!({"index":id});
             coat["clearcoatRoughnessFactor"] = json!(1.);
         }
-        if m.tile.is_some()
+        if maps.tile.is_some()
             || m.orientation != 0.
             || m.source.is_some()
             || m.license.is_some()
@@ -485,6 +507,9 @@ fn encode(
             mat["extensions"] = Value::Object(extensions);
         }
         mat["pbrMetallicRoughness"] = pbr;
+        if m.paint.as_ref().is_some_and(|p| p.rough.is_some()) {
+            mat["extras"]["mw_rough"] = json!(true);
+        }
         mats.push(mat);
     }
     // Encode only the first occurrence of each active image, in parallel.
@@ -510,6 +535,11 @@ fn encode(
     let mut roots = vec![];
     let mut children = vec![Vec::<usize>::new(); scene.parts.len()];
     let mut animations = vec![];
+    let slides: BTreeMap<_, _> = asset
+        .parts
+        .iter()
+        .filter_map(|p| p.slide.as_ref().map(|s| (p.id.as_str(), s)))
+        .collect();
     let hinges: BTreeMap<_, _> = asset
         .parts
         .iter()
@@ -519,10 +549,17 @@ fn encode(
     let mut nodes = Vec::new();
     let mut meshes = Vec::new();
     let mut cache = HashMap::new();
+    // Share preview density across all hosts, including instances. Quantize
+    // the step to avoid moving distant guides on each small local edit.
+    let population: f64 = scene.parts.values().map(|p| p.mesh.fields.population).sum();
+    let preview_scale = (20_000. / population.max(20_000.)).log2().floor().exp2();
     for (id, p) in &scene.parts {
         let material = &asset.materials[&p.material];
         let key = mesh_key(p, material.dust);
-        let mesh = *cache.entry(key).or_insert_with(|| {
+        let mesh = if let Some(&known) = cache.get(&key) {
+            known
+        } else {
+            let mut reuse = None;
             if let Some((old, next)) = live.as_mut() {
                 let handle = Arc::downgrade(&p.mesh);
                 next.meshes
@@ -531,16 +568,25 @@ fn encode(
                     && prior.ptr_eq(&handle)
                     && *up == key.2
                 {
-                    meshes.push(
-                        json!({"primitives":[{"reuse":slot,"material":mat_ids[&p.material]}]}),
-                    );
-                    return meshes.len() - 1;
+                    reuse = Some(*slot);
                 }
             }
-            let primitive = geometry(&mut buf, p, material.dust, mat_ids[&p.material]);
+            let primitive = if let Some(slot) = reuse {
+                json!({"reuse":slot,"material":mat_ids[&p.material]})
+            } else {
+                let mut prim = geometry(&mut buf, p, material.dust, mat_ids[&p.material]);
+                if let Some(s) = &material.strands {
+                    let lines = s.preview(&p.mesh, preview_scale)?;
+                    if !lines.is_empty() {
+                        prim["extras"]["mw_strands"] = json!(buf.view(&lines));
+                    }
+                }
+                prim
+            };
+            cache.insert(key, meshes.len());
             meshes.push(json!({"primitives":[primitive]}));
             meshes.len() - 1
-        });
+        };
         let node = nodes.len();
         let (translation, rotation) = if let Some(parent) = &p.parent {
             children[indices[parent]].push(node);
@@ -576,6 +622,28 @@ fn encode(
         }
         nodes.push(json!({"name":id,"translation":translation,"rotation":rotation,"mesh":mesh,"extras":{"source":p.source,"spinRpm":p.spin,"quality":p.quality}}));
         let owner = id.split('[').next().unwrap();
+        if let Some(s) = slides.get(owner) {
+            let name = s.clip.clone().unwrap_or_else(|| format!("{owner}_slide"));
+            let clip = clips.entry(name).or_default();
+            let mut times = Vec::new();
+            append(&mut times, [0., s.duration]);
+            let view = buf.view(&times);
+            let input = buf.accessors.len();
+            buf.accessors.push(json!({"bufferView":view,"componentType":5126,"type":"SCALAR","count":2,"min":[0],"max":[s.duration]}));
+            let mut values = Vec::new();
+            append(&mut values, translation.to_array());
+            append(
+                &mut values,
+                (translation + rotation * s.axis * s.distance).to_array(),
+            );
+            let output = buf.accessor(&values, "VEC3", 3);
+            let sampler = clip.samplers.len();
+            clip.samplers
+                .push(json!({"input":input,"output":output,"interpolation":"LINEAR"}));
+            clip.channels
+                .push(json!({"sampler":sampler,"target":{"node":node,"path":"translation"}}));
+            nodes[node]["extras"]["slide"] = json!(s);
+        }
         if let Some(h) = hinges.get(owner) {
             let name = h.clip.clone().unwrap_or_else(|| format!("{owner}_hinge"));
             clips
@@ -596,6 +664,9 @@ fn encode(
     let mut root = json!({"asset":{"version":"2.0","generator":"Meshwright"},"scene":0,
         "scenes":[{"name":asset.name,"nodes":roots}],"nodes":nodes,"meshes":meshes,
         "materials":mats,"buffers":[{"byteLength":buf.bytes.len()}],"bufferViews":buf.views,"accessors":buf.accessors});
+    if !asset.shots.is_empty() {
+        root["extras"]["mw_shots"] = json!(asset.shots);
+    }
     if !used.is_empty() {
         root["extensionsUsed"] = json!(used);
     }

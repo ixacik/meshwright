@@ -13,6 +13,7 @@ use std::f32::consts::TAU;
 pub(crate) mod bvh;
 mod transport;
 use transport::Path;
+pub(crate) use transport::refract;
 mod hdr;
 use bvh::{Bvh, Hit, Triangle};
 
@@ -480,11 +481,13 @@ impl<'a> Studio<'a> {
         let q = part.instance.frame.q;
         let oriented = |v: Vec3| q * (if h.back { -v } else { v });
         let normal = oriented(maps.perturb(tex, n, tangent, part.normal_scale));
+        let data = maps.data(tex);
+        let field = mesh.finish_at(tri.face, w, data.y);
         let base = maps.base(tex).truncate()
+            * field.truncate()
             * dust(oriented(n), mat.dust)
             * mesh.instance_tint.unwrap_or(Vec3::ONE);
-        let data = maps.data(tex);
-        let rough = data.y;
+        let rough = field.w;
         let metal = data.z;
         let p = eye + dir * h.distance;
         let face = tri.e.cross(tri.f).normalize_or_zero();

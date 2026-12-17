@@ -90,7 +90,7 @@ pub(super) enum Content {
 /// One material can carry a grid of distinct key legends. Lookup and edge
 /// sampling operate only on the current cell, independent of atlas size.
 pub(super) struct Labels {
-    cell: Vec2,
+    pub(super) cell: Vec2,
     columns: usize,
     labels: Vec<Option<Label>>,
 }
@@ -124,6 +124,14 @@ impl Labels {
             "text atlas needs 1..256 cells",
         )?;
         let shape = Vec2::new(columns as f32, rows as f32);
+        // Apply physical offsets after atlas subdivision so they retain their size.
+        let anchor = anchor / shape + m.offset.unwrap_or_default();
+        require(
+            anchor.is_finite()
+                && anchor.cmpge(Vec2::ZERO).all()
+                && anchor.cmple(tile / shape).all(),
+            "text offset places the anchor outside its cell",
+        )?;
         let custom;
         let bytes: &[u8] = if let Some(path) = &m.font {
             custom = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -141,7 +149,7 @@ impl Labels {
                 labels.push(None);
                 continue;
             }
-            let label = Label::new(&face, text, m, canvas, anchor / shape)?;
+            let label = Label::new(&face, text, m, canvas, anchor)?;
             segments += label.edges.len();
             require(
                 segments <= 65536,

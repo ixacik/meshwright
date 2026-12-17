@@ -1,0 +1,147 @@
+asset ScottishFoldNative:
+    segments = 16
+    upper_left = 0mm
+    upper_right = 0mm
+    tail_blend = 27mm
+    tail_tip = 12mm
+    sn = sin(15)
+    cs = cos(15)
+    fn hx(x,z) = x*cs-(z-85)*sn
+    fn hz(x,z) = x*sn+(z-85)*cs
+    fn sq(x) = x*x
+    fn sat(t) = clamp(t,0,1)
+    fn oval(x,y,z,a,b,c,t) = egg(x,y*cos(t)+z*sin(t),z*cos(t)-y*sin(t),a,b,c)
+    fn feet(x,y,z):
+        d = egg(x,y-18,z+17,21,19,25)
+        d = smin(d,egg(abs(x)-5.25,y-12,z,7.4,13.3,15),3.6)
+        return smin(d,egg(abs(x)-15.75,y-12,z+6,7.4,13,15),3.6)
+    fn body(x,y,z):
+        a = abs(x)
+        back = smin(oval(a,y-95,z+74,86,111,96,23),oval(a,y-166,z+14,74,115,77,32),34)
+        chest = smin(oval(a,y-206,z-33,67,82,72,19),oval(a,y-250,z-57,63,57,59,24),17)
+        hip = smin(oval(a-64,y-84,z+53,47,83,70,37),egg(a-72,y-35,z+78,33,39,73),23)
+        hock = smin(egg(a-72,y-17,z+16,26,18,59),feet(a-73,y,z-30),6)
+        u = a-33-6*tanh((y-86)/54)
+        w = z-4*tanh(x/12)
+        arm = smin(oval(u,y-131,z-55,28,77,33,-7),oval(a-42,y-172,z-49,32,63,38,12),19)
+        paw = smin(oval(u,y-68,w-67,19,65,21,-14),feet(a-27,y,w-102),11)
+        trunk = smin(smin(back,chest,27),smin(hip,hock,12),19)
+        return smin(trunk,smin(arm,paw,13),17)
+    fn flap(a,y,z):
+        u = .866*(a-46)-.5*(y-40)
+        v = .5*(a-46)+.866*(y-40)
+        f = z+.24*u
+        bend = 5.8-.011*sq(f-14)-.005*u*u+1.25*cos(15*u)-2.2*gauss(f,24,3.3)
+        return egg(u-3*sat(f/32),v-bend,f-16,22-10*pow(sat((f-14)/27),1.5),7.7-3.1*sat((f-11)/26),26)
+    fn opening(x,y):
+        u = abs(x)-26
+        v = y+1.54-.036*u+.52*gauss(u,-10,2.9)
+        drop = mix(upper_right,upper_left,smoothstep(-1,1,x))*1000
+        h = 7.55-1.42*tanh(v*.42)-drop*smoothstep(2,4,v)
+        return 11*length(u/11.38,v/h,0)+.007*abs(u*v)
+    fn lens(x,y) = 56.25-.235*x+.025*y+3.35*(1-(x*x+y*y)/121)
+    fn head(x,y,z):
+        a = abs(x)
+        skull = smin(oval(a,y-2,z,69,56,59,-5),egg(a,y+18,z-8,66,39,54),17)
+        cheek = smin(egg(a-39,y+13,z-23,30,30,32),egg(a-28,y-14,z-39,28,20,19),11)
+        face = smin(smin(skull,cheek,13),oval(a,y+11,z-56,11.6,24,11,-29),9)
+        chin = smin(face,egg(a,y+40,z-53,18,11,15),6)
+        pads = smin(egg(a-11,y+28,z-56,16,12.7,17),egg(a,y+21,z-68,8,7,7),4)
+        ears = smin(smin(chin,pads,4),egg(a-43,y-39,z-2,20,12,19),7)
+        fold = smin(ears,flap(a,y,z+.8*tanh(x/22)),2.4+3.4*sat((19-z)/14))
+        q = opening(x,y)-11
+        lid = z-lens(a-26,y)-1.12*tanh(q*1.12)-.22*q+.53*max(-1-q,0)
+        surround = smin(fold,lid,3.8)
+        return mix(fold,mix(lid,surround,smoothstep(0,4,q)),smoothstep(14,5,q)*sat((z-24)/10))
+    plume = [[0,94,-149,21],[0,71,-169,20],[4,43,-184,18],[18,26,-192,17],[34,21,-195,17],[50,19,-195,17],[76,19,-191,17],[100,19,-181,18],[118,19,-166,18],[130,20,-143,19],[137,21,-118,20],[139,21,-93,20],[138,22,-45,21],[144,22,1,22],[140,21,39,21],[134,20,54,20],[123,19,66,19],[108,17,74,17],[99,16,76,16],[91,14,76,tail_tip*1000]]
+    fn animal(x,y,z):
+        nape = smin(body(x,y,z),head(hx(x,z),y-304,hz(x,z)),33-20*sat((z-70)/50))
+        root = 5+tail_blend*1000*sat((y-22)/45)
+        tail = tube(x,y,z,plume)
+        return smax(smin(nape,tail,root),.25-y,6)
+    fn sculpt(x,y,z) = animal(x*1000,y*1000,z*1000)*.001
+    fn mask(x,y,z):
+        a = abs(x)
+        k = a+1.6*noise(x/5,y/7,z/8)+1.4*sin(y*13+z*4)
+        brow = gauss(k,4+.13*y,3.4)+.79*gauss(k,14+.24*y,4)+.52*gauss(k,25+.31*y,3)
+        tuft = gauss(k,1+.56*abs(y-21),2.65)*gauss(y,21,15)
+        swipe = y-.25*(a-35)+2.4*noise(x/6,y/12,z/8)
+        cheeks = smoothstep(30,48,a)*(.84*gauss(swipe,1,2.4)+gauss(swipe,-13,3.9)+.6*gauss(swipe,-26,4))
+        r = opening(x,y)
+        blaze = gauss(a,0,20)*gauss(y,-20,32)
+        chin = gauss(a,0,34)*gauss(y,-31,17)
+        lip = gauss(y,-38+.016*sq(a-7),1.25)*gauss(a,6,12)+gauss(a,0,1.3)*gauss(y,-32,7)
+        roots = gauss(a,14,7)*gauss(y,-27,6)*sq(cos(48*y+15*a))
+        marks = .26*roots+.64*cheeks+.63*brow*smoothstep(5,24,y)+.41*tuft+.93*lip+.50*gauss(r,11,1.08)
+        return (.36+.2*blaze+.27*chin-.15*sat(y/34)+.11*gauss(r,15,3.5))*(1-min(.89,marks))
+    fn pattern(x,y,z):
+        fuzz = noise(x/9,y/11,z/8)
+        a = abs(x)
+        phase = 4.3*z+1.8*y+33*sin(3.1*y+z)+18*cos(4*z+6*y)+20*fuzz
+        bands = gauss(sin(phase),0,.52)*smoothstep(35,-32,z)*smoothstep(12,65,a)
+        chest = sat((z-30)/60)
+        socks = smoothstep(47,17,y)*sat((z+6)/38)
+        legs = gauss(sin(8.7*(y+.17*a+3*fuzz)),0,.55)*chest*gauss(y,103,63)
+        side = .32+.33*chest+.24*socks-.16*bands-.18*legs-.12*sat(y/140)*sat(-z/66)-.082*gauss(x,0,26)
+        rump = smoothstep(115,123,x)+smoothstep(-146,-173,z)+smoothstep(53,76,z)*smoothstep(70,87,x)
+        arc = mix(-195+.76*(x-90),z,smoothstep(-193,-143,z))
+        rings = .29-.20*pow(sq(cos(5.1*arc+15*fuzz)),3)
+        back = mix(side,rings*mix(.17,1,smoothstep(83,43,z)),sat(rump)*smoothstep(92,43,y))
+        u = hx(x,z)
+        w = hz(x,z)
+        nape = .29-.093*gauss(u,0,25)+.052*noise(u/23,y/38,w/29)-.055*gauss(abs(u)+4*fuzz,37,8)*gauss(y,329,46)
+        face = mix(nape,mask(u,y-304,w),smoothstep(5,39,w))
+        return mix(back,face,smoothstep(216,263,y))*(1+.21*fuzz+.20*noise(x,y,z))
+    fn tabby(x,y,z) = pattern(1000*x,1000*y,1000*z)
+    fn exclusion(x,y,z) = min(11.45-opening(hx(1000*x,1000*z),1000*y-304),hz(1000*x,1000*z)-35)
+    fn nap(x,y,z):
+        face = smoothstep(.19,.28,y)*smoothstep(-.05,.065,hz(x*1000,z*1000)/1000)
+        return mix(.009,.0023,face)*(.97+.14*noise(x*60,y*65,z*66))
+    fn comb(x,y,z) = tanh(48*(x-.014))*smoothstep(.18,.29,y)
+    fn parting(x,y,z) = mix(-1,.54,smoothstep(.298,.344,y)*smoothstep(.068,.125,z))
+    silver = material("#fffefc",.83).paint(tabby,tabby,tabby)
+        .strands(density=6100000,length=nap,flow=[comb,parting,-.94],lift=.52,radius=.031mm,jitter=.36,clump=.16,curl=.11,avoid=exclusion,seed=1408)
+    skin = implicit(sculpt,lo=[-.13,-.011,-.23],hi=[.18,.38,.185],resolution=120,refine=[[-.026,.279,.125,.056,.321,.161,.00122],[-.046,0,.083,.05,.024,.122,.0019]]).material(silver)
+    topology(skin)
+    fn optic(x,y,z) = smax(z-lens(x,y),length(x,y,z-57)-12.8,.4)
+    fn globe(x,y,z) = optic(x*1000,y*1000,z*1000)*.001
+    fn mirror(x,y,z) = globe(-x,y,z)
+    fn iris(x,y,z):
+        u = 1000*x
+        v = 1000*y
+        q = length(u,v,0)
+        t = atan2(v,u)+2.5*noise(u/2,v/2,1)
+        pupil = smoothstep(.96,1.05,length(u/5.45,(v+1.45)/6.95,0))
+        threads = .88+.14*sin(74*t+24*q)+.09*cos(131*t)+.16*sin(29*t+21*sin(7*t))
+        return .004+pupil*smoothstep(11.2,9.7,q)*threads*(.37+.5*gauss(q,7.9,2.4))*(.69-.067*v)
+    amber = material("#ffa347",.19,clearcoat=.6,clearcoat_roughness=.1).paint(iris,iris,iris)
+    eye_L = implicit(globe,lo=[-.015,-.015,.041],hi=[.015,.015,.065],resolution=86).material(amber).rotate(y=15).offset(.025114,.304,.078271)
+    eye_R = implicit(mirror,lo=[-.015,-.015,.041],hi=[.015,.015,.065],resolution=86).material(amber).rotate(y=15).offset(-.025114,.304,.091729)
+    fn nose(x,y,z):
+        a = abs(x)
+        pad = smin(egg(a,y+21.7,z-74.4,8.2,3.8,3.6),egg(a,y+24,z-75,4.3,4,3.4),2)
+        wing = smin(pad,egg(a-6.7,y+20.3,z-74,2.6,2.4,2.5),1.5)
+        return smax(wing,-egg(a-5.9,y+22.3,z-77,2.6,1.48,1.8),.64)
+    fn leather(x,y,z) = nose(1000*x,1000*y,1000*z)*.001
+    fn pink(x,y,z) = .85-.74*gauss(abs(x),.0058,.0027)*gauss(y,-.022,.0019)
+    rose = material("#a56058",.42).paint(pink,pink,pink)
+    rhinarium = implicit(leather,lo=[-.011,-.03,.068],hi=[.011,-.015,.081],resolution=73).material(rose).rotate(y=15).offset(0,.304,.085)
+    ivory = material("#edebe7",.54)
+    fn whisker(t,s,j) = [s*(.014+.069*t+.014*t*sin(j*167)),.001*(j-31+1.9*j*t-17*t*t+6*t*sin(j*146)),.067+.034*t-.049*t*t+.016*t*sin(89*j)]
+    for s in [-1,1]:
+        for i in range(9):
+            vibrissa = profile_sweep(sample(whisker,0,1,18,s,i),[[0,[.00028,.00028]],[1,[.000085,.000085]]],up=[0,1,0],steps=7).material(ivory).rotate(y=15).offset(0,.304,.085)
+    visible("Left pupil",eye_L,[.144,.303,.523],[.04,.303,.137],6mm)
+    visible("Right pupil",eye_R,[.093,.303,.536],[-.01,.303,.15],6mm)
+    visible("Left lid",skin,[.144,.312,.523],[.04,.312,.137],2.5mm)
+    visible("Right lid",skin,[.093,.312,.536],[-.01,.312,.15],2.5mm)
+    visible("Tail root",skin,[.004,.055,-.5],[.004,.055,-.16],28mm)
+    review(contact=[[skin,eye_L],[skin,eye_R],[skin,rhinarium]],no_self_intersections=[skin,eye_L,eye_R])
+    studio silk(ground=[.36,.32,.28],roughness=.91,backdrop=true,floor_y=0,ambient=.18)
+        .light([-.36,.44,.55],[.24,.31],8,[1,.89,.76])
+        .light([.55,.33,.32],[.27,.39],3.1,[.82,.9,1])
+        .light([.19,.35,-.35],[.26,.44],14,[1,.82,.59])
+        .light([-.22,.39,.63],[.09,.074],.53,[1,.96,.91])
+    shot portrait([.132,.33,.747],[.012,.29,.12],lens=100,width=1280,height=960,f_stop=13,studio=silk)
+    shot seated([.42,.37,1.13],[.024,.173,.014],lens=90,width=1024,height=1152,f_stop=16,studio=silk)
+    shot tail([.48,.48,-1.14],[.024,.17,-.012],lens=90,width=1024,height=1024,studio=silk)

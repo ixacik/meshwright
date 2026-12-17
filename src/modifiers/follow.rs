@@ -106,6 +106,7 @@ impl Follow {
 
 impl crate::spec::Part {
     pub(crate) fn lower_follow(&mut self) -> Result<()> {
+        self.prepare_seat()?;
         if let Some(f) = self.follow.take() {
             use crate::spec::Form;
             require(

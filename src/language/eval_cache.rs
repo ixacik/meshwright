@@ -72,6 +72,9 @@ fn key(p: &Parser<'_>, name: &str, depth: usize) -> Option<(u64, usize)> {
     let mut pending = vec![&p.tokens[..last]];
     if let Some(f) = p.components.get(name) {
         (f.value, &f.params, &f.body, &f.locals).hash(&mut hash);
+        for pair in &f.defaults {
+            pair.hash(&mut hash);
+        }
         pending.push(&f.body);
         pending.extend(f.locals.iter().map(|l| l.tokens.as_slice()));
     }
@@ -84,6 +87,9 @@ fn key(p: &Parser<'_>, name: &str, depth: usize) -> Option<(u64, usize)> {
             p.vars.get(t).hash(&mut hash);
             if let Some(f) = p.components.get(t) {
                 (f.value, &f.params, &f.body, &f.locals).hash(&mut hash);
+                for pair in &f.defaults {
+                    pair.hash(&mut hash);
+                }
                 pending.push(&f.body);
                 pending.extend(f.locals.iter().map(|l| l.tokens.as_slice()));
             } else {

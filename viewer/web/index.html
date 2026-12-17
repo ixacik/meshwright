@@ -309,6 +309,10 @@
         overflow: auto;
         margin-top: 8px;
       }
+      #editList { max-height: 190px; overflow: auto; margin: 6px 0; }
+      #editList small { display:block; font-size:11px; color:var(--muted); }
+      #editList button { height:auto; }
+      #editList button,
       #parts button,
       #issues button,
       #pins button {
@@ -414,6 +418,47 @@
       #inspection #witness { padding: 9px; background: #fff0dd; border-radius: 7px; }
       #witness p { color: #7e4205; }
       #coverage { font-variant-numeric: tabular-nums; }
+      #trialPanel { font-variant-numeric: tabular-nums; }
+      #trialPanel p { margin: 6px 0; }
+      #trialFinish { border-left: 3px solid var(--green); padding-left: 10px; margin: 9px 0; }
+      #trialFinish p { white-space: pre-line; overflow-wrap: anywhere; }
+      #trialFinish p[data-warning=true] { color: #983514; }
+      #trialFinish div { display: flex; gap: 4px; flex-wrap: wrap; }
+      #trialPanel select { width: 100%; max-width: 100%; }
+      #trialPanel #trialProtect { height: 96px; padding: 5px; }
+      #trialPanel summary, #reviewMissing summary { cursor: pointer; margin: 8px 0; }
+      #trialArm { width:100%; }
+      #trialPanel #trialArm[aria-pressed=true] { background:#12696f; color:white; }
+      #trialGrip {
+        position:absolute; width:32px; height:32px; padding:0;
+        transform:translate(-50%,-50%); touch-action:none; cursor:grab;
+        border:2px solid white; border-radius:50%; background:#007464;
+        box-shadow:0 2px 6px #0005; color:white; font-size:18px;
+      }
+      #trialGrip:active { cursor:grabbing; }
+      #trialDelta {
+        position:absolute; bottom:37px; border-radius:6px; padding:5px 8px;
+        background:#132c36; color:white; pointer-events:none; font-size:12px;
+      }
+      #trialPanel #trialSlider { width: 100%; margin: 6px 0; }
+      #trialValue { min-width: 0; width: 90px; padding: 6px; border: 1px solid var(--line); border-radius: 6px; }
+      #trialRange { margin-right:auto; color: var(--muted); }
+      #trialPanel #trialPreview, #trialPanel #trialDiscover { background:var(--green); color:white; }
+      #trialPanel button { padding: 0 9px; height: 28px; }
+      #trialPanel #trialZoom { width: 100%; padding: 0; height: auto; overflow: hidden; cursor: zoom-in; }
+      #trialImage { display:block; width:100%; }
+      #trialDiff { padding: 8px; border-radius: 6px; overflow:auto; max-height: 120px; background:#e9eef2; font-size:11px; }
+      #trialSummary { color:var(--green); }
+      #trialSummary[data-blocked=true], #trialStatus[data-error=true] { color:#a13721; }
+      #trialDialog { max-width:95vw; max-height:95vh; border:0; border-radius:12px; padding:14px; }
+      #trialDialog::backdrop { background:#182538aa; }
+      #trialLarge { max-width:88vw; max-height:78vh; display:block; margin:auto; }
+      #reviewDelta { color:#214b55; font-variant-numeric:tabular-nums; }
+      #reviewMissing p { max-height:150px; overflow:auto; }
+      #issues .knownLeads { margin: 10px 0; border-left: 3px solid #9ab4ab; padding-left: 8px; }
+      #issues .knownLeads summary { cursor:pointer; font-weight:600; }
+      #issues .knownLeads p { margin:4px 8px; }
+      #issues button.leadNote { color:var(--green); background:transparent; font-size:11px; margin:0 0 7px; padding:2px 9px; }
       #trace {
         color: var(--green);
         font-weight: 500;
@@ -483,6 +528,7 @@
         }
       }
       @media (max-width: 500px) {
+        #detail #openTrial { display:none; }
         #stats {
           font-size: 10px;
         }
@@ -550,10 +596,13 @@
           <canvas id="sculptPoints" hidden></canvas>
           <canvas id="guides" hidden></canvas>
           <canvas id="reference" hidden></canvas>
+          <button id="trialGrip" aria-label="Drag selected control" hidden>
+            <span id="trialAxis">↔</span><span id="trialDelta"></span>
+          </button>
         </div>
         <div class="caption"><span id="stats"></span><span id="progress"></span></div>
         <div id="detail" hidden>
-          <span></span><button id="measure" hidden>Measure</button><button id="pin">Pin</button><button id="copy">Copy details</button
+          <span></span><button id="openTrial" hidden>Try edit</button><button id="measure" hidden>Measure</button><button id="pin">Pin</button><button id="copy">Copy details</button
           ><button id="clear" aria-label="Clear selection">✕</button>
         </div>
         <div id="notice" role="status">Connecting to Meshwright…</div>
@@ -564,6 +613,70 @@
           <button class="icon" id="close" aria-label="Close inspector">✕</button>
         </div>
         <p id="info"></p>
+        <section id="trialPanel" hidden>
+          <div class="row">
+            <h2>Try an edit</h2>
+            <button id="trialDiscover">Find controls</button>
+            <button id="trialCancel" hidden>Cancel</button>
+          </div>
+          <p id="trialPart"></p>
+          <div id="trialFinish" hidden>
+            <strong id="trialMatName"></strong>
+            <p id="trialFinishInfo"></p>
+            <p id="trialMaterial"></p>
+            <div aria-label="Inspect finish" role="group">
+              <button data-finish="8">Albedo</button>
+              <button data-finish="9">Roughness</button>
+              <button data-finish="2">Normals</button>
+              <button data-finish="7">UV</button>
+              <button data-finish="16">Gloss black</button>
+              <button data-finish="0">Realtime</button>
+            </div>
+          </div>
+          <div id="trialEditor" hidden>
+            <select id="trialControls" aria-label="Source control"></select>
+            <p id="trialOrigin"></p>
+            <p id="trialPath"></p>
+            <label class="row">
+              Value <input id="trialValue" type="number" step="any"/>
+              <span id="trialUnit"></span>
+            </label>
+            <input id="trialSlider" type="range" step="any" aria-label="Adjust trial value"/>
+            <button id="trialArm" aria-pressed="false">Drag in view</button>
+            <details>
+              <summary>Protect parts</summary>
+              <p>Keep up to 16 parts fixed. Use Command or Ctrl to select several.</p>
+              <select id="trialProtect" multiple aria-label="Protect parts"></select>
+            </details>
+            <div class="row">
+              <small id="trialRange"></small>
+              <button id="trialPreview">Preview edit</button>
+            </div>
+            <p>Preview leaves the source unchanged.</p>
+          </div>
+          <p id="trialStatus" role="status" hidden></p>
+          <div id="trialResult" hidden>
+            <p id="trialSummary" aria-live="polite"></p>
+            <pre id="trialDiff"></pre>
+            <details>
+              <summary>Changed parts</summary>
+              <p id="trialChanges"></p>
+            </details>
+            <button id="trialZoom" aria-label="Enlarge edit comparison">
+              <img id="trialImage" alt="Proposed, saved and difference views"/>
+            </button>
+            <p>Proposed · Saved · Difference</p>
+            <p id="trialFinding"></p>
+            <button id="trialCopy">Copy prepare command</button>
+          </div>
+        </section>
+        <section id="editPanel" hidden>
+          <details>
+            <summary id="editSummary"></summary>
+            <div id="editList"></div>
+            <button id="moreEdits" hidden>Show more</button>
+          </details>
+        </section>
         <p id="upgrade" hidden>Restart with ./mw live --restart and refresh for inspection tools.</p>
         <section id="inspection" hidden>
           <h2>Inspection</h2>
@@ -637,6 +750,10 @@
         </section>
         <section>
           <div class="row"><h2>Lighting</h2><button id="resetLight">Reset</button></div>
+          <small id="shotHint" hidden>Choose an authored shot in Camera angle. Preview uses the first light direction. Cycles renders the full rig, focus, volumes and studio floor.</small>
+          <label class="row" id="strandControl" hidden>Strand guides (approximate)
+            <input id="strandPreview" type="checkbox" checked />
+          </label>
           <label class="row"
             >Environment<select id="environment">
               <option>Studio HDR</option>
@@ -719,6 +836,7 @@
           <div class="row">
             <button id="fit">Fit view</button><button id="spin" hidden>Play motion</button>
           </div>
+          <button id="cyclesView" title="Download the viewport framing for ./mw render --engine cycles --view">Save Cycles camera</button>
           <input
             type="search"
             placeholder="Find part or material"
@@ -733,6 +851,12 @@
             <h2>Checks</h2>
             <button id="audit" hidden>Review exterior</button>
           </div>
+          <label class="row" id="autoCheck">Review on save<input id="reviewOnSave" type="checkbox" /></label>
+          <p id="reviewDelta" hidden></p>
+          <details id="reviewMissing" hidden>
+            <summary>Previous findings</summary>
+            <p></p>
+          </details>
           <p id="coverage"></p>
           <div id="evidence"></div>
           <p id="checks"></p>
@@ -745,6 +869,10 @@
         </section>
       </aside>
     </main>
+    <dialog id="trialDialog" aria-label="Edit comparison">
+      <form class="row" method="dialog">Proposed · Saved · Difference <button>Close</button></form>
+      <img id="trialLarge" alt="Proposed, saved and difference views"/>
+    </dialog>
     <dialog id="proofDialog"><form method="dialog"><button>Close</button></form><img alt="Review evidence"/><p></p></dialog>
     <div class="tools">
       <div class="group" id="modes" aria-label="Review mode">

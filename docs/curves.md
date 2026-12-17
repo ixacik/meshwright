@@ -1,5 +1,7 @@
 # Draw a profile once
 
+For spatial paths use [spline3, resample3, catenary and frames](construction.md#paths-frames-and-growth). Pass a sampled XYZ grid to [sheet](construction.md#surfaces-and-openings) for arbitrary thickened surfaces, welded poles, or two periodic axes.
+
 Use a `fn` to return a value. The following example makes three buttons from a common corner radius and varies each button's width. Editing the corner radius keeps corresponding control points aligned between both loft sections.
 
 ```python

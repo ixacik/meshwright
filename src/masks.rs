@@ -39,6 +39,7 @@ pub struct Mask {
     inset: Option<f32>,
     font_size: Option<f32>,
     at: Option<Vec2>,
+    offset: Option<Vec2>,
     align: Option<text::Align>,
     tracking: Option<f32>,
     ink: Option<f32>,
@@ -195,13 +196,14 @@ impl<'a> Layer<'a> {
         require(
             mask.text.is_some()
                 || (mask.at.is_none()
+                    && mask.offset.is_none()
                     && mask.font.is_none()
                     && mask.font_size.is_none()
                     && mask.align.is_none()
                     && mask.rotate.is_none()
                     && mask.ink.is_none()
                     && mask.tracking.is_none()),
-            "at, align, font, font_size, rotate, ink and tracking require text",
+            "at, offset, align, font, font_size, rotate, ink and tracking require text",
         )?;
         require(
             mask.perforation.is_some() || (mask.pitch.is_none() && mask.inset.is_none()),
@@ -411,6 +413,7 @@ pub fn pick(m: &Material, uv: Vec2) -> Result<Value> {
 }
 
 struct Pixel {
+    ink: bool,
     color: [u8; 4],
     orm: [u8; 4],
     emission: [u8; 4],
@@ -423,6 +426,7 @@ fn encode(c: Vec3, alpha: f32) -> [u8; 4] {
 }
 
 fn pixel(t: &Textures, layers: &[Layer], uv: Vec2) -> Pixel {
+    let mut ink = false;
     let base = t.base(uv);
     let mut color = base.truncate();
     let mut alpha = base.w;
@@ -435,6 +439,7 @@ fn pixel(t: &Textures, layers: &[Layer], uv: Vec2) -> Pixel {
             continue;
         }
         let m = layer.mask;
+        ink |= m.text.is_some() && weight >= 0.5;
         let blend = |a: f32, b: f32| match m.blend {
             Blend::Over => a + weight * (b - a),
             Blend::Add => a + weight * b,
@@ -460,6 +465,7 @@ fn pixel(t: &Textures, layers: &[Layer], uv: Vec2) -> Pixel {
         }
     }
     Pixel {
+        ink,
         color: encode(color, alpha),
         orm: data.extend(1.).to_array().map(byte),
         emission: encode(emission, 1.),
@@ -481,6 +487,57 @@ pub(crate) fn bake(m: &Material, t: &mut Textures) -> Result<()> {
         .into_par_iter()
         .map(|i| pixel(t, &layers, canvas.uv(i)))
         .collect::<Vec<_>>();
+    if m.masks.iter().any(|mask| mask.text.is_some()) {
+        let grid = Vec2::new(w.min(256) as f32, h.min(256) as f32);
+        let mut points = vec![];
+        for j in 0..grid.y as usize {
+            for i in 0..grid.x as usize {
+                let uv = (Vec2::new(i as f32, j as f32) + 0.5) / grid;
+                if pixels[(uv.x * w as f32) as usize + w * (uv.y * h as f32) as usize].ink
+                    && uv.cmpge(canvas.margin).all()
+                    && uv.cmple(1. - canvas.margin).all()
+                {
+                    points.push(uv);
+                }
+            }
+        }
+        let mut clipped = vec![];
+        let mut cells = vec![];
+        let mut grids = vec![];
+        for l in &layers {
+            if let Shape::Text(t) = &l.shape {
+                grids.push(t.cell / canvas.size);
+                for cell in t.metrics() {
+                    let [lo, hi]: [Vec2; 2] =
+                        serde_json::from_value(cell["ink_outline_mm"].clone())
+                            .map_err(|e| e.to_string())?;
+                    let index: Vec2 =
+                        serde_json::from_value(cell["cell"].clone()).map_err(|e| e.to_string())?;
+                    let start = index * t.cell;
+                    let end = start + t.cell;
+                    let rect = [start / canvas.size, end / canvas.size];
+                    if lo.cmplt(start * 1000. - 1e-5).any() || hi.cmpgt(end * 1000. + 1e-5).any() {
+                        clipped.push(rect);
+                    }
+                    cells.push(rect);
+                }
+            }
+        }
+        let em = m
+            .masks
+            .iter()
+            .filter_map(|m| m.font_size)
+            .fold(f32::INFINITY, f32::min)
+            / canvas.pitch.max_element();
+        t.ink = Some(std::sync::Arc::new(Ink {
+            points,
+            clipped,
+            cells,
+            grids,
+            margin: canvas.margin,
+            em,
+        }));
+    }
     let image = |f: fn(&Pixel) -> [u8; 4]| Image::new(w, h, pixels.iter().map(f).collect());
     for coat in [&mut t.coat_normal, &mut t.coat].into_iter().flatten() {
         let pixels = (0..w * h)
@@ -589,4 +646,94 @@ pub fn text_metrics(m: &Material) -> Result<Vec<serde_json::Value>> {
         }
     }
     Ok(result)
+}
+
+pub(crate) struct Ink {
+    points: Vec<Vec2>,
+    clipped: Vec<[Vec2; 2]>,
+    cells: Vec<[Vec2; 2]>,
+    grids: Vec<Vec2>,
+    margin: Vec2,
+    em: f32,
+}
+impl Ink {
+    pub(crate) fn check(
+        &self,
+        mesh: &crate::Mesh,
+        id: &str,
+        warnings: &mut Vec<String>,
+        uv: &crate::spec::Uv,
+    ) {
+        let start = uv.offset.min(uv.offset + uv.scale);
+        let end = uv.offset.max(uv.offset + uv.scale);
+        let selected = |[a, b]: &[Vec2; 2]| a.abs_diff_eq(start, 1e-5) && b.abs_diff_eq(end, 1e-5);
+        let atlas = uv.rotate == 0. && self.cells.iter().any(selected);
+        if !atlas
+            && uv.rotate == 0.
+            && start.min_element() >= 0.
+            && end.max_element() <= 1.00001
+            && self.grids.iter().all(|&size| {
+                size.abs_diff_eq(end - start, 1e-5)
+                    && (start / size).abs_diff_eq((start / size).round(), 1e-5)
+            })
+        {
+            return; // Intentionally blank cell in every text layer.
+        }
+        let visible = |p: &&Vec2| {
+            let v = (**p - self.margin) / (1. - 2. * self.margin);
+            !atlas || v.cmpge(start).all() && v.cmplt(end).all()
+        };
+        let count = if atlas {
+            self.points.iter().filter(visible).count()
+        } else {
+            self.points.len()
+        };
+        if self.clipped.iter().any(|rect| !atlas || selected(rect)) {
+            warnings.push(format!(
+                "W314 {id} glyph outlines exceed their tile. Increase span or move the anchor"
+            ));
+        }
+        if self.em < 16. || count == 0 {
+            warnings.push(format!(
+                "W315 {id} small lettering ({:.1} px/em or no sampled ink). Increase density",
+                self.em
+            ));
+        }
+        if count == 0 {
+            return;
+        }
+        let stride = count.div_ceil((8_000_000 / mesh.uv.len().max(1)).clamp(16, 2048));
+        let mut missed = 0;
+        let mut doubled = 0;
+        for &p in self.points.iter().filter(visible).step_by(stride) {
+            let mut inside = false;
+            let mut strict = 0;
+            for &[a, b, c] in &mesh.uv {
+                if p.cmplt(a.min(b).min(c)).any() || p.cmpgt(a.max(b).max(c)).any() {
+                    continue;
+                }
+                let det = (b - a).perp_dot(c - a);
+                if det.abs() < 1e-14 {
+                    continue;
+                }
+                let s = (p - a).perp_dot(c - a) / det;
+                let t = (b - a).perp_dot(p - a) / det;
+                let d = s.min(t).min(1. - s - t);
+                inside |= d >= -1e-5;
+                strict += usize::from(d > 1e-5);
+                if strict > 1 {
+                    break;
+                }
+            }
+            missed += usize::from(!inside);
+            doubled += usize::from(strict > 1);
+        }
+        let total = count.div_ceil(stride);
+        if missed > 0 {
+            warnings.push(format!("W314 {id} {missed}/{total} ink samples miss the surface. Check holes and projector reach"));
+        }
+        if doubled > 0 {
+            warnings.push(format!("W316 {id} {doubled}/{total} ink samples cover multiple faces. Check overlapping UVs or reduce projector reach"));
+        }
+    }
 }

@@ -616,6 +616,7 @@ pub(crate) fn bake_mounts(
             )
         };
         let baked = Textures {
+            ink: None,
             weathered: original.weathered,
             dust: 0.,
             color: Vec3::ONE,

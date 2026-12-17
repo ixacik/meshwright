@@ -1,9 +1,33 @@
 # Meshwright
 
+[Modelling roadmap and progress tracker](docs/roadmap.md) · Priorities, acceptance checks and measured results
+
 Meshwright is a headless Rust asset compiler for AI agents. Give it a profile, a few dimensions, materials and relationships. It builds closed triangle meshes, places the components, checks the assembly, and exports GLBs and inspection renders. It runs locally on the CPU. The calling agent supplies the design. No model weights, API keys, Blender installation or graphics context are needed.
+
+Use [live preview](docs/viewer.md) to model and inspect changes. [Observe](docs/observe.md) returns three pickable views, unobserved parts and ranked checks. An agent can preview a parameter edit in memory, compare it with the last saved model and test dimensional contracts. Use the optional [Blender bridge](docs/blender.md) for final lighting and Cycles renders.
 
 For a large model assembled from separately owned source files see the [native GT3 RS](examples/gt3rs-native.mesh). Use [section contracts](docs/team.md) to work in parallel, [adaptive sampling](docs/adaptive.md) for controlled silhouettes and [clearance reviews](docs/review.md) to check adjoining parts. The example runs without a Python geometry generator.
 
+
+## Inspect a design and propose an edit
+
+The [agent modelling guide](docs/intelligence.md) starts with a small [car body study](examples/CoachworkStudy.mesh). Its glass sets the aperture curvature, the rubber seal follows the opening, and three lamps share a rigid carrier. Move the vent too far and the badge loses its support.
+
+```sh
+./mw how make a windshield
+./mw observe examples/CoachworkStudy.mesh --out target/survey
+./mw handles examples/CoachworkStudy.mesh outlet_wall
+./mw trial examples/CoachworkStudy.mesh outlet_wall vent=0.11 --protect window_cover --out target/vent-trial
+./mw understand examples/CoachworkStudy.mesh --part badge
+./mw influence examples/CoachworkStudy.mesh badge.center
+./mw explore examples/CoachworkStudy.mesh vent=.08,.14,.17,.19 --out target/vent-study
+./mw critique examples/CoachworkStudy.mesh --part window_cover --limit 1
+./mw solve examples/motor.mesh examples/motor.solve.json
+```
+
+In the [viewer](docs/viewer.md), select `outlet_wall`, find the `vent` control and choose **Drag in view**. Protect `window_cover` and inspect the comparison on release. The source stays unchanged until you explicitly apply a [history receipt](docs/history.md). For a failing assembly, [repair](docs/repair.md) can test two alternative fixes with the same handoff.
+
+Open `target/vent-study/index.html` to compare proposals under a fixed camera and inspect failed fits. The [Python API](docs/python.md) uses the same compiler and can retain the previous revision for section comparisons. The optional [Blender bridge](docs/blender.md) creates editable scenes and renders with Cycles.
 
 ## Watch a model take shape
 
@@ -19,11 +43,25 @@ Drag to orbit, Shift-drag to pan and pinch to zoom. Click a part for its source 
 
 On macOS, `./mw walk --build-only` creates the [native Metal walkthrough](docs/walkthrough.md) of the living room. It follows edits to `examples/LivingRoom.mesh` and its dependencies. The full flat remains available through `examples/Setup.mesh`.
 
+The room PNGs are local. For a fresh checkout, copy the PNGs in `examples/living/` and `examples/setup/` from a working copy before opening either scene. Recreating the rug and oak maps with [surfaces.mjs](examples/living/surfaces.mjs) requires the original camera photos.
+
 `./mw preview` starts or reuses a background server on loopback. Use `./mw live` to run a foreground server, `./mw live --restart` after server updates and `./mw live --stop` to stop it. See the [viewer guide](docs/viewer.md) for tab behavior, rendering limits, ports and final delivery.
+
+### Optional example assets
+
+Run the relevant generator from the repository root before opening these examples in a fresh checkout. Git ignores the generated files.
+
+| Example | Generator |
+| --- | --- |
+| Hand | `python3 examples/hand/detail.py` |
+| Patina maps | `python3 examples/materials/patina/make_maps.py` |
+| [Scottish Fold](examples/scottish_fold/README.md) (expanded) | `python3 examples/scottish_fold/sculpt.py` |
+| [Liberty](examples/liberty/README.md) | `python3 examples/liberty/finishes.py` for both editions, plus `python3 examples/liberty/author.py` for the expanded model |
+| [GT3 RS](examples/rs992/README.md) (legacy comparison) | `python3 examples/rs992/author.py` |
 
 ## Author with .mesh
 
-Run `./mw doctor FILE` to see an overview, targeted close-ups, grouped findings and untested relationships. For delivery, require relevant categories on all detail levels with `--all-lods --require visibility,clearance`. The [inspection guide](docs/doctor.md) covers the persistent agent, filtered queries, saved views and review plans.
+Run `./mw doctor FILE` to see an overview, targeted close-ups, grouped findings and untested relationships. For delivery, require relevant categories with `--require visibility,clearance`. Build and doctor use full detail only unless additional levels are requested with `--all-lods`. The [inspection guide](docs/doctor.md) covers the persistent agent, filtered queries, saved views and review plans.
 
 Read the [agent guide](docs/AGENT.md) or run `./mw guide` for the grammar, materials, UV mapping, inspection commands and export contract. The [example motor](examples/motor.mesh) includes a [shared material library](examples/materials/factory.mesh), a printed plate, procedural finishes, collision metadata and a rotating shaft.
 
@@ -48,7 +86,7 @@ Start with `./mw guide --task laptop`. The [MacBook](examples/macbook-compact.me
 ./mw describe plate
 ./mw examples --feature hinge
 ./mw check examples/macbook-compact.mesh --summary --strict
-./mw build examples/macbook-compact.mesh --strict --summary --texture-lod
+./mw build examples/macbook-compact.mesh --strict --summary
 ./mw review examples/macbook-compact.mesh --visual
 ./mw render examples/macbook-compact.mesh --studio product --angle -31 24
 ```
@@ -80,6 +118,8 @@ Try [the curved corner](examples/corner.mesh) first for a fitted lamp. One outli
 ./mw guide surfacing
 ```
 
+For fitted hardware, continuous carved surfaces and lettering on curved parts, see the [realism guide](docs/realism.md) or run `./mw guide realism`. The [Stratocaster exercise](docs/Stratocaster-Engineering-Feedback.md) demonstrates these techniques on a full instrument.
+
 The [surfacing guide](docs/surfacing.md) covers boundary-driven panels, curved profiles, bridges, subdivision, local sculpting and remeshing. See [benchmark cameras](docs/benchmarks.md) and [numerical diagnostics](docs/diagnostics.md) for checking a design under moving reflections and comparing joins.
 
 ## Run it
@@ -104,7 +144,7 @@ Asset commands accept a .mesh or JSON file. Use `-` for standalone source on std
 | Output | Use |
 | --- | --- |
 | model.glb | Full-resolution binary glTF with named nodes, shared radial mesh data, UVs and PBR materials |
-| lod1.glb, lod2.glb | Rebuilt at half and quarter segment counts, with a minimum of 12. LOD 2 also removes parts marked detail |
+| lod1.glb, lod2.glb | Optional with `--all-lods` or `--texture-lod`. Rebuilt at half and quarter segment counts, with a minimum of 12. LOD 2 also removes parts marked detail |
 | preview.png | 900 px shaded three-quarter view |
 | sheet.png | Three-quarter, front, right, top, rear clay and world normals in reading order |
 | report.json | Part bounds, anchor frames, triangle counts, contact groups, checks, warnings and LOD summaries |
@@ -115,7 +155,7 @@ Asset commands accept a .mesh or JSON file. Use `-` for standalone source on std
 2. Connect parts with `on` and name the ports for pipes. Keep repeated features in one radial pattern. Use small negative local Y offsets to seat wide flanges into curved surfaces.
 3. Run `check` during iteration. It checks full resolution. Use `inspect` without an anchor for world bounds and contact groups. A group separated from the main body may be floating or fully enclosed. Verify intentional separations visually.
 4. Use `measure` for the vector and distance between two anchors. A normal dot product near −1 means the normals oppose each other. Put important distances in `checks` to catch regressions when dimensions change.
-5. Run `build` to validate all three levels. Review the sheet for awkward proportions, intersections, excessive sharpness and placement. Change the source JSON and rebuild.
+5. Run `build` to validate full detail. Review the sheet for awkward proportions, intersections, excessive sharpness and placement. Change the source JSON and rebuild.
 
 ## JSON example
 

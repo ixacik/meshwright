@@ -2,8 +2,14 @@
 //! minimize image-space discrepancies by rebuilding bounded source edits.
 mod controls;
 mod curves;
+pub mod experiments;
+pub mod history;
+mod literals;
+mod outline;
 mod overlay;
+pub mod relations;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+pub use outline::trace;
 pub(crate) use overlay::line;
 
 use crate::{Result, Scene, camera::View, spec::Asset};
@@ -33,6 +39,12 @@ fn target() -> f64 {
 struct Plan {
     #[serde(default)]
     controls: Vec<Control>,
+    #[serde(default)]
+    protect: Vec<String>,
+    #[serde(default)]
+    require_fits: bool,
+    #[serde(default)]
+    contracts: Vec<relations::Contract>,
     views: Vec<Input>,
     #[serde(default = "rounds")]
     iterations: usize,
@@ -292,14 +304,36 @@ pub fn fit(
 ) -> Result<Value> {
     let read =
         |path: &Path| fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()));
+    let input =
+        serde_json::from_str(&read(plan)?).map_err(|e| format!("{}: {e}", plan.display()))?;
+    fit_plan(
+        file,
+        plan.parent().unwrap_or(Path::new(".")),
+        input,
+        output,
+        inspection,
+        lod,
+    )
+}
+fn fit_plan(
+    file: &Path,
+    dir: &Path,
+    input: Plan,
+    output: Option<&Path>,
+    inspection: Option<&Path>,
+    lod: u8,
+) -> Result<Value> {
     let Plan {
         controls,
+        protect,
+        require_fits,
+        contracts,
         views,
         iterations,
         target_px,
         max_landmark_px,
         require_holdout,
-    } = serde_json::from_str(&read(plan)?).map_err(|e| format!("{}: {e}", plan.display()))?;
+    } = input;
     if require_holdout && !views.iter().any(|v| v.holdout) {
         return Err("E507 require_holdout needs an independent validation view".into());
     }
@@ -323,7 +357,7 @@ pub fn fit(
             );
         }
     }
-    let text = read(file)?;
+    let text = fs::read_to_string(file).map_err(|e| e.to_string())?;
     let source = Source::new(&text, controls)?;
     let asset = crate::language::parse(&text, Some(file))?;
     let mut cache = crate::CompileCache::default();
@@ -335,7 +369,7 @@ pub fn fit(
         {
             return Err("E507 supply unique alphanumeric view names with optional - or _".into());
         }
-        refs.push(input.prepare(plan.parent().unwrap_or(Path::new(".")), &scene)?);
+        refs.push(input.prepare(dir, &scene)?);
     }
     let initial = measure(&refs, &asset, &scene, true)?;
     if let Some(dir) = inspection {
@@ -343,10 +377,16 @@ pub fn fit(
             .map_err(|e| format!("E507 use a new inspection directory {}: {e}", dir.display()))?;
         inspect(dir, &refs, &asset, &scene, "before")?;
     }
-    drop(scene);
+    let original = scene;
+    experiments::guard(&original, &original, &protect)?;
     let mut compile = |values: &[f64]| -> Result<(Asset, Scene)> {
         let asset = crate::language::parse(&source.edit(values), Some(file))?;
         let scene = cache.compile(&asset, lod)?;
+        experiments::guard(&original, &scene, &protect)?;
+        relations::require(&contracts, &scene)?;
+        if require_fits {
+            experiments::check_fits(&asset, &scene, lod)?;
+        }
         Ok((asset, scene))
     };
     let mut values = source.initial.clone();
@@ -438,7 +478,7 @@ pub fn fit(
         })
         .collect::<Vec<_>>();
     Ok(
-        json!({"ok":true,"lod":lod,"initial_rms_px":initial.rms,"rms_px":result.rms,
+        json!({"ok":true,"lod":lod,"protected":protect,"initial_rms_px":initial.rms,"rms_px":result.rms,
         "target_px":target_px,"target_met":result.rms<=target_px,"all_views_pass":all_views_pass,"controls":edits,
         "iterations":steps,"trials":trials,"accepted":accepted,"invalid_trials":rejected,"last_invalid":last_error,
         "initial_views":initial.views,"views":result.views,"output":output,"inspection":inspection}),
@@ -479,6 +519,11 @@ pub(crate) fn review(
     }
     let mut names = BTreeSet::new();
     let mut reports = Vec::new();
+    if let Err(reason) = relations::require(&plan.contracts, scene) {
+        reports.push(
+            json!({"name":"reference_contracts","state":"failed","ok":false,"reason":reason}),
+        );
+    }
     if plan.require_holdout && !plan.views.iter().any(|i| i.holdout) {
         reports.push(json!({"name":"holdout","state":"unchecked","ok":null,"reason":"Independent validation view required"}));
     }

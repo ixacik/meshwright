@@ -1,0 +1,57 @@
+# The gold script follows the face of the headstock. Local tile in the long direction.
+wood_tile = [121mm,49mm]
+fn wood_uv(u,v) = [.5+(u-1423)*p/wood_tile[0],.5+(v-300)*p/wood_tile[1]]
+fn script(d) = transform2(svg_path(d,steps=6),scale=[.202*p/wood_tile[0],.177*p/wood_tile[1]],offset=wood_uv(1337,289))
+cap_f = script("M151 142 C163 123 217 70 232 83 C249 90 231 173 217 218")
+bar_f = script("M214 152 L267 126")
+en = script("M301 135 C285 139 264 135 263 147 C263 156 283 151 296 154 C271 165 274 190 299 170 C324 148 331 142 330 161 C329 192 345 151 356 137 C366 126 352 176 366 171")
+ld = script("M397 132 C379 115 371 178 395 168 Q408 165 408 141 L413 62 Q414 53 410 62 C403 74 412 154 410 158 Q416 178 427 163")
+er = script("M467 123 C427 125 421 144 464 146 C439 150 440 180 466 164 C484 152 495 117 491 109 Q488 123 505 135 Q495 169 517 154")
+script_ink = "#2c1e16"
+script_gold = "#dabc76"
+face = material("#e7ad6f",.316,clearcoat=.34,finish="maple",normal_scale=.105,tile=[675mm,187mm],resolution=1024)
+foil = material(script_ink,.32,size=wood_tile,density=18500,alpha_cutoff=.5)
+    .mask("clear",rect=[[0,0],[1,1]],alpha=0)
+    .mask("f",path=cap_f,width=1.74mm,alpha=1,color=script_ink)
+    .mask("bar",path=bar_f,width=1.38mm,alpha=1,color=script_ink)
+    .mask("en",path=en,width=1.48mm,alpha=1,color=script_ink)
+    .mask("ld",path=ld,width=1.55mm,alpha=1,color=script_ink)
+    .mask("er",path=er,width=1.51mm,alpha=1,color=script_ink)
+    .mask("foil",path=cap_f,width=1.04mm,alpha=1,color=script_gold,metallic=.37)
+    .mask("cross",path=bar_f,width=.72mm,alpha=1,color=script_gold,metallic=.37)
+    .mask("foil2",path=en,width=.82mm,alpha=1,color=script_gold,metallic=.37)
+    .mask("foil3",path=ld,width=.85mm,alpha=1,color=script_gold,metallic=.37)
+    .mask("foil4",path=er,width=.81mm,alpha=1,color=script_gold,metallic=.37)
+    .mask("tm",text="®",at=wood_uv(1442,308),font_size=2.9mm,alpha=1,color=script_ink)
+    .mask("model",text="STRATOCASTER",at=wood_uv(1473,304),rotate=-5.4,font_size=3.22mm,tracking=.81mm,ink=.036mm,alpha=1,color=script_ink)
+    .mask("tm2",text="®",at=wood_uv(1505,300),font_size=2.38mm,alpha=1,color=script_ink)
+fn postx(i) = xat(225.2+11.7*i)
+fn postz(i) = -(1358.5+38.88*i)*p
+component machine():
+    housing = box(15.27mm,12.58mm,20.36mm,1.52mm).offset(y=17.55mm).material(chrome)
+    medallion = cylinder(6.39mm,.92mm,.29mm).offset(y=16.95mm).material(steel)
+    lid = cylinder(6.04mm,.72mm,.23mm).offset(y=16.75mm).material(chrome)
+    bore = cylinder(2.94mm,.58mm,.16mm,sides=24).rotate(z=-90).offset(7.36mm,23.46mm,-3.85mm).material(nickel)
+    axle = cylinder(3.13mm,10.6mm,.3mm).rotate(z=90).offset(-6.54mm,23.6mm,-3.85mm).material(chrome)
+    bush = cylinder(3.74mm,1.56mm,.23mm).rotate(z=90).offset(-14.65mm,23.6mm,-3.85mm).material(ink)
+    button = loft([[15.7mm,6.6mm,15.87mm,2mm],[16.65mm,7.88mm,19.84mm,2mm],
+        [21.72mm,8.2mm,19.28mm,2.4mm],[24.05mm,7.3mm,17.4mm,2mm],[25.74mm,6.22mm,11.04mm,1.83mm],
+        [26.1mm,5.21mm,5.9mm,1.45mm]]).rotate(z=90).offset(0,23.6mm,-3.85mm).material(chrome)
+    lock = screw(1.86mm).rotate(z=90).offset(-26mm,23.6mm,-3.85mm)
+    washer = cylinder(7.57mm,.9mm,.26mm).offset(y=44.91mm).material(chrome)
+    nut = cylinder(6.02mm,3.54mm,.47mm,sides=6).offset(y=45.76mm).material(chrome)
+    lip = ring(3.25mm,4.71mm,.84mm,.165mm).offset(y=49.19mm).material(steel)
+    spool = revolve([[3.28mm,49mm],[3.23mm,50.28mm],[2.67mm,51.58mm],[2.67mm,54.55mm],
+        [3.18mm,56.82mm],[3.15mm,58.4mm],[2.82mm,58.87mm],[1.56mm,59.05mm]],smooth=true).material(chrome)
+    hole = cylinder(1.03mm,5.7mm,.06mm,sides=16).rotate(z=90).offset(2.85mm,54.02mm,0).material(gap)
+component head():
+    for i in range(6):
+        key = machine().offset(postx(i),0,postz(i)).rotate(y=-16.75)
+    guide = cylinder(2.1mm,6.61mm,.21mm).offset(13.71mm,44.88mm,-893.4mm).material(chrome)
+    wings = plate(svg_path("M-5.8 2 Q-4.3 4.4 -2.6 1.65 L2.6 1.65 Q4.3 4.4 5.8 2 L5.3 1 Q4 2.8 2.87 .4 H-2.87 Q-4 2.8 -5.3 1 Z",scale=1mm),
+        4.34mm,plane="xy",bevel=.18mm).offset(13.71mm,50.8mm,-895.56mm).material(chrome)
+    pin = screw(2.19mm).offset(13.71mm,52.39mm,-893.4mm).rotate(y=18)
+    plug = plate(plan("M1311 258 Q1311 248 1321 250 Q1367 258 1321 266 Q1311 268 1311 258 Z"),1.9mm,bevel=.51mm)
+        .offset(y=44.48mm).material(walnut)
+    access = plate(plan("M1313 258 Q1313 251 1320 252 Q1355 258 1320 264 Q1313 265 1313 258 Z"),.64mm,bevel=.18mm)
+        .offset(y=46mm).material(shadow)

@@ -105,14 +105,26 @@ impl<'a> Index<'a> {
             }
         }
     }
-    fn self_contacts(&self) -> Value {
+    fn self_hits(&self, first_only: bool) -> Hits {
         let mut hits = Hits::default();
         for i in 0..self.mesh.triangles.len() {
             let [a, b, c] = points(self.mesh, i);
             self.intersections(&self.tree, i, a.min(b).min(c), a.max(b).max(c), &mut hits);
+            if first_only && hits.count > 0 {
+                break;
+            }
         }
+        hits
+    }
+    fn self_contacts(&self) -> Value {
+        let hits = self.self_hits(false);
         json!({"triangle_pairs":hits.count,"examples":hits.pairs})
     }
+}
+
+/// First contact between triangles with disjoint vertex sets.
+pub(crate) fn first_self_contact(mesh: &Mesh) -> Option<[usize; 2]> {
+    Index::new(mesh).self_hits(true).pairs.first().copied()
 }
 
 #[derive(Default)]

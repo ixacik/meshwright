@@ -1,0 +1,288 @@
+asset AirPodsPro:
+    # Scale reference: https://www.apple.com/airpods-pro/specs/
+    # Apple Store gallery 3 and the rotating Fit, Heart Rate and Case views.
+    # X follows the image, Y up the stem, Z towards the outer microphone on L.
+    include "materials/electronics.mesh"
+    segments = 40
+    triangle_budget = 85000
+    # Narrow joint at the heel and a parting line around the acoustic shell.
+    fn trim(x,y,z):
+        seam = abs(z)-7.2mm+.11*x+.075*(y-22.72mm)
+        return 1-.22*gauss(y,1.21mm,.081mm)-.115*gauss(seam,0,.097mm)*smoothstep(11mm,15mm,y)
+    enamel = material("#F3F4F9",.126,ior=1.54).paint(gray=trim)
+    silicone = material("#D7DAE3",.52)
+    # Apple specifies 19.2 x 30.9 x 27.0 mm in each bud's own frame.
+    tip_x = 4.40mm
+    tip_y = 18.94mm
+    tip_depth = 17.55mm
+    stem_depth = 8.28mm
+    yaw = -21deg
+    lift = 44.6mm
+    seat_z = -4.4mm
+    spacing = 18.7mm
+    fn housing(x,y,z):
+        # Compound tilt of the acoustic chamber and a convex cheek around the driver.
+        u = x-.08
+        d = z+stem_depth*1000
+        v = y-22.59
+        depth = .944*d+.33*v
+        h = .944*v-.33*d
+        cap = egg(.875*u+.484*h,.875*h-.484*u,depth,9.33,7.36,8.55)
+        dx = x+tip_x*1000
+        dy = y-tip_y*1000
+        dz = z+tip_depth*1000
+        along = -.515*dx-.402*dy-.757*dz
+        span = .857*dx-.242*dy-.454*dz
+        tall = .883*dy-.47*dz
+        shoulder = egg(span,tall,along+8.02,6.11,6.47,5.93)
+        cap = smin(cap,shoulder,3.8)
+        cap = smax(cap,along+3.84,1.56)
+        # The stem curves away from its outer tangent into the crown.
+        f = smoothstep(11,26,y)
+        sweep = max(y-17,0)
+        bend = .031*sweep*sweep
+        a = max(y-20.11,0)
+        r = 3.2+1.15*f
+        shaft = length(x,(z+bend)*.949,a*.639)-r
+        key = length(x+3.26,max(abs(y-10.12)-3.14,0),z)
+        shaft = smax(shaft,-x-3.02,.28*smoothstep(1.7,.8,key))*smoothstep(2.1,1.02,key)+shaft*smoothstep(1.02,2.1,key)
+        body = smin(cap,shaft,8.72-3.48*smoothstep(16,25,y))
+        end = smax(body,-y,2.56)
+        flat = .75*abs(z)-.66*y-1.14
+        return smax(end,flat,.72)
+    fn left_skin(x,y,z) = .001*housing(x*1000,y*1000,z*1000)
+    fn right_skin(x,y,z) = left_skin(x,y,-z)
+    L = implicit(left_skin,[-11mm,-1mm,-21mm],[11mm,34mm,6mm],72).material(enamel).offset(-spacing,lift,seat_z).rotate(y=-180-yaw)
+    R = implicit(right_skin,[-11mm,-1mm,-6mm],[11mm,34mm,21mm],72).material(enamel).offset(spacing,lift,seat_z).rotate(y=yaw)
+
+    # Crossed wires in relief. The grille edges follow the shell curvature.
+    clear_tile = [[0,0],[1,1]]
+    warp = [[0,0],[1,1]]
+    weft = [[0,1],[1,0]]
+    keys = [[.5,.253],[.5,.747]]
+    mesh_tile = [4mm,8mm]
+    microphone = material("#17181A",.52,.84,size=mesh_tile,resolution=1024,alpha_cutoff=.5)
+        .mask("void",rect=clear_tile,alpha=0)
+        .mask("seat",path=keys,width=3.32mm,alpha=1,color="#0B0B0E")
+        .mask("twill",path=warp,width=.074mm,repeat=[13,30],height=.032mm,feather=.039mm,color="#414144")
+        .mask("cross",path=weft,width=.071mm,repeat=[13,30],height=.033mm,feather=.04mm,color="#36363A")
+        .mask("rim",path=keys,width=3.21mm,feather=.09mm,alpha=1,blend="multiply",color="#FFFFFF")
+    outside_L = print_on(L,[0,24.15mm,2.1mm],[0,.54,1],mesh_tile,reach=4.4mm).material(microphone)
+    outside_R = print_on(R,[0,24.15mm,-2.1mm],[0,.54,-1],mesh_tile,reach=4.4mm).material(microphone)
+
+    vent_tile = [7mm,3mm]
+    crown_mesh = material("#0A0A0D",.45,.52,size=vent_tile,resolution=1024,alpha_cutoff=.5)
+        .mask("void",rect=clear_tile,alpha=0)
+        .mask("seat",path=[[.23,.5],[.77,.5]],width=2.17mm,alpha=1)
+        .mask("twill",path=warp,width=.069mm,repeat=[24,11],height=.038mm,feather=.039mm,color="#3B3B40")
+        .mask("cross",path=weft,width=.067mm,repeat=[24,11],height=.037mm,feather=.04mm,color="#29292C")
+    relief_L = print_on(L,[2.32mm,30.1mm,-7.2mm],[0,1,-.19],vent_tile,reach=3mm).material(crown_mesh)
+    relief_R = print_on(R,[2.32mm,30.1mm,7.2mm],[0,1,.19],vent_tile,reach=3mm).material(crown_mesh)
+
+    lens_tile = [4.6mm,3.2mm]
+    lens = material("#08080A",.33,.79,size=lens_tile,resolution=512,alpha_cutoff=.5)
+        .mask("void",rect=clear_tile,alpha=0)
+        .mask("glass",path=[[.34,.5],[.66,.5]],width=2.66mm,alpha=1)
+    window_L = print_on(L,[3.41mm,25.51mm,-15.27mm],[.26,.48,-1],lens_tile,right=[.84,.54,0],reach=4.8mm).material(lens)
+    window_R = print_on(R,[3.41mm,25.51mm,15.27mm],[.26,.48,1],lens_tile,right=[.84,.54,0],reach=4.8mm).material(lens)
+
+    # Skin-side markings and optical sensor.
+    gray = material("#A1A2AC",.39)
+    index_L = print_on(L,[.32mm,6.6mm,-3.44mm],[0,0,-1],[2.5mm,2.5mm],right=[-1,0,0],lift=.009mm)
+        .material(gray).label("L",2.16mm,color="#A1A2AC",density=116000)
+    index_R = print_on(R,[-.18mm,6.6mm,3.44mm],[0,0,1],[2.5mm,2.5mm],lift=.009mm)
+        .material(gray).label("R",2.16mm,color="#A1A2AC",density=116000)
+    glass_tile = [3mm,6.8mm]
+    ir = material("#121315",.32,.68,size=glass_tile,resolution=512,alpha_cutoff=.5)
+        .mask("void",rect=clear_tile,alpha=0)
+        .mask("sensor",path=[[.5,.215],[.5,.785]],width=1.98mm,alpha=1)
+    pulse_L = print_on(L,[-7.17mm,17.42mm,-8.89mm],[-.9,-.51,.1],glass_tile,right=[-.45,-.5,-.81],reach=4.1mm).material(ir)
+    pulse_R = print_on(R,[-7.17mm,17.42mm,8.89mm],[-.9,-.51,-.1],glass_tile,right=[-.45,-.5,.81],reach=4.1mm).material(ir)
+
+    # Split charge contacts on the heel, with a second microphone in the outer rail.
+    tab = [5.4mm,2.35mm]
+    slot = [[.215,.5],[.785,.5]]
+    pad = material("#DCDCE0",.25,.84,size=tab,resolution=512,alpha_cutoff=.5)
+        .mask("void",rect=clear_tile,alpha=0)
+        .mask("joint",path=slot,width=1.73mm,color="#292930",alpha=1)
+        .mask("contact",path=slot,width=1.66mm,color="#DCDBDF",height=.022mm)
+    port = material("#DCDCE0",.25,.84,size=tab,resolution=512,alpha_cutoff=.5)
+        .mask("void",rect=clear_tile,alpha=0)
+        .mask("joint",path=slot,width=1.73mm,color="#292930",alpha=1)
+        .mask("contact",path=slot,width=1.66mm,color="#DCDBDF",height=.022mm)
+        .mask("bore",path=[[.35,.5],[.65,.5]],width=.76mm,height=-.04mm,color="#08080B",roughness=.54,metallic=.12)
+    mic_L = print_on(L,[0,1.28mm,2.68mm],[0,-.88,1],tab,reach=2mm).material(port)
+    mic_R = print_on(R,[0,1.28mm,-2.68mm],[0,-.88,-1],tab,reach=2mm).material(port)
+    charge_L = print_on(L,[0,1.28mm,-2.68mm],[0,-.88,-1],tab,reach=2mm).material(pad)
+    charge_R = print_on(R,[0,1.28mm,2.68mm],[0,-.88,1],tab,reach=2mm).material(pad)
+
+    sieve = material("#79797C",.37,.64,size=[5.22mm,5.22mm],resolution=1024)
+        .mask("screen",rect=[[.135,.135],[.865,.865]],repeat=[27,27],color="#131316",height=-.039mm,metallic=0,roughness=.68)
+
+    # Rolled edge and foam-filled skirt, radius and axial station in mm.
+    cuff = spline2([[2.55,-3.3],[2.43,-2],[2.4,0],[2.42,1.3],[2.52,2.1],
+                    [2.91,2.77],[3.58,3.03],[4.4,2.96],[5.16,2.45],[5.86,1.51],
+                    [6.31,.26],[6.46,-1.03],[6.39,-2.36],[6.16,-3.15],[5.94,-3.28],
+                    [5.66,-3.11],[5.39,-2.08],[4.74,-1.52],[3.93,-1.52],[3.44,-1.87],
+                    [3.33,-2.77],[3.14,-3.36],[2.83,-3.52]],steps=2,closed=true)
+    fn turn(u,v):
+        p = cuff[round(v*len(cuff))-floor(v)*len(cuff)]
+        return [p[0]*cos(360*u)*1mm,p[1]*1mm,p[0]*sin(360*u)*.94mm]
+    component eartip():
+        cushion = sheet(grid_sample(turn,52,len(cuff)),wrap="uv").material(silicone)
+        ferrule = ring(2.26mm,2.52mm,.19mm,.05mm).sampling(error_px=.3,px_per_m=15000).material(nickel).offset(y=1.02mm)
+        driver = cylinder(2.61mm,2.9mm,.08mm).material(sieve).uv("top").offset(y=-1.82mm)
+        adapter = cylinder(3.66mm,5mm,.42mm).material(enamel).offset(y=-6.7mm)
+    component outside():
+        tip = eartip().rotate(x=-118,z=31).offset(-tip_x,tip_y,-tip_depth)
+    left = outside().offset(-spacing,lift,seat_z).rotate(y=-180-yaw)
+    component inside():
+        tip = eartip().rotate(x=118,z=31).offset(-tip_x,tip_y,tip_depth)
+    right = inside().offset(spacing,lift,seat_z).rotate(y=yaw)
+
+    topology(L,components=1,genus=0)
+    topology(R,components=1,genus=0)
+    topology(left_tip_cushion,components=1,genus=1)
+    topology(right_tip_cushion,components=1,genus=1)
+    review(contact=[[left_tip_ferrule,left_tip_driver],[right_tip_ferrule,right_tip_driver],[L,left_tip_adapter],[R,right_tip_adapter],[left_tip_cushion,left_tip_adapter],[right_tip_cushion,right_tip_adapter],[left_tip_cushion,left_tip_driver],[right_tip_cushion,right_tip_driver]],separate=[[L,R],[left_tip_cushion,right_tip_cushion]],no_self_intersections=[L,R,left_tip_cushion,right_tip_cushion])
+
+    # The closed envelope is 62.2 x 47.2 x 21.8 mm. Coordinates below are mm.
+    split = 32.2
+    opening = -102deg
+    # Machine the openings into flat faces. The connector and shell share the same
+    # outline so the wall does not intrude into the socket, even at the corners.
+    poly = material("#EEF0F6",.145,ior=1.53)
+    lining = material("#DBDFE7",.225)
+    opening_usb = rounded_rect(9.64mm,3.72mm,1.83mm,steps=20)
+    grille_bore = [1.44mm,1.44mm]
+    mouth = [26.9mm,17.4mm,8.7mm]
+    bank = 14.75mm
+    seat = split*1mm
+    # Roll from the flat connector land into the taller side walls. Each
+    # station gives height, half width, half depth and plan radius in mm.
+    fn section(a):
+        s = sin(a)
+        return [15.45*(1-cos(a)),20.2+10.9*s,2.4+8.5*s,.9+7.74*s]
+    fn point3(p,h) = [p[0],h*1mm,p[1]]
+    fn course(row):
+        path = rounded_rect(row[1]*2mm,row[2]*2mm,row[3]*1mm,steps=10)
+        return map(point3,cat(path,[path[0]]),[row[0]])
+    roll = map(section,[0,3,7,12,17,22,27,32,37,42,47,52,57,62,67,72,77,82,87,90])
+    inner_roll = [[15.45,30.5,10.3,8.04],[11,29.8,9.6,7.4],[7,28,8,6],[3.1,25.9,6.1,4.2],
+              [.81,22.9,3.8,2.35],[.62,20.2,2.4,.9],roll[0]]
+    skirt = sheet(map(course,cat(roll,inner_roll)),wrap="uv",crease=37).material(poly)
+    panel = box(40.4mm,6mm,4.8mm).fillet(plan=.9mm,bottom=0,top=0)
+        .pocket("usb",opening_usb,5.8mm,face="bottom",bevel=.13mm)
+        .pocket("mic",grille_bore,3.1mm,at=[-13.74mm,0],face="bottom",bevel=.08mm)
+        .pocket("sound1",grille_bore,3.1mm,at=[13.74mm,0],face="bottom",bevel=.08mm)
+        .pocket("sound2",grille_bore,3.1mm,at=[15.96mm,0],face="bottom",bevel=.08mm)
+        .pocket("sound3",grille_bore,3.1mm,at=[18.18mm,0],face="bottom",bevel=.08mm)
+        .material(poly)
+    base = box(62.2mm,seat-15.45mm,21.8mm).fillet(plan=8.64mm,bottom=0,top=.35mm)
+        .offset(y=15.45mm)
+        .pocket("loop",[8.08mm,4.16mm,2.08mm],2.5mm,at=[.705mm,0],face="right",bevel=.07mm)
+        .cut("left",mouth,at=[-bank,0],bevel=.18mm)
+        .cut("right",mouth,at=[bank,0],bevel=.18mm)
+        .pocket("lift",[26mm,1.06mm,.53mm],.33mm,at=[0,-7.265mm],face="front",bevel=.16mm)
+        .material(poly)
+    hinge_y = seat+10.14mm*sin(-opening)
+    hinge_z = 10.14mm*(cos(opening)-1)
+    cover = box(62.2mm,14.86mm,21.8mm).fillet(plan=10.25mm,bottom=.35mm,top=9.2mm)
+        .pocket("left",mouth,8.1mm,at=[-bank,0],face="bottom",bevel=.18mm)
+        .pocket("right",mouth,8.1mm,at=[bank,0],face="bottom",bevel=.18mm)
+        .offset(0,hinge_y+.14mm*cos(opening),hinge_z+.14mm*sin(opening)).rotate(x=opening).material(poly)
+
+    # Reuse the mouth contour, transitioning from a capsule to a round stem well.
+    # Each row holds depth, radius, residual straight section and outward shift (mm).
+    cradle = [[.24,8.76,4.75,0],[.6,8.65,4.75,0],[1.6,8.47,4.75,0],[2.65,8.12,4.75,0],
+              [3.7,7.58,4.75,0],[4.62,6.83,4.75,0],[5.4,5.97,4.75,0],[6.04,4.83,4.73,.14],
+              [6.45,4.14,4.32,.93],[6.74,3.92,2.86,3.05],[7.28,3.86,1.27,5.4],
+              [8.14,3.82,.38,6.4],[9.2,3.8,0,6.9],[10.5,3.8,0,6.9],[23.58,3.8,0,6.9]]
+    cavity = [[.24,8.76,4.75,0],[.65,8.64,4.75,0],[1.9,8.35,4.75,0],[3.2,7.81,4.75,0],
+              [4.4,6.98,4.75,0],[5.51,5.76,4.75,0],[6.33,4.37,4.75,0],[6.91,2.72,4.75,0],
+              [7.2,1.4,4.6,0],[7.34,.66,3.3,0],[7.39,0,0,0]]
+    fn bowl(u,v,profile,side):
+        row = profile[round(v*(len(profile)-1))]
+        theta = 360*u
+        c = cos(theta)
+        t = row[2]/4.75
+        # Three stations on each straight and ten around each quarter arc.
+        q = floor(4*u)
+        arc = clamp(13*(4*u-q)-3*(q-2*floor(q/2)),0,10)
+        angle = mix(theta,90*q+9*arc,t)
+        run = clamp(c/sin(360*3/52),-1,1)
+        return [side*(row[3]+row[2]*run+row[1]*cos(angle))*1mm,-row[0]*1mm,row[1]*sin(angle)*1mm]
+    component pockets():
+        for side in [-1,1]:
+            bowl_shell = sheet(grid_sample(bowl,52,len(cavity)-1,cavity,side),.31mm,wrap="u").offset(side*bank,0,0).material(lining)
+    caps = pockets().rotate(x=opening+180).offset(0,hinge_y+.14mm*cos(opening),hinge_z+.14mm*sin(opening))
+    for side in [-1,1]:
+        well = sheet(grid_sample(bowl,52,len(cradle)-1,cradle,side),.31mm,wrap="u").offset(side*bank,seat,0).material(lining)
+
+    # Steel hinge with a captive centre section and twin leaves.
+    alloy = material("#BCBDC3",.32,.82)
+    joint = material("#464549",.48,.67)
+    axle = cylinder(.85mm,26.8mm,.06mm,sides=24).material(joint).rotate(z=-90).offset(-13.4mm,32.24mm,-10.04mm)
+    barrel = cylinder(1.055mm,15.7mm,.091mm,sides=28).material(alloy).rotate(z=-90).offset(-7.85mm,32.24mm,-10.04mm)
+    for x in [-13.48mm,7.99mm]:
+        ear = cylinder(1.067mm,5.49mm,.104mm,sides=28).material(alloy).rotate(z=-90).offset(x,32.24mm,-10.04mm)
+    leaf = plate([27.34mm,3.98mm,1.05mm],1.28mm,bevel=.13mm,plane="xy").offset(0,30.6mm,-10.981mm).material(alloy)
+    lip = plate([27.44mm,3.05mm,.91mm],1.03mm,bevel=.133mm,plane="xy")
+        .rotate(x=-12deg).offset(0,33.79mm,-11.32mm).material(alloy)
+
+    # Recessed port and dielectric tongue, acoustic and microphone ports on the underside.
+    socket = plate(opening_usb,2.42mm,cuts=[[[0,0],rounded_rect(8.93mm,3.16mm,1.55mm,steps=20),0,.052mm]],bevel=.053mm)
+        .offset(y=.042mm).material(alloy).fit_in(panel,"usb")
+    liner = plate(rounded_rect(9.19mm,3.45mm,1.69mm,steps=20),4.65mm,cuts=[[[0,0],rounded_rect(8.51mm,2.77mm,1.35mm,steps=20),0,.058mm]],bevel=.045mm)
+        .offset(y=.15mm).material(gap)
+    socket_back = plate([9.57mm,3.55mm,1.74mm],1.18mm,bevel=.08mm).offset(y=4.7mm).material(shadow)
+    tongue = box(6.51mm,4.42mm,.69mm,.16mm).offset(y=.49mm).material(nickel)
+    for dx in [-13.74mm,13.74mm,15.96mm,18.18mm]:
+        screen = cylinder(.782mm,2.91mm,.06mm,sides=24).material(ink).offset(dx,.38mm,0)
+    # Right-hand lanyard eye with two ports and a bridge.
+    backplate = plate([7.92mm,4.06mm,2mm],2.12mm,bevel=.13mm,plane="yz")
+        .offset(28.11mm,23.12mm,0).material(joint)
+    eye = plate([7.93mm,4mm,1.99mm],1.55mm,plane="yz",bevel=.13mm,cuts=[
+        [[-1.86mm,0],[2.98mm,2.98mm],0,.17mm],[[1.86mm,0],[2.98mm,2.98mm],0,.17mm]])
+        .offset(29.6mm,23.12mm,0).material(alloy)
+    for dx in [-21.65mm,21.65mm]:
+        floor_pad = cylinder(4mm,.76mm,.1mm,sides=20).offset(dx,8mm,0).material(lining)
+        spring = cylinder(2.62mm,1.5mm,.41mm,sides=24).offset(dx,8.66mm,0).material(alloy)
+    lamp = material("#42F9A2",.38,emissive="#0AFF69")
+    led = ellipsoid([.61mm,.61mm,.103mm]).sampling(error_px=.2,px_per_m=30000).offset(0,25.58mm,10.858mm).material(lamp)
+    topology(base,components=1,genus=2)
+    topology(skirt,components=1,genus=1)
+    topology(panel,components=1,genus=0)
+    topology(cover,components=1,genus=0)
+
+    review(contact=[[base,well_0],[base,well_1],[cover,caps_bowl_shell_0],[cover,caps_bowl_shell_1],
+                    [well_0,floor_pad_0],[well_1,floor_pad_1],[floor_pad_0,spring_0],[floor_pad_1,spring_1]])
+    review(contact=[[base,led],[base,leaf],[cover,lip],[lip,barrel],[barrel,axle],
+                    [panel,socket],[panel,skirt],[base,skirt],[socket_back,tongue],[base,backplate],[backplate,eye]],
+           separate=[[base,L],[base,R],[cover,L],[cover,R]],
+           no_self_intersections=[base,cover,panel,skirt,well_0,well_1,caps_bowl_shell_0,caps_bowl_shell_1])
+
+    studio display(ambient=.04,ground=[.064,.079,.124],floor_y=-.02mm,roughness=.59)
+        .light([-.9,1.45,.81],[1.37,1.52],97,[1,.985,.975],-24)
+        .light([1.13,.14,.6],[.26,1.98],17,[.87,.93,1],1)
+        .light([.22,.92,-.94],[1.65,.43],53)
+        .light([-.82,.48,-.65],[.18,.79],8)
+    shot underside([17mm,-107mm,55mm],[0,9mm,0],lens=53,width=1800,height=1200,studio=display,ground=false)
+        .light([-.19,-1.2,.3],[.69,1.2],16)
+    shot studio([78mm,106mm,208mm],[0,37mm,0],lens=91,width=2100,height=2400,studio=display)
+    studio silk(ambient=.012,ground=false)
+        .light([-1.12,1.44,.68],[1.36,1.86],126,[1,.99,1],-24)
+        .light([1.13,.15,.61],[.38,1.92],27,[.9,.95,1],3)
+        .light([.07,1.23,-.83],[1.75,.72],92)
+        .light([-.19,-.18,1.32],[1.26,.75],6)
+        .light([-1.0,.07,-.75],[.19,1.9],13)
+        .light([.08,-1.19,.12],[1.35,.17],3.7,[1,.985,.99],-2)
+    shot front([0,44mm,390mm],[0,38mm,0],lens=165,width=1850,height=2100,studio=silk)
+    shot dock([46mm,128mm,68mm],[0,27mm,-5mm],lens=43,width=1800,height=1800,studio=silk)
+    shot kit([94mm,109mm,214mm],[0,37mm,0],lens=96,width=2100,height=2400,studio=silk)
+    shot pair([0,60mm,294mm],[0,60mm,0],lens=150,width=2000,height=1300,studio=silk)
+    shot profile([900mm,54mm,-4.4mm],[16mm,60mm,4.7mm],lens=1088,width=1600,height=2000,studio=silk)
+    shot side([127mm,111mm,89mm],[7mm,42mm,2mm],lens=60,width=1650,height=2100,studio=display)
+    shot reverse([5mm,69mm,-201mm],[0,60mm,0],lens=98,width=1900,height=1250,studio=silk)
+    shot connector([1mm,-40mm,8mm],[0,0,0],up=[0,0,1],lens=122,width=1720,height=800,studio=display,ground=false)
+        .light([-.19,-1.2,.3],[.69,1.2],16)

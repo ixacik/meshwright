@@ -1,0 +1,15 @@
+{
+  "zones": [
+    {"name":"Standby display","view":{"position":[0.009,0.2,-0.083],"target":[0.009,0.02,-0.083],"up":[0,0,-1],"projection":"orthographic","span":0.058,"width":127},"allow":["slider_glass"]},
+    {"name":"Number row accessible","view":{"position":[-0.05254,0.2,-0.02764],"target":[-0.05254,0.02,-0.02764],"up":[0,0,-1],"projection":"orthographic","span":0.008,"width":65},"allow":["esc"]},
+    {"name":"Receiver instrument","view":{"position":[-0.082,0.2,-0.03],"target":[-0.082,0.02,-0.03],"up":[0,0,-1],"projection":"orthographic","span":0.015,"width":81},"allow":["rx_scale","rx_pin","rx_center","rx_needle"]},
+    {"name":"Tuning encoder","view":{"position":[0.021,0.011,0.2],"target":[0.021,0.011,0],"projection":"orthographic","span":0.007,"width":65},"allow":["tune_inset","tune_marker","tune_rivet*"]}
+  ],
+  "contact":[["slider_shoe_0","runner_0"],["slider_shoe_1","runner_1"],["slide","slider_joint"],["slider_joint","slider_frame"],["tub","seam"],["seam","deck"],["antenna_collar","aerial_foot"]],
+  "clearance_groups":[
+    {"name":"Fin banks","parts":["blade_*"],"against":["end_*","handle_*","deck","seam","tub"]},
+    {"name":"Keyboard clearance","parts":["slide","slider_cover","slider_shoe*","slider_stud_back*","slider_relief*"],"against":["letter_*_cap","esc","modifier*","accent*","space","finder*"]},
+    {"name":"Radio clearance","parts":["slide","slider_frame","slider_shield*"],"against":["rx_*","battery_*","antenna_*","led_*"]},
+    {"name":"Rotary clearance","parts":["volume_*","tune_*"],"against":["line_a_*","line_b_*","fin_*"]}
+  ]
+}

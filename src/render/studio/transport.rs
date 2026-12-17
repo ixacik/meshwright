@@ -32,7 +32,7 @@ impl Path {
 
 // Snell's law, with n facing the incident medium. Return the refracted
 // direction and the unpolarised Fresnel transmission power at this interface.
-pub(super) fn refract(dir: Vec3, n: Vec3, ratio: f32) -> Option<(Vec3, f32)> {
+pub(crate) fn refract(dir: Vec3, n: Vec3, ratio: f32) -> Option<(Vec3, f32)> {
     let ci = (-dir.dot(n)).clamp(0., 1.);
     let ct2 = 1. - ratio * ratio * (1. - ci * ci);
     if ct2 <= 0. {

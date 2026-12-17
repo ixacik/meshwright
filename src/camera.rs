@@ -268,7 +268,8 @@ fn solve(mut eq: Equation, damping: f64) -> Option<([f64; 7], f64)> {
 
 impl View {
     /// Project to uncropped pixels using the same pose as landmark fitting.
-    pub(crate) fn project(&self, point: Vec3) -> Result<DVec2> {
+    /// Full-frame pixel coordinates in this fixed camera.
+    pub fn project(&self, point: Vec3) -> Result<DVec2> {
         Pose::new(self)
             .project(point.as_dvec3())
             .map(|(_, p)| p + self.width as f64 * 0.5)

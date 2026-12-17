@@ -1,5 +1,5 @@
-import { referenceTools } from './reference.mjs';
-import { Camera, renderer, sectionPlane, WheelZoom } from './gpu.js';
+import { cyclesView, referenceTools } from './reference.mjs';
+import { Camera, changeList, renderer, sectionPlane, WheelZoom } from './gpu.js';
 
 const $ = (selector) => document.querySelector(selector);
 const canvas = $('canvas'),
@@ -22,7 +22,7 @@ const presets = [
 ];
 const tabs = [];
 let form, showEvidence, formsAvailable, sweeping=false;
-let inspection,
+let rankLeads, compareReviews, showLeads, trial, inspection,
   inspectionAvailable,
   reference,
   gpu,
@@ -61,6 +61,7 @@ function settings() {
     ao: Number($('#ao').value),
     angle: (Number($('#rotation').value) * Math.PI) / 180,
     exposure: Number($('#exposure').value),
+    strands: $('#strandPreview').checked,
     clip: Number($('#cut').value),
     ...form?.settings(Number($('#cut').value)),
     time: motion ? (performance.now() - motionStart) / 1000 : 0,
@@ -76,6 +77,7 @@ function paint() {
   if (sweeping) opts.angle += performance.now() / 1750;
   try {
     gpu.draw(tab.cam, mode, tab.isolated, tab.selected, null, opts);
+    if (!sample) trial?.checkCamera();
     if (!sample) inspection?.draw(motion);
     if (!sample) form?.draw(mode,opts,motion);
     if (tab.load) {
@@ -106,7 +108,7 @@ function paint() {
             (tab.model.bakes ?? 0) +
             ' bakes reused · ' +
             tab.model.changed +
-            ' blocks sent';
+            ' blocks sent · ' + tab.model.geometryUploadBytes.toLocaleString() + ' geometry bytes uploaded';
         $('#info').textContent = stats.title + '\n' + timing;
       });
     }
@@ -172,6 +174,40 @@ function setMotion(value) {
   $('#spin').textContent = motion ? 'Stop motion' : 'Play motion';
   redraw();
 }
+// Only deliberate clicks change the camera. Diff against the last model this
+// tab actually displayed, including on recovery after one or more failed saves.
+function listEdits(edits) {
+  $('#editPanel').hidden = !edits.length;
+  const list = $('#editList');
+  list.replaceChildren();
+  $('#editSummary').textContent = 'Last edit · ' + edits.length +
+    (edits.length === 1 ? ' part' : ' parts');
+  let at = 0;
+  function page() {
+    for (const edit of edits.slice(at, at + 32)) {
+      const row = document.createElement('button');
+      row.textContent = edit.name;
+      row.disabled = !!edit.removed;
+      row.title = [edit.removed ? 'Removed' : 'Frame in assembly', edit.source].filter(Boolean).join(' · ');
+      const reason = document.createElement('small');
+      reason.textContent = edit.kinds.join(' · ');
+      row.append(reason);
+      row.onclick = () => {
+        setMotion(false);
+        clear();
+        inspection?.selectSurface(null);
+        tab.selected = edit.name;
+        tab.cam.fit(tab.model, selected());
+        refresh();
+      };
+      list.append(row);
+      at++;
+    }
+    $('#moreEdits').hidden = at >= edits.length;
+  }
+  $('#moreEdits').onclick = page;
+  page();
+}
 function listParts() {
   const q = $('#find').value.trim().toLowerCase();
   const list = $('#parts');
@@ -208,8 +244,7 @@ function framing() {
   gate.style.height = crop ? 'min(100%, ' + (100 * h) / w + 'cqw)' : '';
   reference.draw();
 }
-function loadView(view, part = null) {
-  const cam = Camera.fromView(view);
+function loadView(view, part = null, cam = Camera.fromView(view)) {
   if (tab.isolated) clear();
   tab.cam = cam;
   tab.angle = 6;
@@ -221,6 +256,18 @@ function loadView(view, part = null) {
   $('#rotation').value = 0;
   if (last) showState();
   refresh();
+}
+function authoredViews(model) {
+  angles.querySelector('optgroup')?.remove();
+  const shots = Object.keys(model?.shots || {});
+  if (shots.length) {
+    const group = document.createElement('optgroup');
+    group.label = 'Authored shots';
+    for (const name of shots) group.append(new Option(name, name));
+    angles.append(group);
+  }
+  $('#shotHint').hidden = !shots.length;
+  $('#strandControl').hidden = !model?.strandCount;
 }
 function snapshot() {
   const { yaw, pitch, pan, target, width, height, zoom, perspective } = tab.cam;
@@ -292,7 +339,7 @@ function restore(v) {
     v.key.every(Number.isFinite)
   ) {
     const [n, x, y, w, h] = v.frame;
-    if (n >= 64 && n <= 1536 && x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= n && y + h <= n)
+    if (n >= 64 && n <= 16384 && x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= n && y + h <= n)
       Object.assign(tab.cam, { frame: v.frame, distance: v.distance, roll: v.roll, key: v.key });
   }
   tab.angle = presets[v.angle] ? v.angle : 6;
@@ -350,6 +397,7 @@ function savePins() {
 function checks() {
   const model = tab.model;
   $('#issues').replaceChildren();
+  $('#reviewDelta').hidden = $('#reviewMissing').hidden = true;
   $('#coverage').textContent = '';
   $('#evidence').replaceChildren();
   form?.refresh();
@@ -385,17 +433,32 @@ function checks() {
     $('#issues').append(b);
   }
 }
+// Combine bursts of saves and serialize expensive checks. A stale response
+// must never replace a newer build's status, even on a different LOD.
+let auditTimer, auditing = false, queuedAudit;
+function scheduleReview() {
+  clearTimeout(auditTimer);
+  queuedAudit = null;
+  if (!tab?.autoReview || !tab.source || !tab.revision) return;
+  auditTimer = setTimeout(audit, 450);
+}
 async function audit() {
+  clearTimeout(auditTimer);
+  if (auditing) { queuedAudit = tab; return; }
+  const owner = tab, lod = owner.lod;
+  const current = () => owner === tab && rev === tab.revision && lod === tab.lod && !pending
+    && last?.state === 'live' && last.revision === rev;
   const rev = tab.revision;
   if (!rev) return;
+  auditing = true;
   const button = $('#audit');
   button.disabled = true;
   button.textContent = 'Reviewing…';
   try {
-    const res = await fetch('review?' + new URLSearchParams({ tab: index, lod: tab.lod, revision: rev }));
+    const res = await fetchLive('review?' + new URLSearchParams({ tab: index, lod: tab.lod, revision: rev }));
     if (!res.ok) throw Error('Review unavailable for this revision');
     const report = await res.json();
-    if (tab.revision !== rev) return;
+    if (!current()) return;
     if (report.error) throw Error(report.error);
     checks();
     $('#checks').textContent += '\n' + report.failures + ' failures · '+ (report.unchecked??0)+' unchecked';
@@ -432,10 +495,38 @@ async function audit() {
         distance;
     }
     for (const note of report.warnings || []) $('#checks').textContent += '\n' + note;
-    for (const issue of report.issues || []) {
+    const scan = report.physical;
+    if (scan) {
+      $('#checks').textContent += '\n' + scan.groups + ' physical leads' +
+        (scan.scan_truncated ? ' · partial scan' : '') +
+        (scan.omitted_groups ? ' · ' + scan.omitted_groups + ' omitted' : '');
+    }
+    const leads = rankLeads?.(scan, tab.edits) || [];
+    const failed = (report.fit_examples || []).filter(f => f.ok === false).map(f => ({
+      ...f, state:'failed', kind:f.kind || 'fit', measurement:f,
+      related:f.host ? [{part:f.host}] : [],
+    }));
+    const history = compareReviews?.(tab.reviews[lod], rev, report, failed, leads);
+    if (history) {
+      tab.reviews[lod] = history;
+      $('#reviewDelta').hidden = false;
+      $('#reviewDelta').textContent = 'Finding groups · ' + history.summary;
+      $('#reviewMissing').hidden = !history.missing.length;
+      $('#reviewMissing p').textContent = history.missing.map(
+        ({state, label}) => state + ' · ' + label,
+      ).join('\n');
+    }
+    function issueButton(issue, scope) {
       const b = document.createElement('button');
-      b.textContent = [issue.state, issue.zone, issue.kind.replaceAll('_', ' '), issue.part,
-        ...issue.related?.map(r => r.part) || [], issue.repair].filter(Boolean).join(' · ');
+      b.textContent = [history?.status(scope, issue), issue.touchesEdit && 'Last edit', issue.state, issue.zone, issue.kind.replaceAll('_', ' '), issue.part,
+        ...issue.related?.map(r => r.part) || [],
+        issue.kind === 'contract' && issue.measurement && [
+          issue.measurement.name, issue.measurement.measure,
+          Number(issue.measurement.value).toFixed(3) + ' ' + issue.measurement.unit,
+          issue.measurement.relation.replaceAll('_',' ') + ' ' + issue.measurement.target,
+        ].join(' · '),
+        Number.isFinite(issue.fraction_supported) && Math.round(100 * issue.fraction_supported) + '% supported',
+        issue.repair].filter(Boolean).join(' · ');
       b.onclick = () => {
         setMotion(false);
         $('#pass').value = '1';
@@ -464,13 +555,21 @@ async function audit() {
         }
         inspection?.openIssue(issue);
       };
-      $('#issues').append(b);
+      return b;
     }
+    failed.forEach(item => $('#issues').append(issueButton(item, 'fit')));
+    (report.issues || []).forEach(item => $('#issues').append(issueButton(item, 'issue')));
+    showLeads?.({leads, model:tab.model, lod, tabIndex:index, current,
+      buttonFor:item=>issueButton(item,'lead')});
   } catch (e) {
-    if (tab.revision === rev) $('#checks').textContent = e.message;
+    if (current()) $('#checks').textContent = e.message;
   } finally {
     button.disabled = false;
     button.textContent = 'Review exterior';
+    auditing = false;
+    const next = queuedAudit;
+    queuedAudit = null;
+    if (next === tab) scheduleReview();
   }
 }
 // Only load a bundled panorama the first time its preset is selected.
@@ -518,6 +617,7 @@ async function tools() {
   };
   $('#fit').onclick = fit;
   $('#camera').onclick = () => $('#cameraFile').click();
+  $('#strandPreview').onchange = redraw;
   $('#cameraFile').onchange = async (e) => {
     const file = e.target.files[0],
       owner = tab;
@@ -535,6 +635,10 @@ async function tools() {
     activate(index, true);
   };
   $('#audit').onclick = audit;
+  $('#reviewOnSave').onchange = (e) => {
+    tab.autoReview = e.target.checked;
+    scheduleReview();
+  };
   $('#pass').onchange = () => changeMode(1);
   $('#cut').oninput = $('#rotation').oninput = redraw;
   $('#environment').onchange = $('#keyPower').oninput = $('#softness').oninput =
@@ -582,7 +686,11 @@ async function tools() {
     $('#sweepLight').onclick=()=>{if(sweeping) sweep(false); else {pass(16);sweep(true);}};
   }
   if (inspectionAvailable) {
-    const { inspectionTools } = await import('./inspection.mjs');
+    const tools = await import('./inspection.mjs');
+    const { inspectionTools } = tools;
+    rankLeads = tools.rankLeads;
+    compareReviews = tools.compareReviews;
+    showLeads = tools.showLeads;
     inspection = inspectionTools({
       owner: () => tab, canvas, selected, redraw, snapshot, restore, reveal: revealInspection,
       curvature: () => {
@@ -615,6 +723,16 @@ async function tools() {
       prompt('Copy view link', url);
     }
   };
+  $('#cyclesView').onclick = () => {
+    if (!tab.model) return;
+    try {
+      const shot = cyclesView(tab.cam, tab.model, canvas.width, canvas.height, Number($('#exposure').value));
+      const a = document.createElement('a');
+      a.download = tab.name + '.cycles.json';
+      a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(shot, null, 2));
+      a.click();
+    } catch (e) { error(e); }
+  };
   $('#save').onclick = () => {
     if (!tab.model) return;
     const a = document.createElement('a');
@@ -626,8 +744,18 @@ async function tools() {
 function selected() {
   return tab.model?.parts.find((p) => p.name === tab.selected);
 }
+function refreshTrial() {
+  if (!trial) return;
+  const live = online && !pending && last?.state === 'live' && last.revision === tab.revision;
+  const mark = inspection?.mark();
+  const point = mark?.revision === tab.revision && mark?.name === tab.selected ? mark?.point : undefined;
+  trial.refresh(live && tab.source && selected()
+    ? {tab:index, lod:tab.lod, revision:tab.revision, part:tab.selected, parts:tab.model.parts, point}
+    : null);
+}
 function refresh() {
   framing();
+  refreshTrial();
   const part = selected();
   detail.hidden = !part;
   if (part) {
@@ -680,6 +808,7 @@ function angle(i) {
 }
 
 function showState() {
+  refreshTrial();
   const hasModel = !!tab.model;
   if (!online) return message('Reconnecting', 'waiting', hasModel ? '' : 'Waiting for the local server…');
   if (last.state === 'error')
@@ -702,6 +831,23 @@ function showState() {
   status.title = 'Compiled and indexed in ' + last.ms + ' ms';
 }
 
+// A busy HTTP/1 connection pool can queue fetch behind long-lived event
+// streams. Yield our slot once and queue the replacement behind the request.
+// Never interrupt another model's subscription after switching tabs.
+async function fetchLive(url, options) {
+  const owner = events;
+  const release = setTimeout(() => {
+    if (!owner || owner !== events || options?.signal?.aborted) return;
+    disconnect();
+    subscribe();
+  }, 1200);
+  try {
+    return await fetch(url, options);
+  } finally {
+    clearTimeout(release);
+  }
+}
+
 async function update(revision) {
   request?.abort();
   const controller = (request = new AbortController());
@@ -709,7 +855,7 @@ async function update(revision) {
   showState();
   const query = new URLSearchParams({ tab: index, lod: tab.lod, revision, base: tab.revision || '' });
   try {
-    const res = await fetch('data?' + query, { signal: controller.signal });
+    const res = await fetchLive('data?' + query, { signal: controller.signal });
     if (res.status === 409) return; // A newer build is on the event stream.
     if (!res.ok) throw Error('Could not load the latest model');
     const data = await res.arrayBuffer();
@@ -718,7 +864,10 @@ async function update(revision) {
     if (!model || controller.signal.aborted) return;
     tab.load = { revision, bytes: data.byteLength, ms: last.ms, saved: last.saved, fresh: !!tab.model };
     inspection?.invalidate();
+    tab.edits = changeList(tab.model, model);
+    listEdits(tab.edits);
     tab.model = model;
+    authoredViews(model);
     fallback = false;
     $('#spin').hidden = !model.animated;
     if (!model.animated) setMotion(false);
@@ -726,6 +875,7 @@ async function update(revision) {
     renderPins();
     tab.revision = revision;
     pending = null;
+    scheduleReview();
     tab.button.textContent = model.name;
     document.title = model.name + ' · Meshwright';
     if (tab.selected && !selected()) clear();
@@ -738,10 +888,12 @@ async function update(revision) {
       model.parts.length.toLocaleString() +
       (model.parts.length === 1 ? ' part · ' : ' parts · ') +
       model.triangles.toLocaleString() +
-      ' triangles';
+      ' triangles' +
+      (model.strandCount ? ' · ' + model.strandCount.toLocaleString() + ' preview guides' : '');
     stats.title = model.size.map((v) => (v * 1000).toFixed(1)).join(' × ') + ' mm';
     refresh();
     showState();
+    if (document.hidden) disconnect();
   } catch (e) {
     if (!controller.signal.aborted) {
       pending = null;
@@ -754,14 +906,16 @@ function activate(i, reload = false) {
   if(sweeping) sweep(false);
   setMotion(false);
   gpu.resetTree();
-  events?.close();
+  disconnect();
   request?.abort();
+  trial?.refresh(null);
   if (tab) {
     tab.button.setAttribute('aria-pressed', 'false');
     if (!reload) tab.model = tab.revision = null;
   }
   index = i;
   tab = tabs[i];
+  authoredViews(tab.model);
   inspection?.invalidate();
   reference.refresh();
   framing();
@@ -770,10 +924,14 @@ function activate(i, reload = false) {
   pending = null;
   $('#lens').selectedIndex = tab.cam.perspective ? 1 : 0;
   $('#lod').selectedIndex = tab.lod;
-  $('#level').hidden = $('#audit').hidden = !tab.source;
+  clearTimeout(auditTimer);
+  queuedAudit = null;
+  $('#reviewOnSave').checked = !!tab.autoReview;
+  $('#autoCheck').hidden = $('#level').hidden = $('#audit').hidden = !tab.source;
   if (!reload) {
     stats.textContent = progress.textContent = $('#selection').textContent = $('#info').textContent = '';
     $('#spin').hidden = true;
+    listEdits([]);
     listParts();
     inspection?.refresh();
     checks();
@@ -783,7 +941,25 @@ function activate(i, reload = false) {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     message('Connecting', 'waiting', 'Loading ' + tab.name + '…');
   }
-  const stream = (events = new EventSource('events?tab=' + i + '&lod=' + tab.lod));
+  subscribe();
+}
+
+function disconnect() {
+  events?.close();
+  events = null;
+}
+
+function subscribe() {
+  if (events || !tab) return;
+  const stream = (events = new EventSource('events?tab=' + index + '&lod=' + tab.lod));
+  stream.addEventListener('yield', () => {
+    if (events !== stream) return;
+    disconnect();
+    const owner = tab;
+    setTimeout(() => {
+      if (tab === owner && (!document.hidden || !tab.model || pending)) subscribe();
+    }, 1000);
+  });
   stream.onmessage = (e) => {
     if (stream !== events) return;
     online = true;
@@ -799,6 +975,13 @@ function activate(i, reload = false) {
     }
   };
 }
+
+// Preserve the camera and GPU resources. Rejoining replays the latest revision.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (tab?.model && !pending) disconnect();
+  } else subscribe();
+});
 
 function controls() {
   const points = new Map();
@@ -933,7 +1116,15 @@ function controls() {
   canvas.addEventListener('gestureend', endGesture);
   window.addEventListener('blur', endGesture);
   modes.forEach((b, i) => (b.onclick = () => changeMode(i)));
-  angles.onchange = () => angle(angles.selectedIndex);
+  angles.onchange = () => {
+    if (angles.selectedIndex < presets.length) return angle(angles.selectedIndex);
+    try {
+      const shot = tab.model.shots[angles.value];
+      loadView(shot, null, Camera.fromShot(shot));
+    } catch (e) {
+      error(e);
+    }
+  };
   $('#reset').onclick = () => {
     clear();
     angle(0);
@@ -947,6 +1138,8 @@ function controls() {
       p.name,
       p.mat.name,
       p.source,
+      trial && !$('#trialPanel').hidden && !$('#trialFinish').hidden &&
+        [$('#trialFinishInfo').textContent, $('#trialMaterial').textContent].join(' · '),
       'revision ' + tab.revision,
       inspection?.issue() && JSON.stringify(inspection.issue()),
       inspection?.mark() && JSON.stringify(inspection.mark().zone),
@@ -975,7 +1168,8 @@ function controls() {
         : document.documentElement.requestFullscreen();
   }
   window.onkeydown = (e) => {
-    if (e.metaKey || e.altKey || e.ctrlKey || e.target.matches('input,select,textarea')) return;
+    if (e.key === 'Escape' && trial?.stopDrag()) return;
+    if (e.metaKey || e.altKey || e.ctrlKey || e.target.matches('input,select,textarea') || e.target.closest('dialog')) return;
     switch (e.key.toLowerCase()) {
       case '+':
       case '=':
@@ -1039,12 +1233,35 @@ async function start() {
       angle: 0,
       lod: 0,
       source: sources[i] === '1',
+      reviews: [],
       pins,
       latency: [],
     });
   });
   formsAvailable=response.headers.get('X-Meshwright-Form')==='1';
   inspectionAvailable = response.headers.get('X-Meshwright-Inspection') === '1';
+  if (response.headers.get('X-Meshwright-Trial') === '1') {
+    const { trialTools } = await import('./trial.mjs');
+    trial = trialTools(() => {
+      if (motion || !selected()) return null;
+      const matrix = tab.cam.projection(tab.model, canvas.width / canvas.height);
+      return {matrix, center:selected().center, width:canvas.clientWidth, height:canvas.clientHeight};
+    }, fetchLive);
+    window.addEventListener('blur', () => trial.stopDrag());
+    for (const button of document.querySelectorAll('[data-finish]')) {
+      button.onclick = () => {
+        setMotion(false);
+        const pass = button.dataset.finish;
+        if (pass !== '0') $('#pass').value = pass;
+        changeMode(pass === '0' ? 0 : 1);
+      };
+    }
+    $('#openTrial').onclick = () => {
+      toggle(true);
+      $('#trialPanel').scrollIntoView({block:'start'});
+      if (!$('#trialDiscover').hidden) $('#trialDiscover').click();
+    };
+  }
   await tools();
   controls();
   let view;

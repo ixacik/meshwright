@@ -1,6 +1,6 @@
 # Export and compression
 
-Build a `.mesh` or JSON source with `./mw build FILE`. Review the generated `model.glb`, `lod1.glb` and `lod2.glb` in the Meshwright viewer. These portable files contain embedded PNGs. The same source and asset schema work with every option below.
+Build a `.mesh` or JSON source with `./mw build FILE`. Review the full-detail `model.glb` in the Meshwright viewer. Add `--all-lods` only when the target needs `lod1.glb` and `lod2.glb`. The `lods` array in report.json lists the additional levels built in this run. Existing files from earlier runs are left in place. These portable files contain embedded PNGs. The same source and asset schema work with every option below.
 
 ## Shared images
 
@@ -20,8 +20,8 @@ Install the native [gltfpack release](https://github.com/zeux/meshoptimizer/rele
 
 - `--meshopt` compresses geometry with `EXT_meshopt_compression`. Use a loader with the corresponding decoder.
 - `--ktx2` transcodes color images to ETC1S and normal and data maps to UASTC in KTX2. Use a loader with a `KHR_texture_basisu` transcoder. The conversion is lossy. Inspect fine text, highlights and cutout edges at the target resolution.
-- `--texture-lod` independently reduces the texture resolution for distant levels in both the ordinary and packed files. It works without gltfpack.
+- `--texture-lod` includes all levels and reduces the texture resolution for distant levels in both the ordinary and packed files. It works without gltfpack.
 
-Either codec flag adds `model.packed.glb`, `lod1.packed.glb` and `lod2.packed.glb`. Keep using the ordinary files in Meshwright. The packed variants are for compatible external loaders. The [gltfpack options](https://github.com/zeux/meshoptimizer/blob/v1.3/gltf/README.md) keep named nodes and materials, extras and vertex attributes. Meshwright disables quantization and animation resampling. The packer can reorder vertex and triangle indices. Use the source model for picking and inspection.
+Either codec flag adds `model.packed.glb` and a packed copy of each requested coarse level. Keep using the ordinary files in Meshwright. The packed variants are for compatible external loaders. The [gltfpack options](https://github.com/zeux/meshoptimizer/blob/v1.3/gltf/README.md) keep named nodes and materials, extras and vertex attributes. Meshwright disables quantization and animation resampling. The packer can reorder vertex and triangle indices. Use the source model for picking and inspection.
 
 Compare `packed[].source_bytes` with `packed[].bytes` in the build output or report. Check `extensions_required` on each file. Small assets can grow due to extension metadata. For an asset without textures a KTX2 request has no images to transcode. When rebuilding an existing directory, only the packed files listed in the latest successful report belong to that build.

@@ -79,7 +79,7 @@ def top(triangles, x):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    run("build", OUT, "--summary")
+    run("build", OUT, "--summary", "--all-lods")
     for view in ("keys", "profile", "badge", "rear"):
         run("render", OUT / f"{view}.png", "--view", HERE / f"{view}.json", "beauty")
     summary = {"limits_deg": {"absolute_roll": ROLL_LIMIT_DEG},

@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { spawn, execFile } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +18,7 @@ const assets = new Map([
   ['gpu.js', 'text/javascript'],
   ['reference.mjs', 'text/javascript'],
   ['form.mjs', 'text/javascript'],
+  ['trial.mjs', 'text/javascript'],
   ['inspection.mjs', 'text/javascript'],
   ['studio_small_03.hdr', 'image/vnd.radiance'],
   ['peppermint_powerplant.hdr', 'image/vnd.radiance'],
@@ -45,10 +46,21 @@ async function register(inputs) {
 }
 
 const streams = new Map();
+// A sixth open HTTP/1 event stream can prevent even the viewer HTML from
+// loading. Rotate the oldest listener and replay its revision on reconnect.
+const listeners = new Set();
+function expireIdle(key, stream) {
+  if (!stream.clients.size && !stream.inFlight)
+    stream.expire = setTimeout(() => {
+      stream.stop();
+      streams.delete(key);
+    }, 5000);
+}
+
 function subscribe(key, tab, res) {
   let stream = streams.get(key);
   if (!stream) {
-    stream = { clients: new Set() };
+    stream = { clients: new Set(), inFlight: 0 };
     streams.set(key, stream);
     stream.stop = watch(tab, (status, model) => {
       stream.model = model;
@@ -61,15 +73,32 @@ function subscribe(key, tab, res) {
   res.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'keep-alive' });
   res.write('retry: 1000\n\n');
   stream.clients.add(res);
+  listeners.add(res);
   if (stream.message) res.write(stream.message);
   res.on('close', () => {
+    listeners.delete(res);
     stream.clients.delete(res);
-    if (!stream.clients.size)
-      stream.expire = setTimeout(() => {
-        stream.stop();
-        streams.delete(key);
-      }, 5000);
+    expireIdle(key, stream);
   });
+  if (listeners.size >= 6) {
+    const oldest = listeners.values().next().value;
+    listeners.delete(oldest);
+    oldest.end('event: yield\ndata: {}\n\n');
+  }
+}
+
+// A browser may yield its event connection while waiting for a long probe.
+// Retain the worker and revision until the response and a short rejoin window.
+async function withRevision(key, work) {
+  const stream = streams.get(key);
+  clearTimeout(stream.expire);
+  stream.inFlight++;
+  try {
+    return await work(stream);
+  } finally {
+    stream.inFlight--;
+    expireIdle(key, stream);
+  }
 }
 
 let lastUse = Date.now();
@@ -87,17 +116,22 @@ export async function serve(req, res) {
     res.end(reason);
   }
   if (
-    req.method !== 'GET' ||
+    !['GET','POST'].includes(req.method) ||
     req.headers.host !== host + ':' + port ||
     (req.headers.origin && req.headers.origin !== origin)
   )
     return fail(403, 'Forbidden');
   const match =
-    /^\/([a-f0-9]{32})\/(|tabs|viewer\.js|gpu\.js|reference\.mjs|form\.mjs|inspection\.mjs|studio_small_03\.hdr|peppermint_powerplant\.hdr|trace\.(?:html|js)|events|data|review)(\?.*)?$/.exec(
+    /^\/([a-f0-9]{32})\/(|tabs|viewer\.js|gpu\.js|reference\.mjs|form\.mjs|trial\.mjs|trial|inspection\.mjs|studio_small_03\.hdr|peppermint_powerplant\.hdr|trace\.(?:html|js)|events|data|review)(\?.*)?$/.exec(
       req.url,
     );
   if (!match) return fail(404, 'Open the full Meshwright review URL.');
   const [, key, route, query] = match;
+  if (route === 'trial') {
+    if (req.method !== 'POST' || req.headers.origin !== origin ||
+        req.headers['content-type']?.split(';')[0] !== 'application/json')
+      return fail(403, 'Use same-origin JSON');
+  } else if (req.method !== 'GET') return fail(403,'Forbidden');
   const tabs = await readFile(join(dir, key + '.json'), 'utf8')
     .then(JSON.parse)
     .catch(() => null);
@@ -114,6 +148,7 @@ export async function serve(req, res) {
   if (route === 'tabs') {
     res.setHeader('X-Meshwright-Inspection', '1');
     res.setHeader('X-Meshwright-Form', '1');
+    res.setHeader('X-Meshwright-Trial', '1');
     res.setHeader(
       'X-Meshwright-Source',
       tabs.map((t) => (/\.(mesh|json)$/i.test(t.file) ? 1 : 0)).join(','),
@@ -130,18 +165,36 @@ export async function serve(req, res) {
   if (route === 'events') return subscribe(channel, { ...tabs[index], lod }, res);
   const model = streams.get(channel)?.model;
   if (!model || params.get('revision') !== model.revision) return fail(409, 'Model updated');
-  if (route === 'review') {
-    const stream = streams.get(channel);
+  if (route === 'trial') return withRevision(channel, async stream => {
+    if (!/\.(mesh|json)$/i.test(tabs[index].file)) return fail(400,'Source required');
+    const fresh = async () => stream.state === 'live' && stream.model === model && await model.current();
+    if (stream.trying) return fail(409, 'Wait for the current trial');
+    stream.trying = true;
+    try {
+      const input = await trialInput(req);
+      if (!await fresh()) return fail(409, 'Wait for a successful build');
+      const result = await trial(tabs[index].file, lod, input);
+      if (!await fresh()) return fail(409, 'Model updated');
+      res.writeHead(200, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify(result));
+    } catch (e) {
+      res.writeHead(400, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({error:e.message}));
+    } finally {
+      stream.trying = false;
+    }
+  });
+  if (route === 'review') return withRevision(channel, async stream => {
     if (!/\.(mesh|json)$/i.test(tabs[index].file)) return fail(400, 'Source required');
     if (stream.state !== 'live') return fail(409, 'Wait for a successful build');
     if (!stream.audit || stream.audit.revision !== model.revision) {
       stream.audit = { revision: model.revision, output: audit(tabs[index].file, lod) };
     }
     const result = await stream.audit.output;
-    if (stream.state !== 'live' || stream.model !== model) return fail(409, 'Model updated');
+    if (stream.state !== 'live' || stream.model !== model || !await model.current()) return fail(409, 'Model updated');
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify(result));
-  }
+  });
   const data = packet(model, params.get('base'));
   res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': data.length });
   res.end(data);
@@ -180,6 +233,92 @@ async function collectEvidence(full, folder) {
   return rows.sort((a,b)=>Number(a.state==='passed')-Number(b.state==='passed'));
 }
 
+// The inspector can preview an edit, never select a path or write a source.
+// Resolve CLI arguments from the registered tab and a bounded JSON object.
+async function trialInput(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 8192) throw Error('Request too large');
+    chunks.push(chunk);
+  }
+  const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  const name = s => typeof s === 'string' && s.length > 0 && s.length <= 512 &&
+    !s.startsWith('-') && !/[\x00-\x1f=]/.test(s);
+  if (!input || !name(input.part)) throw Error('Select one part');
+  if ('point' in input && (!Array.isArray(input.point) || input.point.length !== 3 ||
+      !input.point.every(Number.isFinite))) throw Error('Expected three finite coordinates');
+  if (Object.keys(input).every(k => ['part','point'].includes(k))) return input;
+  if (Object.keys(input).some(k => !['part','control','value','protect','point'].includes(k)) ||
+      !name(input.control) || !Number.isFinite(input.value) ||
+      ('protect' in input && (!Array.isArray(input.protect) || input.protect.length > 16 ||
+        !input.protect.every(name)))) throw Error('Invalid bounded trial');
+  return input;
+}
+
+function prepareCommand(args) {
+  // The compiler's receipt location is in temporary storage. Give the
+  // copied command its own new receipt in the local working directory.
+  const argv = [...args];
+  argv[3] = 'trial-' + id().slice(0,12) + '.json';
+  const quote = s => "'" + s.replaceAll("'", "'\\''") + "'";
+  return './mw history ' + argv.slice(1).map(quote).join(' ');
+}
+
+async function trial(file, lod, input) {
+  const temp = join(dir, 'trial-' + id());
+  await mkdir(temp, {mode:0o700});
+  try {
+    const protect = (input.protect || []).flatMap(p => ['--protect', p]);
+    const edit = input.control + '=' + input.value;
+    const args = input.control
+      ? ['trial',file,input.part,edit,'--out','result',...protect]
+      : ['handles',file,input.part];
+    if (input.point) args.push('--point',...input.point.map(String));
+    const raw = await new Promise((ok,fail) => execFile(
+      join(dir, '../release/meshwright'), [...args,'--lod',String(lod)],
+      { cwd:temp, maxBuffer:2 << 20, timeout:60000 },
+      (err,out,stderr) => {
+        if (!err) return ok(out);
+        let reason = 'Trial could not be completed';
+        try { reason = JSON.parse(stderr).error || reason; } catch {}
+        fail(Error(reason.slice(0,600)));
+      },
+    ));
+    const result = JSON.parse(raw);
+    if (input.control) {
+      const png = await readFile(join(temp,'result','lod'+lod,'survey.png'));
+      result.sheet = 'data:image/png;base64,' + png.toString('base64');
+      delete result.observation;
+      if (!result.blocked && result.prepare_args)
+        result.command = prepareCommand(result.prepare_args);
+      delete result.prepare_args;
+      for (const finding of result.priorities || []) {
+        delete finding.crop;
+        delete finding.view;
+      }
+    }
+    return result;
+  } finally {
+    await rm(temp,{recursive:true,force:true});
+  }
+}
+
+async function planId(file) {
+  const hash = createHash('sha256');
+  for (const suffix of ['.review.json','.match.json']) {
+    const path = file.replace(/\.(mesh|json)$/i, suffix);
+    const bytes = await readFile(path).catch(e => {
+      if (e.code !== 'ENOENT') throw e;
+      return null;
+    });
+    hash.update(suffix + ':' + (bytes?.length ?? -1) + ':');
+    if (bytes) hash.update(bytes);
+  }
+  return hash.digest('hex');
+}
+
 async function audit(file, lod) {
   const temp = join(dir, 'review-' + id());
   try {
@@ -187,12 +326,13 @@ async function audit(file, lod) {
     const result = await new Promise((ok, fail) =>
       execFile(
         join(dir, '../release/meshwright'),
-        ['review', file, '--lod', String(lod)],
+        ['review', file, '--physical', '--lod', String(lod)],
         { cwd: temp, maxBuffer: 8 << 20, timeout: 60000 },
         (err, stdout, stderr) => (err ? fail(Error(stderr.slice(-600) || err.message)) : ok(stdout)),
       ),
     );
     const report = JSON.parse(result);
+    report.review_plan_id = await planId(file);
     if (!/^[a-zA-Z0-9_-]+$/.test(report.name)) throw Error('Invalid review name');
     const folder = join(temp, 'out', report.name, 'review-lod' + lod);
     // CLI stdout limits issues to three. Pull only the bounded findings and
@@ -200,6 +340,7 @@ async function audit(file, lod) {
     const path = join(folder, 'review.json');
     if ((await stat(path)).size <= 32 << 20) {
       const full = JSON.parse(await readFile(path, 'utf8'));
+      if (full.physical) report.physical = full.physical;
       report.evidence = await collectEvidence(full, folder);
       report.issues = full.issues.slice(0, 128);
       report.omitted = full.issues.length - report.issues.length;
@@ -238,6 +379,7 @@ async function start(detached) {
   }
   await beat();
   const exit = async () => {
+    server.close();
     await rm(heartbeat, { force: true });
     process.exit();
   };

@@ -305,6 +305,7 @@ fn bake(t: &Textures, m: &Material, samples: &[Sample]) -> Textures {
         coat_normal: t.coat_normal.as_ref().map(|map| repack(map, true)),
         coat: (m.clearcoat > 0.).then(|| image(coat)),
         emissive: t.emissive.as_ref().map(|map| repack(map, false)),
+        ink: None,
         ..*t
     }
 }

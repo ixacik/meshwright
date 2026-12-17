@@ -10,8 +10,15 @@ const MAX_DEPTH: usize = 16;
 
 pub(super) struct Assembly {
     params: Vec<String>,
+    defaults: Args,
     lines: Vec<Line>,
     file: Option<PathBuf>,
+}
+
+pub(super) fn fill_defaults(args: &mut Args, defaults: &Args) {
+    for (name, value) in defaults {
+        args.entry(name.clone()).or_insert_with(|| value.clone());
+    }
 }
 
 #[derive(Default)]
@@ -72,7 +79,14 @@ fn reflected(source: &Part, copy: &mut Part, axis: Axis) -> Result<()> {
         || source.split.is_some()
         || !source.returns.is_empty()
         || source.behind.is_some()
+        || source.distribute.is_some()
+        || source.band.is_some()
+        || source.joint.is_some()
+        || source.access.is_some()
+        || source.reach.is_some()
         || source.fit_in.is_some()
+        || source.nest.is_some()
+        || source.seat.is_some()
         || source
             .pockets
             .iter()
@@ -91,6 +105,9 @@ fn reflected(source: &Part, copy: &mut Part, axis: Axis) -> Result<()> {
     if let Some(hinge) = &mut copy.hinge {
         hinge.axis *= -sign;
         hinge.pivot *= sign;
+    }
+    if let Some(s) = &mut copy.slide {
+        s.axis *= sign;
     }
     if axis != Axis::Y {
         copy.spin = copy.spin.map(|v| -v)
@@ -120,8 +137,20 @@ impl Parser<'_> {
             self.args(&["path", "at", "up", "orient", "z"])?,
         ))
     }
+    pub(super) fn slide_args(&mut self) -> Result<Args> {
+        self.args(&[
+            "axis",
+            "distance",
+            "duration",
+            "clip",
+            "against",
+            "clearance",
+        ])
+    }
     pub(super) fn hinge_args(&mut self) -> Result<Args> {
-        self.args(&["axis", "from", "to", "duration", "samples", "clip"])
+        self.args(&[
+            "axis", "from", "to", "duration", "samples", "clip", "against",
+        ])
     }
     pub(super) fn xyz(&mut self) -> Result<Value> {
         let mut a = self.args(&["x", "y", "z"])?;
@@ -134,12 +163,22 @@ impl Parser<'_> {
                 .into(),
         ))
     }
-    pub(super) fn params(&mut self) -> Result<Vec<String>> {
+    pub(super) fn params(&mut self) -> Result<(Vec<String>, Args)> {
         let mut params = vec![];
+        let mut defaults = Args::new();
         while !self.eat(")") {
             let param = self.name()?.to_string();
             if params.contains(&param) {
                 return Err(format!("duplicate parameter {param}"));
+            }
+            if self.eat("=") {
+                let v = self.expr(0, 0)?;
+                self.functions.charge(&v, "parameter default")?;
+                defaults.insert(param.clone(), v);
+            } else if !defaults.is_empty() {
+                return Err(format!(
+                    "required parameter {param} follows an optional parameter"
+                ));
             }
             params.push(param);
             if !self.eat(",") {
@@ -147,7 +186,7 @@ impl Parser<'_> {
                 break;
             }
         }
-        Ok(params)
+        Ok((params, defaults))
     }
     pub(super) fn sequence(&mut self, name: &str, depth: usize) -> Result<Value> {
         self.expect("(")?;
@@ -257,6 +296,7 @@ struct Placement {
     detail: bool,
     material: Option<String>,
     hinge: Option<Hinge>,
+    slide: Option<crate::articulation::Slide>,
 }
 impl Placement {
     fn parse(p: &mut Parser<'_>) -> Result<Self> {
@@ -269,6 +309,7 @@ impl Placement {
                 "rotate" => transform.rotate = decode(p.xyz()?)?,
                 "follow" => follow = Some(decode::<crate::modifiers::Follow>(p.follow_args()?)?),
                 "pivot" => transform.pivot = decode(p.xyz()?)?,
+                "slide" => transform.slide = Some(decode(Value::Object(p.slide_args()?))?),
                 "hinge" => transform.hinge = Some(decode(Value::Object(p.hinge_args()?))?),
                 "detail" => {
                     p.expect("(")?;
@@ -287,7 +328,7 @@ impl Placement {
                 }
                 _ => {
                     return Err(format!(
-                        "assembly does not support .{name} use .offset, .pivot, .rotate, .follow, .hinge, .attach, .material or .detail"
+                        "assembly does not support .{name} use .offset, .pivot, .rotate, .follow, .hinge, .slide, .attach, .material or .detail"
                     ));
                 }
             }
@@ -313,7 +354,7 @@ impl Placement {
                     plane.anchor = self.on.clone();
                 }
                 if p.on.is_none() {
-                    if self.hinge.is_some() {
+                    if self.hinge.is_some() || self.slide.is_some() {
                         return Err(
                             "attach mirrored parts to the rigid root before hinging an assembly"
                                 .into(),
@@ -326,6 +367,9 @@ impl Placement {
             // Relative members inherit this placement through their anchor.
             // Derived geometry is already built from placed world-space inputs.
             if p.on.is_some()
+                || p.distribute.is_some()
+                || p.between.is_some()
+                || p.band.is_some()
                 || p.behind.is_some()
                 || matches!(
                     &p.form,
@@ -341,6 +385,15 @@ impl Placement {
                     "attach radial parts to a local root before rotating or hinging an assembly"
                         .into(),
                 );
+            }
+            if let Some(s) = &self.slide {
+                if p.slide.is_some() || p.radial.is_some() {
+                    return Err("attach a moving child to a separate rigid root".into());
+                }
+                let mut local = s.clone();
+                local.axis = rotation(p.rotate).conjugate() * s.axis;
+                p.slide = Some(local);
+                applied_hinge = true;
             }
             if let Some(h) = &self.hinge {
                 if p.hinge.is_some() {
@@ -367,14 +420,14 @@ impl Placement {
                 return Err("assembly transform must be finite".into());
             }
         }
-        if self.hinge.is_some() && !applied_hinge {
+        if (self.hinge.is_some() || self.slide.is_some()) && !applied_hinge {
             return Err("hinge requires an unattached rigid root inside the assembly".into());
         }
         Ok(())
     }
 }
 
-fn children(lines: &[Line]) -> impl Iterator<Item = (&Line, &[Line])> {
+pub(super) fn children(lines: &[Line]) -> impl Iterator<Item = (&Line, &[Line])> {
     let mut remaining = lines;
     std::iter::from_fn(move || {
         let (head, rest) = remaining.split_first()?;
@@ -435,6 +488,13 @@ impl Module {
             }
             self.expand(line, body, file, level, scope)
                 .map_err(|e| format!("{loc}: {e}"))?;
+            if scope.depth == 0
+                && let Some(units) = &mut self.units
+            {
+                units
+                    .statement(line, body, file)
+                    .map_err(|e| format!("{loc}: {e}"))?;
+            }
             if let Some(trace) = &mut self.trace {
                 trace.leave(&self.parts[start..]);
             }
@@ -521,7 +581,7 @@ impl Module {
                 "component" => {
                     let id = p.name()?.to_owned();
                     p.expect("(")?;
-                    let params = p.params()?;
+                    let (params, defaults) = p.params()?;
                     p.expect(":")?;
                     p.end()?;
                     if !self.names.insert(id.to_owned()) {
@@ -531,6 +591,7 @@ impl Module {
                         id,
                         Rc::new(Assembly {
                             params,
+                            defaults,
                             lines: body.to_vec(),
                             file: file.map(Path::to_owned),
                         }),
@@ -719,13 +780,17 @@ impl Module {
                 let kind = p.name()?;
                 let alias = self.components.get(kind);
                 let params = alias.map_or(&assembly.params, |t| &t.params);
-                let args = p.args(&params.iter().map(String::as_str).collect::<Vec<_>>())?;
+                let mut args = p.args(&params.iter().map(String::as_str).collect::<Vec<_>>())?;
+                fill_defaults(&mut args, alias.map_or(&assembly.defaults, |t| &t.defaults));
                 if args.len() != params.len() {
                     return Err(format!("{kind} expects {}", params.join(", ")));
                 }
                 let mut place = Placement::parse(&mut p)?;
                 if placements.is_empty() {
                     place.offset += delta;
+                }
+                if let Some(s) = &mut place.slide {
+                    s.clip.get_or_insert_with(|| format!("{id}_slide"));
                 }
                 if let Some(h) = &mut place.hinge {
                     h.clip.get_or_insert_with(|| format!("{id}_hinge"));

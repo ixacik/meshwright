@@ -258,3 +258,32 @@ fn identical_decals_share_one_bake_across_an_array() {
         scene.parts["other"].material
     );
 }
+
+#[test]
+fn metric_text_offsets_keep_their_size_on_parts_and_in_cells() {
+    let source = r#"asset Test:
+    mat = material(resolution=256,padding=0)
+    key = plate([20mm,10mm,1mm],1mm).material(mat)
+        .label("I",4mm,offset=[-5mm,0])
+        .engrave("I",4mm,offset=[5mm,0])
+"#;
+    let asset = parse(source).unwrap();
+    let scene = compile(&asset, 0).unwrap();
+    assert_eq!(scene.parts.len(), 1);
+    let mat = &asset.materials[&scene.parts["key"].material];
+    for (x, id) in [(0.25, "label_0"), (0.75, "engrave_1")] {
+        let hits = masks::pick(mat, Vec2::new(x, 0.5)).unwrap();
+        assert_eq!(hits[0]["id"], id);
+        assert!(hits[0]["weight"].as_f64().unwrap() > 0.9);
+    }
+    let atlas = r#"text=["I","I"],font_size=0.15,repeat=[1,2],at=[0.25,0.5],offset=[0.125,-0.05]"#;
+    assert!(hit(atlas, 0.25, 0.2));
+    assert!(hit(atlas, 0.75, 0.7));
+    assert!(!hit(atlas, 0.125, 0.2));
+    for args in [
+        "text=\"I\",font_size=0.2,offset=[0.51,0]",
+        "circle=[0.5,0.5],radius=0.1,offset=[0,0]",
+    ] {
+        assert!(compile(&parse(&swatch(args)).unwrap(), 0).is_err());
+    }
+}

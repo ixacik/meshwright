@@ -73,7 +73,7 @@ impl<'a> Source<'a> {
                 }
                 let literal = rhs.trim_end_matches(|c: char| c.is_ascii_alphabetic());
                 let unit = &rhs[literal.len()..];
-                if !matches!(unit, "" | "m" | "cm" | "mm" | "deg") {
+                if !matches!(unit, "" | "m" | "cm" | "mm" | "um" | "deg") {
                     return Err(err);
                 }
                 let start = literal.parse::<f64>().map_err(|_| err)?;

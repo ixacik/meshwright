@@ -8,6 +8,22 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod critique;
+pub use critique::run as critique;
+
+// A presentation heuristic for discovery only. Keep explicit failures
+// separate even when instances have similar names.
+pub(super) fn family(id: &str) -> &str {
+    let base = id.split('[').next().unwrap();
+    let stem = base.trim_end_matches(|c: char| c.is_ascii_digit() || c == '_');
+    let stem = if stem.is_empty() { base } else { stem };
+    if stem.starts_with(['L', 'R']) && stem.as_bytes().get(1).is_some_and(u8::is_ascii_uppercase) {
+        &stem[1..]
+    } else {
+        stem
+    }
+}
+
 pub fn read(path: &Path) -> Result<Value> {
     let data = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     serde_json::from_slice(&data).map_err(|e| format!("{}: {e}", path.display()))
@@ -67,6 +83,12 @@ fn causes(report: &Value) -> Vec<Value> {
             item["kind"].as_str(),
             item["measurement"]["group"]
                 .as_str()
+                .or_else(|| {
+                    item["part"]
+                        .as_str()
+                        .filter(|_| item["state"] == "candidate")
+                        .map(family)
+                })
                 .or_else(|| item["source"].as_str())
                 .or_else(|| item["part"].as_str()),
             item["measurement"]["name"].as_str(),
@@ -82,13 +104,14 @@ fn causes(report: &Value) -> Vec<Value> {
         .into_iter()
         .map(|(count, i, item)| {
             let repeated = !seen.insert(item["kind"].as_str());
-            let candidate = if item["kind"] == "possible_roll" {
-                1
-            } else if item["state"] == "candidate" || item["kind"] == "possible_gap" {
-                2
-            } else {
-                0
-            };
+            let candidate =
+                if item["kind"] == "possible_roll" || item["kind"] == "possible_inflection" {
+                    1
+                } else if item["state"] == "candidate" || item["kind"] == "possible_gap" {
+                    2
+                } else {
+                    0
+                };
             (candidate, repeated, count, i, item)
         })
         .collect::<Vec<_>>();
@@ -107,6 +130,9 @@ fn causes(report: &Value) -> Vec<Value> {
                 }
             }
             for k in [
+                "edge",
+                "axes",
+                "first_excess_t",
                 "section_plot",
                 "overlay",
                 "camera",
@@ -131,6 +157,7 @@ pub struct Options {
     pub require: Vec<String>,
     pub out: PathBuf,
     pub risks: bool,
+    pub physical: bool,
 }
 impl Options {
     pub fn level(
@@ -172,6 +199,8 @@ impl Options {
             .filter_map(|(name, v)| (v["state"] == "untested").then_some(name))
             .collect::<Vec<_>>();
         let scope = if plan.is_none()
+            && asset.review.is_empty()
+            && asset.topology.is_empty()
             && counts["fits"]["tested"] == 0
             && counts["references"]["state"] == "untested"
         {
@@ -179,12 +208,28 @@ impl Options {
         } else {
             "declared_checks"
         };
-        let mut out = json!({"scope":scope,"untested":untested,"lod":lod,"ok":ok,"coverage":counts,"missing":missing,"plan":plan,"causes":causes(&report),
+        let mut out = json!({"edge_coverage":report["edge_coverage"],"scope":scope,"untested":untested,"lod":lod,"ok":ok,"coverage":counts,"missing":missing,"plan":plan,"causes":causes(&report),
             "report":result["report"],"failures":result["failures"],"unchecked":result["unchecked"],"candidates":result["candidates"],
             "shading_advisories":audit["shading"]["advisories"],"fit_examples":audit["fits"]});
         if let Some(cache) = cache {
             out["reused_crossing_tests"] = json!(cache.reused);
         }
+        let mut physical = meshwright::review::physical::discover(asset, scene, &[]);
+        if let Some(checks) = report["geometry_checks"].as_array() {
+            meshwright::review::physical::prioritize(scene, &mut physical, checks);
+        }
+        if self.physical && self.risks {
+            render::risks::assembly_sheets(asset, scene, &mut physical, &dir)?;
+        }
+        let path = dir.join("physical.json");
+        fs::write(
+            &path,
+            serde_json::to_vec_pretty(&physical).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
+        out["physical"] =
+            meshwright::review::physical::brief(&physical, if self.physical { 6 } else { 1 });
+        out["physical"]["report"] = json!(path);
         if self.risks {
             let view = render::capture_view(scene, 640, 33., 19.)?;
             let camera = dir.join("overview.json");
@@ -224,6 +269,7 @@ pub fn run(
                     .map(String::from),
             ),
             "--all-lods" => all = true,
+            "--physical" => options.physical = true,
             "--no-closeups" => options.risks = false,
             _ => return Err(format!("unknown doctor option {flag}")),
         }

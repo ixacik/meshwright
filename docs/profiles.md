@@ -30,6 +30,11 @@ different counts the compiler adds edge splits at matching fractions of the
 perimeter, up to 512 vertices per section. The built-in outlines start on
 positive width and proceed toward negative depth.
 
+For a malformed input loop, E200 gives the section, station and offending
+edges in input order. An edge starts at the vertex with the same zero-based
+index. A reversal between samples identifies the edge after winding
+normalization and perimeter matching, together with the two station values.
+
 ## Loft
 
 `profile_loft(sections, smooth=true)` places each outline at its station in
@@ -64,7 +69,9 @@ tangent, ±1440° maximum).
 path. Omit it for local X, with a Z fallback near an X-aligned path. Depth
 is width crossed with the tangent. An X-directed path with Z width has Y depth.
 
-For up to 128 waypoints, the compiler adds subdivisions based on section resolution. Above 128 waypoints supply a densely sampled path. Each waypoint then supplies a station, with additional stations for twist and section keys. The limit is 300,000 vertices across all section rings. Decrease `segments` or increase the path tolerance to stay within this budget.
+For an already sampled path use `profile_sweep(path, sections, steps=1)` or set `"steps":1` inside the JSON `profile_sweep` object. Each waypoint and section key contributes a station. The optional `steps` setting gives the number of intervals between successive stations (1–16). Twist still adds intervals as needed to keep each rotation at most 15°. Each interval costs two triangles per outline edge, multiplied by the number of copies. Check tight bends before reducing the count.
+
+By default the compiler adds subdivisions based on section resolution for paths of up to 128 waypoints and uses one interval for denser paths. The limit is 300,000 vertices across all section rings. Decrease `segments` or increase the path tolerance to stay within this budget.
 
 ### Winding a cable along a guide
 

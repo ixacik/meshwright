@@ -6,9 +6,9 @@ use super::*;
 #[derive(Hash)]
 pub(super) struct Local {
     pub tokens: Vec<String>,
-    key: String,
-    op: Option<String>,
-    line: usize,
+    pub(super) key: String,
+    pub(super) op: Option<String>,
+    pub(super) line: usize,
 }
 
 impl Module {
@@ -17,7 +17,7 @@ impl Module {
         p.expect("fn")?;
         let name = p.name()?.to_owned();
         p.expect("(")?;
-        let params = p.params()?;
+        let (params, defaults) = p.params()?;
         p.expect(":")?;
         p.end()?;
         if body.len() > 257 {
@@ -48,6 +48,7 @@ impl Module {
                     Template {
                         value: true,
                         params,
+                        defaults,
                         body: expr,
                         locals,
                     },

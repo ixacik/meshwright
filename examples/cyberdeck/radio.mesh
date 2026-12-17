@@ -1,0 +1,46 @@
+signal_scale = material("#FAFAFF",.2,.11,albedo_map="signal.png",emissive_map="signal.png",emissive="#686C77",clearcoat=.36)
+power_scale = material("#FAFAFF",.2,.11,albedo_map="power.png",emissive_map="power.png",emissive="#686C77",clearcoat=.36)
+pointer = material("#FB7138",.32,.1,emissive="#FD6834")
+bone = material("#E3E4D9",.42,.09)
+component gauge(r,face,a):
+    socket = cylinder(r+1.55mm,1.8mm,.46mm).material(seal_rubber)
+    case = cylinder(r+1.08mm,2.4mm,.41mm).material(blued).offset(y=1.42mm)
+    bezel_ring = ring(r-.35mm,r+1.08mm,1.32mm,.24mm).material(steel).offset(y=3.45mm)
+    lip = ring(r-.68mm,r-.24mm,.79mm,.14mm).material(oxide).offset(y=3.82mm)
+    scale = cylinder(r-.61mm,.4mm,.07mm,sides=64).offset(y=3.81mm).material(face).uv("top")
+    needle = plate([[-.16mm,-r*.78],[.16mm,-r*.78],[.42mm,r*.22],[-.42mm,r*.22]],.18mm,bevel=.038mm)
+        .offset(y=4.21mm).rotate(y=a).material(pointer)
+    pin = cylinder(r*.123,.48mm,.14mm).offset(y=4.21mm).material(steel)
+    center = cylinder(.66mm,.22mm,.07mm).offset(y=4.69mm).material(ink)
+    for i in range(12):
+        notch = box(.74mm,.23mm,.44mm,.08mm).material(oxide)
+            .offset((r+.43mm)*sin(i*30),4.56mm,(r+.43mm)*cos(i*30)).rotate(y=i*30)
+rx = gauge(12mm,signal_scale,38deg).offset(-82mm,20.3mm,-30mm)
+battery = gauge(8.9mm,power_scale,-90deg).offset(-79mm,20.3mm,-5.7mm)
+for x,z in [[-96mm,-17mm],[-71mm,-44mm],[-94mm,26mm],[-71mm,36.5mm]]:
+    rivet = fastener(24deg).offset(x,20.3mm,z)
+# Slotted squelch fader with graduated scale
+meter = plate([14mm,28mm,2mm],1.3mm,[[[-2mm,0],[4mm,23mm,1.5mm],0,.31mm]],bevel=.38mm)
+    .offset(-81mm,20.3mm,20.2mm).material(blued)
+rail_slot = box(3.92mm,.46mm,22.94mm,.15mm).offset(-83mm,20.3mm,20.2mm).material(shadow)
+scale_plate = box(5.5mm,.33mm,24mm,.08mm).offset(-77.5mm,21.6mm,20.2mm).material(ink)
+    .label("10",at=[.72,.085],size=1.55mm,color="#FFD691",density=18000)
+    .label("5",at=[.72,.5],size=1.55mm).label("0",at=[.72,.91],size=1.55mm)
+for i in range(21):
+    tick = box(1.19mm,.08mm,.18mm).offset(-79.42mm,21.93mm,10.2mm+i*1mm).material(satin)
+for i in range(5):
+    mark = box(1.18mm,.08mm,.32mm).offset(-78.17mm,21.93mm,10.2mm+i*5mm).material(bone)
+stem = box(3mm,1.5mm,4mm,.15mm).offset(-83mm,20.76mm,16.2mm).material(steel)
+slider_cap = box(8mm,4.2mm,6mm,.65mm).offset(-83mm,22.22mm,16.2mm).material(oxide)
+stripe = box(7.5mm,.33mm,.81mm,.15mm).offset(-83mm,26.24mm,16.2mm).material(pointer)
+for z in [14.5mm,17.9mm]:
+    tread = box(5.7mm,.38mm,.6mm,.14mm).material(blued).offset(-83mm,26.26mm,z)
+for i in range(6):
+    recess = cylinder(1.34mm,.42mm,.12mm).offset(-70mm,20.3mm,6mm+i*4.4mm).material(gap)
+    led = cylinder(.82mm,.6mm,.24mm).offset(-70mm,20.72mm,6mm+i*4.4mm).material(pilot)
+# Recessed push-to-talk paddle protected by turned rails
+switchback = plate([10mm,23mm,1.6mm],1.6mm,bevel=.49mm).offset(-96mm,20.3mm,8mm).material(oxide)
+switch = box(6.7mm,4mm,17mm,1.14mm).offset(-96mm,21.58mm,8mm).rotate(x=6deg).material(safety)
+    .label("PTT",size=2.7mm,rotate=-90,ink=.06mm,color="#21191B",density=17000)
+for k in [-1,1]:
+    guardbar = box(1.56mm,5mm,22mm,.72mm).offset(-96mm+k*4.5mm,21.46mm,8mm).material(steel)

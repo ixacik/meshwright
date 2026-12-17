@@ -1,5 +1,36 @@
 # Fit several parts to one outline
 
+## Give the glass its own curvature
+
+Build [CoachworkStudy](../examples/CoachworkStudy.mesh) first. Its window and quarter light leave a continuous pillar that narrows toward the rail. The quarter light follows the body. The larger window sets the shape of the surrounding metal.
+
+```mesh
+body = patch([sill,belt,rail],[0,0,-3mm],resolution=[100,80],normal_offset=true)
+    .crown(roof)
+    .region("window",window,depth=28mm,lip=7mm,gasket=6mm,clearance=1mm,
+            thickness=4mm,rim=paint,wall=dark,seal=rubber,cover=glass,floor=dark)
+    .pane("window",[-114mm,108.8mm,28mm],[282mm,0,0],[0,108.8mm,-29mm],
+          crown=[9mm,9mm],transition=[.14,.15])
+    .material(paint)
+```
+
+- Draw the outer rim using normal host UVs. Put `.pane` after that covered `.region`. In JSON put a `pane` object inside that region, with the same fields except its name.
+- Specify `center`, `half_u` and `half_v` in host-local metres. They locate the centre and two half-span vectors of the outline's UV bounding rectangle. Align the axes with increasing U and V. For coordinates x and y scaled to −1…1 in that rectangle, the mating point is `center + x*half_u + y*half_v - outward*(crown[0]*x² + crown[1]*y²)`. Positive crown drops the edges. Omit crown for flat glass.
+- `transition` gives the available width on each side in UV. The compiler reserves two cells for the cubic interpolation stencil, then smoothly fades the displacement to zero with a quintic curve. Leave at least four cells per transition and one untouched cell at the outside edges. E430 flags incompatible axes, folds and overlapping pane transitions. Increase patch resolution or bring the design closer to the host. A nearby feature inside the transition follows the fitted metal.
+- The host is fitted after patch edits and before cuts. This drives the aperture, wall, seal, cover, offsets and mounts together. `flush` shifts the actual exterior along the normal. Inspect the signed flush and seal clearance in `checks`. The nested `pane` report measures the actual lattice at the outline knots and the two centre section curvatures in inverse metres. It compares reflections of a ray along `back` from each cover triangle and the continuous mating surface at its centroid. This is a geometric sampling check. Inspect shading and refraction separately. Lower the region `tolerance` for smaller facets.
+
+### Exercise the interfaces
+
+Include [components/coachwork.mesh](../examples/components/coachwork.mesh) to reuse `lamp_bank(cover,at,stand_off,count,pitch,carrier_finish,bezel,emitter)`. The first three arguments match `.behind`. A 9 mm deep carrier holds the rigid 36 mm diameter optics on one axis. Allow at least 12 mm beyond its face for the rings and enough space around the ends. The rear mount tests the carrier against the cavity. Check the descendants against the lens and walls separately.
+
+Try each [fixture](../examples/CoachworkStudy.mesh) edit independently. Keep the same camera and compare the side view against an oblique view. Run `./mw inspect examples/CoachworkStudy.mesh --audit` for the badge seat and `cargo test --release --locked --test coachwork_study` for the numerical checks.
+
+| Edit | Expected result |
+| --- | --- |
+| Raise `roof` from 14 to 23 mm | The surrounding patch changes while glass, seal and wall vertices stay fixed. |
+| Move `vent` from .08 to .14 | The outlet wall, floor and blades move together. At .17 the badge perimeter loses support in the seat audit. Moving to .19 cuts away the badge mount and fails the build. |
+| Increase `haunch` from 24 to 36 mm | The lens and carrier move while the outer emitter centres remain 152 mm apart. |
+
 ## Roll a wheel arch and cut a removable panel
 
 Shape the whole exterior first. For an open wheel arch, use the lower boundary of a side patch for the lip. For a removable panel surrounded by bodywork, draw one closed outline on the same patch. [Coachwork](../examples/coachwork.mesh) uses both operations.

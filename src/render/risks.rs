@@ -376,3 +376,154 @@ fn stations(scene: &Scene, members: &[&str]) -> Value {
     json!({"representatives":data,"max_deviation_mm":departure,"max_tilt_deg":tilt,
         "flat_with_tilt":departure<0.05 && tilt>1.})
 }
+
+/// Three aligned panels and, for array outliers, a peer in the same orientation.
+pub fn assembly_sheets(asset: &Asset, scene: &Scene, report: &mut Value, dir: &Path) -> Result<()> {
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+    use std::fmt::Write;
+    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    for (number, r) in report["findings"]
+        .as_array_mut()
+        .into_iter()
+        .flatten()
+        .take(6)
+        .enumerate()
+    {
+        let id = r["part"].as_str().unwrap();
+        let other = r["other"].as_str();
+        let mut members = vec![id];
+        members.extend(other);
+        let point: Vec3 =
+            serde_json::from_value(r["position"].clone()).map_err(|e| e.to_string())?;
+        let p = &scene.parts[id];
+        let [lo, hi] = p.bounds();
+        let span = (hi - lo).length().max(0.0001) * 1.6;
+        let mut view = super::capture_view(scene, 384, 32., 22.)?;
+        let distance = (view.position - view.target)
+            .length()
+            .max(view.span * 2.)
+            .max(span * 2.);
+        let dims = hi - lo;
+        let approach = r["kind"] == "access";
+        let eye = if approach {
+            p.frame.q * Vec3::X
+        } else if dims.x < dims.y && dims.x < dims.z {
+            Vec3::X * if point.x < 0. { -1. } else { 1. }
+        } else if dims.y < dims.z {
+            Vec3::Y
+        } else {
+            Vec3::Z
+        };
+        view.up = if approach {
+            p.frame.q * Vec3::Y
+        } else if eye == Vec3::Y {
+            -Vec3::Z
+        } else {
+            Vec3::Y
+        };
+        view.projection = Projection::Orthographic;
+        view.target = point;
+        view.position = point + eye * distance;
+        view.span = span;
+        view.crop = None;
+        let base = dir.join(format!("physical-{:02}", number + 1));
+        let camera = base.with_extension("json");
+        view.save(camera.to_str().ok_or("invalid path")?)?;
+        let typical = r["typical"].as_str();
+        let cols = if typical.is_some() { 4 } else { 3 };
+        let mut svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{}" height="468" font-family="monospace" font-size="15" fill="#e1edf5"><rect width="100%" height="100%" fill="#14202c"/>"##,
+            cols * 388
+        );
+        let mut pair = subset(scene, &members);
+        let mut isolated = "Isolated";
+        if let Ok((pos, q)) =
+            serde_json::from_value::<(Vec3, glam::Quat)>(r["measurement"]["pose"].clone())
+        {
+            let part = pair.parts.get_mut(id).unwrap();
+            part.frame.p = pos;
+            part.frame.q = q;
+            isolated = "Blocked pose";
+        }
+        let peer = typical.map(|t| subset(scene, &[t]));
+        for (i, s, title) in [
+            (0, scene, "Assembly"),
+            (1, &pair, isolated),
+            (3, peer.as_ref().unwrap_or(scene), "Typical copy"),
+        ] {
+            let mut v = view.clone();
+            if i == 3 {
+                let Some(t) = typical else { continue };
+                let shift = center(&scene.parts[t]) - point;
+                v.target += shift;
+                v.position += shift;
+            }
+            let image = STANDARD.encode(super::render_view(asset, s, &v, "beauty")?);
+            let x = i * 388;
+            write!(svg,r#"<text x="{}" y="22">{title}</text><image x="{x}" y="32" width="384" height="384" href="data:image/png;base64,{image}"/>"#,x+8).unwrap();
+            if i < 2 {
+                write!(svg,r##"<circle cx="{}" cy="224" r="13" fill="none" stroke="#ff694f" stroke-width="2"/>"##,x+192).unwrap();
+            }
+        }
+        svg.push_str(r#"<text x="784" y="22">Section at witness</text><svg x="776" y="32" width="384" height="384">"#);
+        let right = view.up.cross(eye);
+        let scale = 384. / span;
+        let project =
+            |q: Vec3| Vec2::splat(192.) + Vec2::new(right.dot(q), -view.up.dot(q)) * scale;
+        if approach {
+            let check = &r["measurement"];
+            let mouth: Vec3 =
+                serde_json::from_value(check["mouth"].clone()).map_err(|e| e.to_string())?;
+            let xy = project(mouth - point);
+            let d = check["size_mm"][1].as_f64().unwrap() as f32 * scale / 1000.;
+            let h = check["depth_mm"].as_f64().unwrap() as f32 * scale / 1000.;
+            write!(svg,r##"<rect x="{}" y="{}" width="{d}" height="{h}" fill="#9ad0ff" fill-opacity="0.15" stroke="#9ad0ff" stroke-dasharray="6 3"/>"##,xy.x-d/2.,xy.y-h).unwrap();
+        }
+        for (name, color) in members.iter().zip(["#5bf5ce", "#ff965e"]) {
+            let mesh = &pair.parts[*name];
+            write!(
+                svg,
+                r#"<path stroke="{color}" stroke-width="2" fill="none" d=""#
+            )
+            .unwrap();
+            for tri in &mesh.mesh.triangles {
+                let t = tri.map(|i| mesh.frame.point(mesh.mesh.points[i]) - point);
+                let mut cuts = Vec::new();
+                for j in 0..3 {
+                    let (a, b) = (t[j], t[(j + 1) % 3]);
+                    let (u, v) = (a.dot(eye), b.dot(eye));
+                    if (u > 0.) != (v > 0.) {
+                        cuts.push(project(a.lerp(b, u / (u - v))))
+                    }
+                }
+                if let [a, b] = &cuts[..] {
+                    write!(svg, "M{:.2} {:.2}L{:.2} {:.2}", a.x, a.y, b.x, b.y).unwrap()
+                }
+            }
+            svg.push_str("\"/>");
+        }
+        let escape = |s: &str| {
+            s.replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;")
+        };
+        svg.push_str(r##"<circle cx="192" cy="192" r="7" stroke="#ff694f" fill="none"/></svg>"##);
+        for (i, name) in members.iter().enumerate() {
+            write!(
+                svg,
+                r#"<text x="12" y="{}" fill="{}">{}   {}</text>"#,
+                436 + i * 21,
+                ["#5bf5ce", "#ff965e"][i],
+                escape(name),
+                escape(scene.parts[*name].source.as_deref().unwrap_or(""))
+            )
+            .unwrap();
+        }
+        svg.push_str("</svg>");
+        let path = base.with_extension("svg");
+        fs::write(&path, svg).map_err(|e| e.to_string())?;
+        r["sheet"] = json!(path);
+        r["camera"] = json!(camera);
+    }
+    Ok(())
+}

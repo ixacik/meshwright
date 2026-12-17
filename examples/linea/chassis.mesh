@@ -1,0 +1,62 @@
+# The lower box ends behind the removable catch pan.
+frame = box(666mm,84mm,370mm,4mm).offset(0,23mm,-83mm).material(powder)
+well = box(680mm,73mm,176mm,4mm).offset(0,23mm,190mm).material(bright)
+for k in range(2):
+    s = 2*k-1
+    for j in range(2):
+        foot = box(70mm,24mm,77mm,2mm).offset(s*289mm,0,211mm-j*414mm).material(rubber)
+    endcap = box(8mm,173mm,386mm,2mm).offset(s*341mm,282mm,-82mm).material(phenol)
+    flank = box(4mm,165mm,376mm,1.8mm).offset(s*344mm,286mm,-82mm).material(satin)
+    stanchion = cylinder(7mm,206mm,1mm).offset(s*319mm,101mm,-244mm).rotate(x=-8deg).material(chrome)
+lower = plate([[105mm,-231mm],[105mm,96mm],[302mm,97mm],[302mm,-271mm]],646mm,bevel=1.5mm,plane="yz").offset(x=-323mm).material(satin)
+splash = box(632mm,171mm,10mm,3mm).offset(0,122mm,99mm).material(bright)
+canopy = box(675mm,136mm,376mm,3mm).offset(0,281mm,-83mm).material(satin)
+nose = box(659mm,106mm,135mm,4mm).offset(0,310mm,166mm).material(bright)
+component pozi():
+    dome = cylinder(4.1mm,2mm,0.85mm,sides=20).material(chrome)
+    for t in range(2):
+        slot = box(1mm,0.18mm,4.6mm).rotate(y=32+90*t).offset(y=1.88mm).material(powder)
+apron = box(679mm,78mm,3mm,1.3mm).offset(0,23mm,278mm).material(bright)
+drain = box(671mm,3mm,164mm,1mm).offset(0,95mm,189mm).material(powder)
+for side in [-1,1]:
+    cheek = box(4mm,80mm,178mm,1mm).offset(339mm*side,23mm,190mm).material(satin)
+    spine = box(28mm,175mm,9mm,2mm).offset(333mm*side,281mm,108mm).material(phenol)
+    rearguard = box(18mm,175mm,10mm,2mm).offset(336mm*side,281mm,-273mm).material(phenol)
+    gasket = box(9mm,3mm,370mm,1mm).offset(341mm*side,451mm,-81mm).material(rubber)
+    for y in [296mm,440mm]:
+        stud = pozi().offset(side*335mm,y,112mm).rotate(x=90)
+    for y in [136mm,269mm]:
+        screw = pozi().offset(side*307mm,y,104mm).rotate(x=90)
+    rail = cylinder(3.2mm,662mm).offset(-331mm,441mm,side*139mm-82mm).rotate(z=-90).material(chrome)
+    lip = box(680mm,6mm,4mm,1mm).offset(0,99mm,189mm+side*87mm).material(steel)
+    for i in range(4):
+        gridbar = box(12mm,6mm,167mm,0.9mm).offset(side*(41mm+i*82mm),97mm,188mm).material(satin)
+grate = cylinder(1.33mm,674mm,sides=16).offset(-337mm,103.67mm,108mm).rotate(z=-90).material(bright).array(23,[0,0,7.3mm])
+backwall = box(666mm,168mm,6mm,2mm).offset(0,283mm,-273mm).material(satin)
+backbadge = box(368mm,6mm,52mm,2mm).offset(0,363mm,-276mm).rotate(x=-90).material(steel)
+    .label("LA MARZOCCO",size=36mm,color="#AF1011",tracking=3mm,ink=0.9mm,density=4800)
+for x in [-1,1]:
+    warmer = box(334mm,3mm,364mm,1mm).offset(x*167.5mm,417mm,-82mm).material(satin)
+    for z in range(3):
+        vents = plate([176mm,75mm,4mm],1mm,bevel=0.25mm).offset(x*186mm,420mm,-186mm+z*104mm).material(steel)
+            .perforate(5mm,pitch=11mm,stagger=0,inset=6mm,representation="baked",density=3800)
+    railfoot = box(18mm,28mm,11mm,1mm).offset(x*326mm,416mm,-221mm).material(satin)
+    frontfoot = box(18mm,28mm,11mm,1mm).offset(x*326mm,416mm,57mm).material(satin)
+# Connected lettering on the stainless insert, drawn from the face-on badge.
+maker = material("#DBDAD4",0.31,0.65,size=[187mm,34mm],resolution=2048)
+    .mask("rim",path=[[0.018,0.09],[0.982,0.09],[0.982,0.91],[0.018,0.91],[0.018,0.09]],width=0.8mm,color="#A9ABA6",height=-0.16mm)
+    .mask("name",path=[[0.06,0.29],[0.06,0.71],[0.114,0.71],[0.114,0.29],[0.154,0.29],[0.154,0.71],[0.23,0.71],[0.23,0.29],[0.263,0.71],[0.296,0.29],[0.296,0.71],[0.351,0.71],[0.351,0.29],[0.391,0.29],[0.391,0.71],[0.45,0.71],[0.45,0.29],[0.49,0.29],[0.49,0.71],[0.667,0.71],[0.667,0.29],[0.624,0.29],[0.624,0.71]],width=3.45mm,color="#CB0C18",metallic=0,height=0.065mm)
+    .mask("z",path=[[0.54,0.29],[0.58,0.29],[0.54,0.71]],width=3.45mm,color="#CB0C18",metallic=0)
+    .mask("cco",path=[[0.663,0.29],[0.765,0.29],[0.717,0.29],[0.717,0.71],[0.94,0.71],[0.94,0.29],[0.897,0.29],[0.897,0.71]],width=3.45mm,color="#CB0C18",metallic=0)
+    .mask("c",path=[[0.804,0.71],[0.804,0.29],[0.847,0.29]],width=3.45mm,color="#CB0C18",metallic=0)
+    .mask("cross_a",path=[[0.114,0.5],[0.154,0.5]],width=3.3mm,color="#CB0C18",metallic=0)
+    .mask("cross_b",path=[[0.351,0.5],[0.391,0.5]],width=3.3mm,color="#CB0C18",metallic=0)
+    .mask("cross_r",path=[[0.45,0.5],[0.49,0.5]],width=3.3mm,color="#CB0C18",metallic=0)
+badge = plate([187mm,34mm,3mm],3mm,bevel=0.8mm).offset(-201mm,65mm,279mm).rotate(x=90).material(maker).uv("top")
+spec = plate([146mm,62mm,2mm],0.7mm).material(ivory)
+    .label("la marzocco       AV",size=10mm,color="#161617",offset=[0,-18mm],density=8500)
+    .label("MODEL    LINEA   2 AV       GRUPPI    2     ACCIAIO",size=4mm,color="#212226")
+    .label("CAFFE    || ||||| || ||| ||||| || | || ||| || ||",size=4mm,color="#212226",offset=[0,8mm])
+    .label("LA MARZOCCO S.R.L.     FIRENZE    MADE IN ITALY",size=3mm,color="#212226",offset=[0,21mm])
+    .offset(341mm,63mm,191mm).rotate(x=90,z=-90)
+check(frame.top,frame.bottom,distance=84mm)

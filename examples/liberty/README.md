@@ -6,7 +6,7 @@ The forms are original Meshwright profiles, sweeps, panels and solid primitives.
 
 ## Build from the project root
 
-Keep the source and its adjacent liberty folder together. The complete Meshwright source and all PNG inputs are included. Building them requires no Python packages or internet access.
+On a fresh checkout, [generate the sources](#regenerate-the-sources) first. Keep the resulting model and its adjacent liberty folder together.
 
     ./mw preview examples/statue-of-liberty.mesh
     ./mw check examples/statue-of-liberty.mesh --summary

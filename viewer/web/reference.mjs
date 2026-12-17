@@ -405,3 +405,22 @@ export function referenceTools(owner, reportError) {
   new ResizeObserver(draw).observe(ref);
   return { refresh, draw, orbit: () => mode('orbit') };
 }
+
+// Cycles uses a horizontal sensor gate. Keep the viewport aspect and pan
+// separately so perspective views retain their off-axis projection.
+export function cyclesView(cam, model, width, height, exposure) {
+  if (![width, height].every(v => Number.isInteger(v) && v >= 64 && v <= 16384))
+    throw Error('Use a viewport between 64 and 16384 pixels per side.');
+  cam.projection(model, width / height);
+  const span = Math.max(cam.width, cam.height * width / height) / cam.zoom;
+  const distance = Math.hypot(...cam.eye.map((x, i) => x - cam.target[i]));
+  const fov = (360 / Math.PI) * Math.atan(span / (2 * distance));
+  if (cam.perspective && !(fov >= 1 && fov <= 170))
+    throw Error('Use a horizontal field of view between 1 and 170 degrees.');
+  return {
+    position: [...cam.eye], target: [...cam.target], up: [...cam.axes()[1]],
+    width, exposure, viewport: { height, pan: [...cam.pan] },
+    projection: cam.perspective ? 'perspective' : 'orthographic',
+    ...(cam.perspective ? { fov } : { span }),
+  };
+}

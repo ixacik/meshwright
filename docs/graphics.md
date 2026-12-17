@@ -4,6 +4,19 @@ Set `size` on a material to the physical size of its UV tile, or let the compile
 
 ## Mark a part directly
 
+Put marks on the actual part. A separate box for text leaves an edge and can intersect the host. Chain several marks for different positions on one face.
+
+```python
+asset Saddle:
+    steel = material("#DCE0E2",.15,1)
+    saddle = plate([10mm,20mm,1mm],1.4mm,[[[0,2mm],[4mm,8mm,2mm],0,.2mm]],bevel=.2mm)
+        .material(steel)
+        .engrave("LEFT",size=1.5mm,offset=[-3.3mm,1.5mm],rotate=-90,density=18000)
+        .engrave("RIGHT",size=1.5mm,offset=[3.3mm,1.5mm],rotate=90)
+```
+
+For `.label`, `.engrave` and text masks, `offset=[dx,dy]` moves the anchor from `at` (default centre) in physical units. Positive values move right and down, along local X and Z on a standard top face. The displacement applies inside each repeat and atlas cell before rotating the text about the new anchor. The anchor must remain in the cell. JSON uses metres.
+
 ```python
 asset Markings:
     graphite = material("#202022",0.48,resolution=256)

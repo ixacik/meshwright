@@ -25,6 +25,14 @@ openings. Inspect the skin in isolation to see the cut edges.
 ./mw render examples/bonnet.mesh skin.png 25 48 900 zebra skin
 ```
 
+## Smooth a local ripple and preserve nearby details
+
+Use `.polish([.74,.44],[.26,.32],strength=.75,iterations=8,protect=[[[.62,.18],[.95,.37]]])` after the feature that needs smoothing. The first two arguments give the UV centre and elliptical radii. Each pass reduces abrupt changes of curvature along the direction opposite `back`. It keeps projected positions, the perimeter and the next row of controls fixed. The strength fades to zero at the ellipse boundary.
+
+`protect` accepts up to 32 rectangles given by lower and upper UV corners. It preserves the sampled positions at this stage. Subsequent sculpting, locks and pane fitting can still move them. Strength must be above zero and at most one. Iterations range from 1 to 64. The footprint of a smoothing step depends on the sampled grid. Inspect at the intended resolution with zebra lighting. For global smoothing of the sparse input use `.fair` or `.relax`.
+
+In JSON append `{"polish":{"center":[0.74,0.44],"radii":[0.26,0.32],"protect":[[[0.62,0.18],[0.95,0.37]]]}}` to the patch's `features`. See [CoachworkStudy](../examples/CoachworkStudy.mesh) for a protected lamp recess.
+
 ## Choosing the base surface
 
 Use exactly one of these inputs.
@@ -401,8 +409,13 @@ final highlight.
 
 - `normal_offset=true` uses the length of `back` as shell thickness along
   local inward normals. The direction of `back` still selects the outside.
-  Local offset inversions report the failed cell. Inspect global intersections
-  separately. Use the fixed translation mode for legacy rolled lips.
+  Local offset inversions report the failed cell. The compiler also checks
+  the resulting shell for contact between triangles with disjoint vertex
+  sets, including distant faces and opening walls. An intersection reports
+  both triangle indices and approximate patch UVs. This check covers the
+  sampled shell before subsequent modifiers. Review the final surface with
+  `no_self_intersections` after further edits. Use the fixed translation mode
+  for legacy rolled lips.
 - On ridge, groove, crease and pinch, `metric=true` measures half-width
   in metres by nearest 3D distance to a curve on the sampled skin. This is
   a chord distance. Avoid paths passing close to a second fold of the surface.

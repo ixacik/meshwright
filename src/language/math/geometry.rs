@@ -15,6 +15,7 @@ pub(super) fn known(name: &str) -> bool {
             | "intersect_plane"
             | "arc_length"
             | "arc_point"
+            | "nearest_index"
             | "project_path"
             | "project_grid"
             | "intersect_grid"
@@ -81,7 +82,7 @@ pub(super) fn evaluate(p: &mut Parser<'_>, name: &str, d: usize) -> Result<Value
     let rest = args.as_slice();
     match (name, rest) {
         ("matmul", [b]) => matrix_product(first, b),
-        ("arc_length" | "arc_point" | "project_path", _) => {
+        ("arc_length" | "arc_point" | "project_path" | "nearest_index", _) => {
             p.functions.query(first.as_array().map_or(0, Vec::len))?;
             path_query(name, first, rest)
         }
@@ -182,6 +183,17 @@ fn path_query(name: &str, path: &Value, rest: &[Value]) -> Result<Value> {
                 remaining -= step;
             }
             vector(*points.last().unwrap(), n)
+        }
+        ("nearest_index", [point]) => {
+            let p = xyz(point, n)?;
+            let index = (0..points.len())
+                .min_by(|&a, &b| {
+                    points[a]
+                        .distance_squared(p)
+                        .total_cmp(&points[b].distance_squared(p))
+                })
+                .unwrap();
+            Ok(serde_json::json!(index))
         }
         ("project_path", [point]) => {
             let p = xyz(point, n)?;

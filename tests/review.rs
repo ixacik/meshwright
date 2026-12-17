@@ -167,6 +167,7 @@ fn build_runs_sidecar_on_glazed_assembly_at_every_level() {
         .arg("build")
         .arg(file)
         .arg(&output)
+        .arg("--all-lods")
         .output()
         .unwrap();
     assert!(

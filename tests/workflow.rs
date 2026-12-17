@@ -64,7 +64,7 @@ fn build_strict_reports_a_coarse_only_corner_failure() {
         .material(m).fit_in(host,0,gap=0.25mm)
 "#;
     let mut child = Command::new(env!("CARGO_BIN_EXE_meshwright"))
-        .args(["build", "-", "--strict", "--summary"])
+        .args(["build", "-", "--strict", "--summary", "--all-lods"])
         .arg(&out)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

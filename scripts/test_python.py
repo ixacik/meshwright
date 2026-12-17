@@ -12,6 +12,111 @@ from meshwright import Asset, MeshError, expr, mm
 
 
 class Bindings(unittest.TestCase):
+    def test_solve_without_writes(self):
+        model = Asset("Solve")
+        width = model.let("width", 25*mm)
+        paint = model.material("paint")
+        body = model.box("body", width, 2*mm, 12*mm).material(paint)
+        with tempfile.TemporaryDirectory() as folder:
+            path = model.save(Path(folder) / "assembly.mesh")
+            with model.session() as q:
+                report = q.solve({
+                    "controls": [{"name": width, "min": 10*mm, "max": 50*mm}],
+                    "goals": [{"from": body.left, "to": body.right, "measure": "distance",
+                               "target": 36, "tolerance": 0.1}],
+                })
+                self.assertTrue(report["ok"])
+                self.assertAlmostEqual(report["controls"][0]["value"], 36*mm, places=5)
+                self.assertEqual(path.read_text(), model.source())
+                self.assertEqual(q.revision, 1)
+                self.assertIn("priorities", q.critique(folder, part=body, closeups=False))
+                with self.assertRaises(ValueError):
+                    model.update(width=40*mm, missing=1)
+                self.assertEqual(path.read_text(), model.source())
+                model.update(**{c["name"]: c["value"] for c in report["controls"]})
+                model.save(path)
+                self.assertEqual(q.reload()["changed_count"], 1)
+                low, high = q.inspect(body)["parts"][0]["bounds"]
+                self.assertAlmostEqual(high[0]-low[0], 36*mm, places=5)
+
+    def test_native_sampling_and_session(self):
+        model = Asset("BodyPanel", capture_source=True)
+        paint = model.material("paint")
+        depth = model.let("crown", 8*mm)
+
+        @model.function
+        def skin(u, v):
+            return [(2*u-1)*180*mm, 4*depth*u*(1-u), -500*mm*v]
+
+        panel = model.patch("panel1", skin.fair_grid(2, 2, 0.1*mm, 3), [0, -2*mm, 0]).material(paint)
+
+        @model.component
+        def stud(local, r):
+            shank = local.cylinder("shank", r, 8*mm).material(paint)
+            local.cylinder("head", 2*r, 2*mm).attach(shank.top).material(paint)
+
+        stud("bolt", mm)
+        self.assertIn("fair_grid(skin,2,2,0.0001,3)", model.source())
+        self.assertLess(len(model.source()), 1600)
+        with self.assertRaises(RuntimeError):
+            model.session()
+        with tempfile.TemporaryDirectory() as folder:
+            path = model.save(Path(folder) / "panel.mesh")
+            with model.session() as q:
+                self.assertEqual(q.initial["instances"], 3)
+                self.assertEqual(q.revision, 1)
+                info, group = q.batch({"op": "inspect", "part": panel},
+                                      {"op": "inspect", "group": "bolt"})
+                part = info["parts"][0]
+                self.assertAlmostEqual(part["bounds"][1][1], 8*mm)
+                self.assertIn("test_python.py:", part["source"])
+                self.assertEqual(group["instances"], 2)
+                self.assertTrue(all("test_python.py:" in p["source"] for p in group["parts"]))
+                self.assertEqual(q.explain(panel)["source"], part["source"])
+                self.assertIn("top", q.understand(panel)["anchors"])
+                self.assertEqual(len(q.neighbors(panel, limit=1)["neighbors"]), 1)
+                self.assertEqual(len(q.space(panel, axis=[0, 1, 0])["rays"]), 1)
+                result = q.influence(panel, [{"name": "crown", "step": mm}], anchor="top")
+                self.assertEqual(len(result["effects"]), 1)
+                path.write_text("invalid edit")
+                with self.assertRaises(MeshError):
+                    q.reload()
+                self.assertEqual(q.inspect(panel)["revision"], 1)
+                panel.offset(y=mm)
+                model.save(path)
+                change = q.reload(compact=False)
+                self.assertEqual(change["revision"], 2)
+                self.assertEqual(change["changed"], ["panel1"])
+                self.assertEqual(change["reused"], 2)
+                with self.assertRaisesRegex(MeshError, "stale revision"):
+                    q.request("inspect", revision=1)
+            with self.assertRaises(RuntimeError):
+                q.reload()
+
+    def test_function_capture(self):
+        model = Asset("Samples")
+        paint = model.material("paint")
+
+        @model.function
+        def skin(u, v):
+            return [u, abs(u-0.5)**2, -v]
+
+        @model.function
+        def rim(t):
+            return [expr("cos", t), expr("sin", t)]
+
+        model.panel("sheet", skin.grid(12, 4), [0, -mm, 0]).material(paint)
+        model.extrude("collar", rim.sample(0, 360, 20, closed=True), mm).material(paint)
+        self.assertEqual(model.check()["instances"], 2)
+        self.assertIn("grid_sample(skin", model.source())
+        def default(x=1):
+            return x
+
+        with self.assertRaises(TypeError):
+            model.function(default)
+        with self.assertRaises(TypeError):
+            bool(skin(0, 1))
+
     def test_documented_example(self):
         source = (ROOT / "docs" / "python.md").read_text()
         example = source.split("```python\n")[1].split("```")[0]
@@ -41,7 +146,9 @@ class Bindings(unittest.TestCase):
             self.assertAlmostEqual(model.inspect(body.top)["position"][1], 0.002)
             model.render(root / "sample.png", width=128, part=body, lod=1)
             self.assertTrue((root / "sample.png").read_bytes().startswith(b"\x89PNG"))
-            self.assertEqual(len(model.build(root / "out")["lods"]), 2)
+            self.assertEqual(model.build(root / "out")["lods"], [])
+            self.assertFalse((root / "out" / "lod1.glb").exists())
+            self.assertEqual(len(model.build(root / "out", all_lods=True)["lods"]), 2)
             for name in ["model.glb", "lod1.glb", "lod2.glb"]:
                 self.assertEqual((root / "out" / name).read_bytes()[:4], b"glTF")
             source.write_text("external edit")

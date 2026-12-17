@@ -1,0 +1,49 @@
+asset CoachworkStudy:
+    include "components/coachwork.mesh"
+    # Three independent controls for the engineering exercise.
+    roof = 14mm
+    vent = .08
+    haunch = 24mm
+
+    paint = material("#155860",.23,.57,clearcoat=1)
+    rubber = material("#171F24",.54)
+    dark = material("#0C141B",.35,.2)
+    metal = material("#CCD6D8",.2,.87)
+    glass = material("#81AABC",.12,transmission=.72,ior=1.5,thickness=4mm)
+    lens = material("#E9341E",.12,transmission=.74,ior=1.5,thickness=3mm)
+    glow = material("#FC5730",.18,emissive="#F64421")
+
+    sill = [[-600mm,-340mm,-40mm],[0,-340mm,-15mm],[600mm,-340mm,-20mm]]
+    belt = [[-600mm,0,0],[0,0,34mm],[600mm,0,haunch]]
+    rail = [[-600mm,340mm,-92mm],[0,340mm,-64mm],[600mm,340mm,-106mm]]
+    window = [[.17,.50],[.64,.50],[.58,.82],[.28,.82]]
+    quarter = [[.75,.50],[.91,.50],[.79,.74],[.67,.82]]
+    outlet = [[vent,.19],[vent+.19,.19],[vent+.22,.35],[vent+.04,.35]]
+    light = [[.64,.18],[.91,.21],[.94,.37],[.61,.34]]
+
+    body = patch([sill,belt,rail],[0,0,-3mm],resolution=[100,80],normal_offset=true)
+        .crown(roof)
+        .inflate([.82,.38],[.22,.31],haunch)
+        .polish([.74,.44],[.26,.32],protect=[[[.62,.18],[.95,.37]]])
+        .region("window",window,depth=28mm,lip=7mm,gasket=6mm,clearance=1mm,
+                thickness=4mm,rim=paint,wall=dark,seal=rubber,cover=glass,floor=dark)
+        .pane("window",[-114mm,108.8mm,28mm],[282mm,0,0],[0,108.8mm,-29mm],
+              crown=[9mm,9mm],transition=[.14,.15])
+        .region("quarter",quarter,depth=26mm,lip=7mm,gasket=6mm,clearance=1mm,
+                thickness=4mm,rim=paint,wall=dark,seal=rubber,cover=glass,floor=dark)
+        .region("outlet",outlet,depth=38mm,lip=7mm,edge_radius=2mm,rim=paint,wall=rubber,floor=dark)
+        .louvers("outlet",3,metal,span=[.14,.86],thickness=3mm,drop=17mm,rise=12mm,
+                 margin=4mm,mounts=rubber,overlap=-.28)
+        .region("lamp",light,depth=65mm,lip=7mm,gasket=4mm,clearance=1mm,
+                thickness=3mm,rim=metal,wall=dark,seal=rubber,cover=lens,floor=dark)
+        .material(paint)
+
+    # Tangent-mounted metal and a transfer projected onto the skin.
+    badge = cylinder(24mm,3mm,.7mm).material(metal).rigid(.05mm)
+        .seat(body.surface(.385,.27),radius=21mm,gap=1mm,compression=1mm)
+    inset = cylinder(20mm,1mm).material(paint).attach(badge.top)
+    mark = print_on(body,[-56mm,-156mm,25mm],[0,0,1],[84mm,26mm],reach=70mm)
+        .material(metal).label("GT",18mm,density=9000)
+
+    # The mounting frame follows the lens. One shared carrier sets the pitch.
+    rear = lamp_bank(lamp_cover,[.5,.42],26mm,3,76mm,rubber,metal,glow)

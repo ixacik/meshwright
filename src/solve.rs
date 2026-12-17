@@ -36,9 +36,11 @@ impl Frame {
         self.child(p, rot)
     }
 }
+mod anchor_ray;
 mod cache;
 mod landmarks;
 mod reflect;
+mod rigid;
 pub use cache::CompileCache;
 
 #[derive(Clone)]
@@ -94,6 +96,9 @@ impl Instance {
                 crate::fitting::edge(self, &s[5..s.len() - 1])
             }
             s if s.starts_with("surface(") && s.ends_with(')') => crate::bridge::anchor(self, s),
+            s if s.starts_with("ray(") && s.ends_with(')') => {
+                anchor_ray::cast(self, &s[4..s.len() - 1])
+            }
             s if s.starts_with("side(") && s.ends_with(')') => {
                 let err = "E105 use side(degrees,fraction) with 0 < fraction < 1";
                 let (a, t) = s[5..s.len() - 1].split_once(',').ok_or(err)?;
@@ -144,7 +149,7 @@ impl Instance {
                 })
             }
             _ => Err(format!(
-                "E104 unknown anchor '{key}'. Use origin, center, top, bottom, solid left/right/front/back, side(angle,fraction), surface(u,v), or a tube's start/end"
+                "E104 unknown anchor '{key}'. Use origin, center, top, bottom, solid left/right/front/back, side(angle,fraction), surface(u,v), ray(x,y,z,dx,dy,dz), or a tube's start/end"
             )),
         }
     }
@@ -313,8 +318,11 @@ pub(crate) fn valid_name(s: &str) -> bool {
         && s.bytes()
             .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
 }
-pub(crate) fn dependencies(p: &Part) -> Vec<&str> {
+pub fn dependencies(p: &Part) -> Vec<&str> {
     let mut refs: Vec<_> = p.on.as_deref().into_iter().collect();
+    if let Some(span) = &p.between {
+        refs.extend([span.from.as_str(), span.to.as_str()]);
+    }
     if let Form::Patch(patch) = &p.form {
         refs.extend(patch.dependencies());
     }
@@ -383,6 +391,46 @@ fn insert(
     shared: Option<Arc<Mesh>>,
     refresh: &[usize],
 ) -> Result<()> {
+    if let Some(band) = &p.band {
+        let host = scene.parts.get(&band.host).ok_or("band host missing")?;
+        let [lo, hi] = host.mesh.bounds();
+        let mid = (lo + hi) * 0.5;
+        let radius = host
+            .mesh
+            .points
+            .iter()
+            .map(|p| (p.x - mid.x).hypot(p.z - mid.z))
+            .fold(0., f32::max);
+        let mut resolved = p.clone();
+        if let Form::Ring {
+            inner,
+            outer,
+            height,
+            ..
+        } = &mut resolved.form
+        {
+            let thickness = *outer - *inner;
+            *inner = radius + band.gap;
+            *outer = *inner + thickness;
+            resolved.offset.y -= *height * 0.5;
+        }
+        resolved.band = None;
+        return insert(scene, &resolved, n, lod, lightmap, None, refresh);
+    }
+    if let Some(span) = &p.between {
+        let resolved = span.resolve(p, scene)?;
+        return insert(scene, &resolved, n, lod, lightmap, None, refresh);
+    }
+    require(
+        p.rigid.is_none()
+            || (p.pockets.is_empty()
+                && p.edge_fillet.is_none()
+                && p.regions.is_empty()
+                && p.split.is_none()
+                && p.returns.is_empty()
+                && !matches!(p.form, Form::Reflect(_) | Form::PrintOn(_))),
+        "E429 .rigid needs a single source mesh. Protect the original part before reflecting or mounting it",
+    )?;
     if let Form::Reflect(plane) = &p.form {
         return reflect::insert(scene, p, plane, lod, shared);
     }
@@ -401,7 +449,13 @@ fn insert(
             .map_err(|e| format!("E421 cannot mount behind '{}': {e}", mount.cover))?
     } else {
         match &p.on {
-            Some(r) => scene.anchor(r)?,
+            Some(r) => scene.anchor(r).map_err(|e| {
+                if e.starts_with("E108") {
+                    format!("{e} at {r}. Move the opening or place the whole mounting footprint on intact skin")
+                } else {
+                    e
+                }
+            })?,
             None => Frame {
                 p: Vec3::ZERO,
                 q: Quat::IDENTITY,
@@ -432,6 +486,7 @@ fn insert(
         }
         Form::Sweep { path, .. } => path.clone(),
         Form::ProfileSweep(sweep) => sweep.path.clone(),
+        Form::Indexed(indexed) => indexed.route.clone().unwrap_or_default(),
         _ => vec![],
     };
     let (count, r, phase) = p
@@ -484,7 +539,26 @@ fn insert(
         .as_ref()
         .filter(|alt| lod >= usize::from(alt.from_lod))
         .map_or(&p.material, |alt| &alt.material);
-    let mesh = if let Some(mesh) = shared {
+    let mesh = if let Form::PrintOn(mark) = &p.form {
+        require(
+            p.radial.is_none()
+                && p.behind.is_none()
+                && p.offset == Vec3::ZERO
+                && p.rotate == Vec3::ZERO
+                && p.modifiers.is_empty()
+                && p.uv == crate::spec::Uv::default(),
+            "print_on uses its host frame and its own UVs. Set at and right on the projector",
+        )?;
+        let mut mesh = mark.build(
+            &scene
+                .parts
+                .get(&mark.host)
+                .ok_or("missing print host")?
+                .mesh,
+        )?;
+        scene.textures[material].map_mesh(&mut mesh, &p.uv, lightmap)?;
+        Arc::new(mesh)
+    } else if let Some(mesh) = shared {
         mesh
     } else {
         let (mut mesh, mut crease) = match &p.form {
@@ -511,7 +585,9 @@ fn insert(
             _ => build(&p.form, n, &path, lod).map_err(locate)?,
         };
         let mut sample_lod = lod;
+        let mut rigid_check;
         loop {
+            let mut rest = p.rigid.as_ref().map(|_| mesh.points.clone());
             if !p.modifiers.is_empty() {
                 require(
                     p.radial.is_none()
@@ -521,7 +597,7 @@ fn insert(
                         }),
                     "target fitting needs an individual instance. Expand radial copies with for",
                 )?;
-                crate::modifiers::apply(
+                crate::modifiers::apply_tracked(
                     &p.modifiers,
                     &mut mesh,
                     &mut path,
@@ -529,9 +605,14 @@ fn insert(
                     scene,
                     lod,
                     &mut crease,
+                    rest.as_mut(),
                 )?;
                 mesh.modifier_resolution = Some((n, lod));
             }
+            rigid_check = match (&p.rigid, rest) {
+                (Some(guard), Some(rest)) => Some(guard.check(&p.id, &rest, &mesh.points)?),
+                _ => None,
+            };
             mesh.finish_shaded(crease, p.shading).map_err(locate)?;
             let auto = p.shading == crate::spec::Shading::Auto;
             if auto && p.modifiers.is_empty() {
@@ -546,7 +627,9 @@ fn insert(
             if auto {
                 match &p.form {
                     Form::Blend(b) => crate::blend::fair_join_normals(&mut mesh, b.radius > 0.),
+                    Form::Envelope(e) => crate::blend::fair_join_normals(&mut mesh, e.radius > 0.),
                     Form::Sdf(s) => crate::blend::fair_join_normals(&mut mesh, s.radius > 0.),
+                    Form::Implicit(_) => crate::blend::fair_join_normals(&mut mesh, true),
                     _ => (),
                 }
             }
@@ -576,14 +659,29 @@ fn insert(
             }
             break;
         }
+        if let Some(check) = rigid_check {
+            scene.checks.push(check);
+        }
         scene.textures[material].map_mesh(&mut mesh, &p.uv, lightmap)?;
         Arc::new(mesh)
     };
+    if (matches!(p.form, Form::PrintOn(_)) || matches!(p.uv.mapping, crate::spec::Mapping::Top))
+        && let Some(ink) = &scene.textures[material].ink
+    {
+        ink.check(&mesh, &p.id, &mut scene.warnings, &p.uv);
+    }
+    for (_, issue) in &mesh.slope_issues {
+        scene.warnings.push(format!("W317 {} {issue}", p.id));
+    }
     mesh.report_sculpts(&p.id, &mut scene.warnings);
     mesh.report_bevels(&p.id, &mut scene.warnings);
     mesh.report_thin(&p.id, &mut scene.warnings);
     scene.triangles += mesh.triangles.len() * count;
     require(scene.triangles <= 3_000_000, "scene exceeds 3M triangles")?;
+    let placement = match &p.distribute {
+        Some(d) => d.position(scene, base, rot, &mesh, p.offset)?,
+        None => p.offset,
+    };
     for i in 0..count {
         let id = if p.radial.is_some() {
             format!("{}[{i}]", p.id)
@@ -591,7 +689,7 @@ fn insert(
             p.id.clone()
         };
         let spin = Quat::from_rotation_y(phase + TAU * i as f32 / count as f32);
-        let mut frame = base.child(p.offset + spin * Vec3::X * r, spin * rot);
+        let mut frame = base.child(placement + spin * Vec3::X * r, spin * rot);
         if let Some(mount) = &p.behind {
             crate::fitting::seat(scene, &id, &mesh, mount, &mut frame, base, p.offset.y)?;
         }
@@ -654,6 +752,7 @@ impl<'a> Compiler<'a> {
         })
     }
     fn active_materials(asset: &'a Asset) -> Result<Vec<(&'a String, &'a crate::spec::Material)>> {
+        crate::appearance::validate(asset)?;
         let valid_color = |s: &str| {
             s.len() == 7 && s.starts_with('#') && s[1..].bytes().all(|c| c.is_ascii_hexdigit())
         };
@@ -708,6 +807,76 @@ impl<'a> Compiler<'a> {
         self.assemble(lod, None)
     }
     fn assemble(&self, lod: u8, cache: Option<&mut cache::Generation>) -> Result<Scene> {
+        if let Some(target) = self.asset.silhouette
+            && lod == 0
+        {
+            require(
+                target.0.is_finite() && target.0 > 0. && target.1.is_finite() && target.1 > 0.,
+                "silhouette needs [positive error in pixels, positive pixels per metre]",
+            )?;
+            require(
+                target.2.is_none_or(Vec3::is_finite),
+                "silhouette eye must be finite",
+            )?;
+            let reference =
+                if target.2.is_some() || self.asset.parts.iter().any(|p| p.band.is_some()) {
+                    Some(self.tessellate(lod, None, &BTreeMap::new())?)
+                } else {
+                    None
+                };
+            let adaptive: Vec<_> = self
+                .asset
+                .parts
+                .iter()
+                .filter_map(|p| {
+                    target
+                        .segments(p, reference.as_ref())
+                        .map(|(n, r)| (&p.id, n, r))
+                })
+                .collect();
+            let mut counts: BTreeMap<_, _> = adaptive
+                .iter()
+                .map(|(id, n, _)| ((*id).clone(), *n))
+                .collect();
+            // Projected size may depend on other parts in the preliminary pass.
+            let mut scene =
+                self.tessellate(lod, if reference.is_some() { None } else { cache }, &counts)?;
+            if let Some(limit) = self.asset.triangle_budget {
+                for _ in 0..4 {
+                    if scene.triangles <= limit {
+                        break;
+                    }
+                    let scale = (limit as f32 / scene.triangles as f32).sqrt().min(0.9);
+                    let mut changed = false;
+                    for v in counts.values_mut() {
+                        let next = ((*v as f32 * scale) as usize / 4 * 4).max(12);
+                        changed |= next < *v;
+                        *v = next;
+                    }
+                    if !changed {
+                        break;
+                    }
+                    scene = self.tessellate(lod, None, &counts)?;
+                }
+            }
+            let mut misses = 0;
+            let mut examples = Vec::new();
+            for (id, _, px) in &adaptive {
+                let segments = counts[*id];
+                let error = px * (1. - (PI / segments as f32).cos());
+                if error > target.0 + 1e-5 {
+                    misses += 1;
+                    if examples.len() < 6 {
+                        examples.push(json!({"part":id,"segments":segments,"error_px":error}));
+                    }
+                }
+            }
+            if misses > 0 {
+                scene.warnings.push(format!("W318 {misses} silhouette targets missed at segment or triangle limit. Inspect silhouette checks"));
+            }
+            scene.checks.push(json!({"silhouette":{"target_px":target.0,"eye":target.2,"scale":target.1,"scale_unit":if target.2.is_some(){"focal_px"}else{"pixels_per_metre"},"tested":adaptive.len(),"missed":misses,"examples":examples}}));
+            return Ok(scene);
+        }
         let Some(width) = self.asset.visibility_lod else {
             return self.tessellate(lod, cache, &BTreeMap::new());
         };
@@ -760,6 +929,26 @@ impl<'a> Compiler<'a> {
         let mut ids = BTreeSet::new();
         let mut pending = Vec::new();
         for p in &asset.parts {
+            if p.radial.is_some() {
+                require(
+                    p.joint.is_none() && p.access.is_none() && p.reach.is_none(),
+                    "use individual instances or review selectors for radial fit checks",
+                )?;
+            }
+            if let Some(s) = &p.slide {
+                s.validate().map_err(|e| format!("{}: {e}", p.id))?;
+                require(
+                    p.spin.is_none()
+                        && p.hinge.is_none()
+                        && p.behind.is_none()
+                        && p.radial.is_none()
+                        && !matches!(
+                            p.form,
+                            Form::Pipe { .. } | Form::Bridge(_) | Form::Blend(_) | Form::PrintOn(_)
+                        ),
+                    "slide requires a single rigid root without spin or hinge",
+                )?;
+            }
             if let Some(h) = &p.hinge {
                 h.validate().map_err(|e| {
                     format!("{} {}: {e}", p.source.as_deref().unwrap_or("part"), p.id)
@@ -802,6 +991,16 @@ impl<'a> Compiler<'a> {
             }
             if !asset.materials.contains_key(&p.material) {
                 return Err(format!("E004 {}: unknown material '{}'", p.id, p.material));
+            }
+            if matches!(p.form, Form::PrintOn(_)) {
+                let mat = &asset.materials[&p.material];
+                require(
+                    mat.alpha_cutoff.is_some_and(|cut| cut > 0.)
+                        && mat.tile.is_none()
+                        && mat.orientation == 0.
+                        && p.lod_material.is_none(),
+                    "print_on needs an untiled alpha-masked material. Chain .label or .decal, or supply a transparent ink mask with alpha_cutoff",
+                )?;
             }
             let bake = p.behind.as_ref().is_some_and(|m| m.bake);
             if bake && !p.detail {
@@ -879,12 +1078,35 @@ impl<'a> Compiler<'a> {
                             );
                         }
                     }
-                    let segments = if capture {
+                    let segments = if let Some([error, scale]) = p.sampling {
+                        require(
+                            error.is_finite() && error > 0. && scale.is_finite() && scale > 0.,
+                            "sampling needs positive error_px and px_per_m",
+                        )?;
+                        let (sides, radius) = crate::assembly::Silhouette(error, scale, None)
+                            .segments(p, None)
+                            .ok_or("sampling requires a round form without explicit sides")?;
+                        if !radius.is_finite()
+                            || radius * (1. - (PI / sides as f32).cos()) > error + 1e-5
+                        {
+                            return Err(format!("{} sampling exceeds the 192 segment limit", p.id));
+                        }
+                        // A global silhouette or stricter local target can only increase detail.
+                        let local = if capture {
+                            sides
+                        } else {
+                            (sides >> lod).max(12)
+                        };
+                        counts.get(&p.id).copied().unwrap_or(0).max(local)
+                    } else if capture {
                         asset.segments
                     } else {
                         counts.get(&p.id).copied().unwrap_or(n)
                     };
-                    let share = p.modifiers.is_empty()
+                    let share = p.between.is_none()
+                        && p.rigid.is_none()
+                        && p.band.is_none()
+                        && p.modifiers.is_empty()
                         && p.pockets.is_empty()
                         && p.edge_fillet.is_none()
                         && p.behind.is_none()
@@ -1005,6 +1227,18 @@ impl<'a> Compiler<'a> {
                 }
             }
         }
+        crate::review::validate_inline(asset)?;
+        if lod == 0 && !asset.sectors.is_empty() {
+            let counts = crate::world::validate(asset, &scene)?;
+            scene.checks.push(json!({"sectors":counts}));
+        }
+        for rule in &asset.topology {
+            let instance = scene
+                .parts
+                .get(&rule.part)
+                .ok_or_else(|| format!("E401 topology unknown part '{}'", rule.part))?;
+            scene.checks.push(instance.mesh.topology(rule)?);
+        }
         for c in &asset.checks {
             require(
                 c.distance >= 0. && c.tolerance >= 0.,
@@ -1115,6 +1349,7 @@ impl<'a> Compiler<'a> {
             }
         }
         crate::texture::weather::apply(&mut scene, asset)?;
+        crate::appearance::apply(&mut scene, asset)?;
         Ok(scene)
     }
 }

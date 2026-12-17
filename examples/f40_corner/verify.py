@@ -32,7 +32,7 @@ def require(condition, reason):
 
 
 def verify(file, output, edits):
-    run("build", file, output)
+    run("build", file, output, "--all-lods")
     report = json.loads((output / "report.json").read_text())
     bounds = {p["id"]: p["bounds"] for p in report["parts"]}
     hits = []

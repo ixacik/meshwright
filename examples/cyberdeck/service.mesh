@@ -1,0 +1,31 @@
+# The detachable power cassette, service hatch and RF heat sink face down.
+component underside():
+    rim = plate([145mm,80mm,4mm],.53mm,bevel=.23mm).material(gap).shading("machined")
+    panel = plate([144mm,79mm,3.8mm],.49mm,bevel=.2mm).offset(y=.53mm).material(shell).shading("machined")
+    battery_pack = plate([85mm,53mm,3mm],.86mm,bevel=.33mm).offset(-20mm,1.02mm,0)
+        .material(oxide).shading("machined")
+        .label("K I T E    /    VX-04",at=[.48,.33],size=5.1mm,ink=.06mm,color="#B6B6C5",density=18000)
+        .label("POWER MODULE     48 Wh   /   14.8 V",at=[.48,.51],size=2.58mm,color="#B6B6C5")
+        .label("K04-77-0193     /     SERVICE ACCESS",at=[.48,.65],size=2.18mm,color="#90909D")
+    for x in [-66mm,66mm]:
+        for z in [-32mm,32mm]:
+            stud = fastener(-27deg).offset(x,1.02mm,z)
+    for x in [-46mm,6mm]:
+        latch = box(17mm,.62mm,7mm,.26mm).offset(x,1.02mm,32mm).material(gap)
+        release = box(10mm,.28mm,5mm,.13mm).offset(x-2mm,1.64mm,32mm).material(safety)
+    vent = plate([32mm,57mm,2mm],.45mm,bevel=.16mm).offset(45mm,1.02mm,0).material(gap).shading("machined")
+    for i in range(13):
+        slot = box(27mm,.48mm,1.86mm,.22mm).offset(45mm,1.47mm,(i-6)*4.1mm).material(blued)
+    for i in range(9):
+        pad = cylinder(1.34mm,.42mm,.11mm).offset((i-4)*4mm,1.02mm,-33mm).material(gold)
+hatch = underside().rotate(x=180deg).offset(y=2mm)
+for i in [-1,1]:
+    heatsink = box(14mm,4.32mm,37mm,.68mm).rotate(z=-i*90deg).offset(99.44mm*i,11mm,0).material(gap)
+    blade = box(13.18mm,3.2mm,1.58mm,.41mm).rotate(y=i*14deg).material(blued)
+        .distribute(11,across=heatsink.top,axis="z",margin=.4mm,gap=-.24mm,interleave=true)
+        .joint(heatsink,.3mm,"y")
+for x in [-42mm,42mm]:
+    bezel_plate = plate([35mm,12mm,2mm],1.2mm,bevel=.32mm).offset(x,11mm,-46.74mm)
+        .rotate(x=-90deg).material(oxide).perforate(1.27mm,pitch=2.11mm,inset=1.5mm,density=16000)
+back_plate = plate([40mm,11mm,1mm],.86mm,bevel=.29mm).offset(0,11mm,-46.86mm)
+    .rotate(x=-90deg).material(blued).label("KITE   /   04    RF",size=3.26mm,ink=.04mm,density=16000)

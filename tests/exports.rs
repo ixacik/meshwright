@@ -165,3 +165,31 @@ fn native_packing_keeps_browser_files_and_compresses_all_lods() {
         }
     }
 }
+
+#[test]
+fn build_exports_full_detail_unless_coarse_levels_are_requested() {
+    let dir = Fixture::new("levels");
+    for flag in [None, Some("--all-lods"), Some("--texture-lod")] {
+        let folder = dir.0.join(flag.unwrap_or("full"));
+        let output = Command::new(env!("CARGO_BIN_EXE_meshwright"))
+            .current_dir(&dir.0)
+            .args(["build", "fixture.mesh", "--summary", "--strict"])
+            .arg(&folder)
+            .args(flag)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let summary: Value = serde_json::from_slice(&output.stdout).unwrap();
+        let report: Value =
+            serde_json::from_slice(&fs::read(folder.join("report.json")).unwrap()).unwrap();
+        assert!(folder.join("model.glb").exists());
+        assert_eq!(report["texture_lod"], flag == Some("--texture-lod"));
+        for file in ["lod1.glb", "lod2.glb"] {
+            assert_eq!(folder.join(file).exists(), flag.is_some());
+        }
+        for result in [report, summary] {
+            let levels = result["lods"].as_array().unwrap();
+            assert_eq!(levels.len(), if flag.is_some() { 2 } else { 0 });
+        }
+    }
+}

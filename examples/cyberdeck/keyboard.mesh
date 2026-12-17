@@ -1,0 +1,49 @@
+# The switch matrix has 12 columns per row. Thumb keys share the bottom row.
+legends = [
+    ["","1","2","3","4","5","6","7","8","9","0","←"],
+    ["","Q","W","E","R","T","Y","U","I","O","P","/"],
+    ["","A","S","D","F","G","H","J","K","L",";",""],
+    ["","Z","X","C","V","B","N","M",",",".","↑",""],
+    ["","","","","","","","","","←","↓","→"]]
+shifted = [
+    ["","!","@","#","$","%","^","&","*","(",")","DEL"],
+    ["","01","02","03","04","05","06","07","08","09","10","?"],
+    ["","~","|","[","]","{","}","+","-","=",":",""],
+    ["","<",">","_","*","/","'","@","<",">","PG",""],
+    ["","","","","","","","","","HM","PG","EN"]]
+modifiers = material("#282836",.47,.07,finish="molded",grain=.09,normal_scale=.18,resolution=256)
+legend_print = material("#393848",.48,.06,finish="molded",grain=.085,normal_scale=.16,size=[137.4mm,64.3mm],density=14000)
+    .mask("print",text=legends,at=[.43,.54],font_size=3.68mm,color="#E0E2E9",emissive="#53545E",ink=.028mm)
+    .mask("fn",text=shifted,at=[.72,.27],font_size=1.49mm,color="#99B9CB",ink=.018mm)
+component key(w,col,row):
+    foot = box(w-1.6mm,1.3mm,10.8mm,.48mm).material(ink)
+    cap = profile_loft([[1mm,rounded_rect(w,12.86mm,1.32mm,steps=4)],
+        [1.32mm,rounded_rect(w,12.86mm,1.32mm,steps=4)],
+        [4.74mm,rounded_rect(w-1.18mm,11.38mm,1.53mm,steps=4)],
+        [5.12mm,rounded_rect(w-1.53mm,11.03mm,1.58mm,steps=4)],
+        [5.38mm,rounded_rect(w-2.2mm,10.36mm,1.55mm,steps=4)],
+        [5.46mm,rounded_rect(w-2.85mm,9.71mm,1.44mm,steps=4)]],smooth=false)
+        .dish(depth=.42mm,skirt=3.74mm,tolerance=.025mm).material(legend_print).uv("top",[1/12,1/5],[col/12,row/5]).joint(foot,.31mm,"y")
+fn keyx(i) = 15mm+(i-5.5)*12.28mm
+fn keyz(j) = (j-2)*13.82mm
+for row,start,stop in [[0,1,12],[1,1,12],[2,1,11],[3,1,11],[4,9,12]]:
+    for col in range(start,stop):
+        letter = key(11.45mm,col,row).offset(keyx(col),16.3mm,keyz(row))
+
+for col,row,name in [[0,1,"TAB"],[0,2,"CTRL"],[0,3,"SHIFT"],
+        [0,4,"ALT"],[1,4,"SYS"],[2,4,"OPT"],[7,4,"SYM"],[8,4,"END"]]:
+    modifier = box(11.44mm,5.28mm,12.82mm,1.35mm)
+        .offset(keyx(col),16.3mm,keyz(row)).material(modifiers)
+        .label(name,size=2.22mm,color="#CFD3E5",emissive="#404757",density=18000)
+esc = box(11.44mm,5.3mm,12.82mm,1.35mm)
+    .offset(keyx(0),16.3mm,keyz(0)).material(safety)
+    .label("ESC",size=2.7mm,color="#FFEDDF",density=18000)
+space = box(48.28mm,5.36mm,12.82mm,1.55mm)
+    .offset(keyx(4.5),16.3mm,keyz(4)).material(modifiers)
+    .label("—",size=4mm,color="#9CA4B5",at=[.5,.7],density=12000)
+for col in [4,7]:
+    finder = box(2.9mm,.59mm,.68mm,.15mm).offset(keyx(col),21.31mm,keyz(2)+3.6mm).material(blued)
+function_key = material("#296065",.44,.14,finish="molded",grain=.12,normal_scale=.16,resolution=256)
+for row,legend in [[2,"ENTER"],[3,"FN"]]:
+    accent = box(11.44mm,5.28mm,12.82mm,1.35mm).offset(keyx(11),16.3mm,keyz(row)).material(function_key)
+        .label(legend,size=2.4mm,color="#E0FFFF",emissive="#4A8080",density=18000)

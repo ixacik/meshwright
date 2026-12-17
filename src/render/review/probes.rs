@@ -6,7 +6,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-mod access;
+pub(super) mod access;
 pub(super) use access::Access;
 
 #[derive(Clone, Copy, Default, Deserialize)]

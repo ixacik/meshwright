@@ -41,7 +41,40 @@ function hingePose(node, time) {
   return { rotation, translation: add(origin, moved, -1) };
 }
 
+// Compare loaded model contents, not packet offsets. A skipped revision may
+// transfer every resource. Texture indices can shift without changing a finish.
+function finishSignature(mat, textures) {
+  return JSON.stringify(mat, (key, value) => {
+    if (key === 'extras') return undefined;
+    if (key.endsWith('Texture') && Number.isInteger(value?.index))
+      return { ...value, index: textures?.[value.index] ?? value.index };
+    return value;
+  });
+}
+
+export function changeList(previous, current) {
+  if (!previous || previous.lod !== current.lod) return [];
+  const before = new Map(previous.parts.map(p => [p.name, p]));
+  const edits = [];
+  for (const p of current.parts) {
+    const old = before.get(p.name), kinds = [];
+    if (!old) kinds.push('Added');
+    else {
+      before.delete(p.name);
+      if (old.mesh.key !== p.mesh.key) kinds.push('Geometry');
+      if (old.rest.some((v, i) => v !== p.rest[i])) kinds.push('Moved');
+      if (old.finish !== p.finish) kinds.push('Finish');
+      if (old.motion !== p.motion) kinds.push('Motion');
+      if (old.parent?.name !== p.parent?.name) kinds.push('Parent');
+    }
+    if (kinds.length) edits.push({ name:p.name, kinds, source:p.source });
+  }
+  for (const p of before.values()) edits.push({ name:p.name, kinds:['Removed'], source:p.source, removed:true });
+  return edits;
+}
+
 export function scene(info) {
+  const finishes = info.materials.map(m => finishSignature(m, info.textures));
   const parts = [],
     seen = new Set();
   const low = [Infinity, Infinity, Infinity],
@@ -70,6 +103,9 @@ export function scene(info) {
       id: parts.length + 1,
       name: node.name,
       source: node.extras?.source,
+      rest: matrix,
+      finish: finishes[mesh.material],
+      motion: JSON.stringify([node.extras?.hinge, node.extras?.slide, node.extras?.spinRpm]),
       matrix,
       mesh,
       mat,
@@ -91,6 +127,15 @@ export function scene(info) {
   function pose(time) {
     for (const part of parts) {
       const node = part.node;
+      if (time && node.extras?.slide) {
+        const { axis, distance, duration } = node.extras.slide;
+        const t = 1 - Math.abs(1 - ((time / duration) % 2));
+        const delta = transform(world(null, node), axis, 0);
+        part.matrix = world(part.parent?.matrix, {
+          rotation: node.rotation, translation: add(node.translation, delta, t * distance),
+        });
+        continue;
+      }
       if (time && node.extras?.hinge) {
         part.matrix = world(part.parent?.matrix, hingePose(node, time));
         continue;
@@ -108,11 +153,14 @@ export function scene(info) {
   }
   return {
     parts,
+    shots: info.shots || {},
+    strandCount: parts.reduce((n, p) => n + (p.mesh.strands || 0), 0),
+    lod: info.lod,
     span,
     size,
     bottom: low[1],
     pose,
-    animated: parts.some((p) => p.node.extras?.spinRpm || p.node.extras?.hinge),
+    animated: parts.some((p) => p.node.extras?.spinRpm || p.node.extras?.hinge || p.node.extras?.slide),
     center: scale(add(low, high), 0.5),
     opaque: parts.filter((p) => !p.glass).sort((a, b) => a.mesh.material - b.mesh.material),
     glass: parts.filter((p) => p.glass),
@@ -159,6 +207,18 @@ export class Camera {
     this.zoom = 1;
     this.pan = [0, 0];
     this.roll = 0;
+  }
+  // Cycles uses a horizontal sensor gate, including for portrait shots.
+  static fromShot(shot) {
+    const c = Camera.fromView({
+      position: shot.position, target: shot.target, up: shot.up ?? [0, 1, 0],
+      light: shot.lights?.[0]?.offset,
+    });
+    const w = shot.width ?? 1024, h = shot.height ?? w;
+    c.width = c.distance * (shot.sensor ?? 36) / (shot.lens ?? 60);
+    c.height = c.width * h / w;
+    c.frame = [Math.max(w, h), 0, 0, w, h];
+    return c;
   }
   // Match camera::View in the compiler. Crop coordinates refer to the full
   // square, even for an off-centre inspection image. Zoom changes focal length
@@ -416,6 +476,8 @@ layout(location=2) in vec2 uv0;
 layout(location=3) in vec3 color;
 layout(location=4) in vec4 tangent;
 layout(location=5) in vec2 lightUV;
+layout(location=6) in float roughness;
+out float fieldRough;
 uniform mat4 projection, model;
 out vec3 N, dust, pos;
 out vec2 uv, atlas;
@@ -426,6 +488,7 @@ void main(){
   N=mat3(model)*normal;
   T=vec4(mat3(model)*tangent.xyz,tangent.w);
   uv=uv0; atlas=lightUV;
+  fieldRough=roughness;
   dust=color;
 }`;
 
@@ -545,6 +608,7 @@ const fragment = `#version 300 es
 precision highp float;
 precision highp int;
 in vec3 N,dust,pos;
+in float fieldRough;
 in vec4 T;
 in vec2 uv, atlas;
 uniform sampler2D baseMap,maskMap,normalMap,glowMap,coatMap,backplate;
@@ -632,7 +696,7 @@ void main(){
   if(!gl_FrontFacing){n=-n;g=-g;coat=-coat;}
   vec3 orm=texture(maskMap,uv).rgb;
   float ao=mix(1.,orm.r,surface.w);
-  float metal=orm.b*surface.x,rough=orm.g*surface.y;
+  float metal=orm.b*surface.x,rough=surface.y<0.?fieldRough:orm.g*surface.y;
   vec3 c=base*albedo.rgb*dust, glow=emission.rgb*texture(glowMap,uv).rgb;
   if(mode==2){pixel=vec4(n*.5+.5,1.);return;}
   if(mode==5){
@@ -937,32 +1001,115 @@ function program(gl, vertex, fragment) {
   return u;
 }
 
-function geometry(gl, mesh, bytes) {
+// Runs are measured in 32-bit words. Negative length means inline literals.
+export function restoreGeometry(old, patch, size, copies) {
+  if (!old || size%4 || patch.length%4 || size <= 0 || size > 512*1024*1024)
+    throw Error('Invalid geometry delta base or size');
+  const source = new Uint32Array(old.buffer, old.byteOffset, old.length/4);
+  const words = new Int32Array(patch.buffer, patch.byteOffset, patch.length/4);
+  const result = new Uint32Array(size/4);
+  let at = 0;
+  for (let i=0; i<words.length;) {
+    const n = words[i++];
+    if (!n || at + Math.abs(n) > result.length) throw Error('Invalid geometry delta extent');
+    if (n < 0) {
+      if (i-n > words.length) throw Error('Truncated geometry delta');
+      result.set(words.subarray(i,i-n), at);
+      i -= n;
+    } else {
+      const start = words[i++], shift = words[i++];
+      if (i>words.length || start<0 || start+n>source.length) throw Error('Invalid geometry delta range');
+      if (shift) for (let j=0; j<n; j++) result[at+j] = source[start+j]+shift;
+      else {
+        result.set(source.subarray(start,start+n),at);
+        if (copies && n >= 256 && copies.length <= 128)
+          copies.push([at * 4, start * 4, n * 4]);
+      }
+    }
+    at += Math.abs(n);
+  }
+  if (at !== result.length) throw Error('Incomplete geometry delta');
+  return new Uint8Array(result.buffer);
+}
+
+// Upload into new buffers. A failed or cancelled revision must leave the
+// displayed model and any instances sharing its resources untouched.
+export function geometry(gl, mesh, bytes, prior, copies = []) {
+  const split = mesh.vertices * (60 + (mesh.lightUV ? 8 : 0) + (mesh.roughField ? 4 : 0))
+    + (mesh.strands || 0) * 72;
+  const end = split + mesh.count * 4;
+  if (bytes.length !== end) throw Error('Incorrect geometry payload size');
+  let uploaded = 0;
+  function upload(target, start, stop, base) {
+    // Limit GPU commands for highly fragmented remeshes. Attribute buffers
+    // and index buffers cannot be crossed in WebGL, even for byte copies.
+    const ranges = base && copies.length <= 128 ? copies.filter(([to, from, n]) =>
+      to >= start && to + n <= stop && (start === 0 ?
+        from + n <= prior.split : from >= prior.split && from + n <= prior.source.length)) : [];
+    if (!ranges.length) {
+      gl.bufferData(target, bytes.subarray(start, stop), gl.STATIC_DRAW);
+      uploaded += stop - start;
+      return;
+    }
+    gl.bufferData(target, stop - start, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.COPY_READ_BUFFER, base);
+    let cursor = start;
+    function writeGap(to) {
+      if (cursor < to) {
+        gl.bufferSubData(target, cursor - start, bytes.subarray(cursor, to));
+        uploaded += to - cursor;
+      }
+    }
+    for (const [to, from, n] of ranges) {
+      writeGap(to);
+      gl.copyBufferSubData(gl.COPY_READ_BUFFER, target, from - (start ? prior.split : 0), to - start, n);
+      cursor = to + n;
+    }
+    gl.bindBuffer(gl.COPY_READ_BUFFER, null);
+    writeGap(stop);
+  }
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
   const attributes = gl.createBuffer(),
     indices = gl.createBuffer();
-  const split = mesh.vertices * (mesh.lightUV ? 68 : 60);
   gl.bindBuffer(gl.ARRAY_BUFFER, attributes);
-  gl.bufferData(gl.ARRAY_BUFFER, bytes.subarray(0, split), gl.STATIC_DRAW);
+  upload(gl.ARRAY_BUFFER, 0, split, prior?.attributes);
   let offset = 0;
-  (mesh.lightUV ? [3, 3, 2, 3, 4, 2] : [3, 3, 2, 3, 4]).forEach((n, i) => {
+  [3, 3, 2, 3, 4, mesh.lightUV ? 2 : 0, mesh.roughField ? 1 : 0].forEach((n, i) => {
+    if (!n) return;
     gl.enableVertexAttribArray(i);
     gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, offset);
     offset += n * mesh.vertices * 4;
   });
+  let groom;
+  if (mesh.strands) {
+    groom = gl.createVertexArray();
+    gl.bindVertexArray(groom);
+    // Rust emits two interleaved vertices per guide. Keep the same host
+    // transform, shader and upload buffer as the skin.
+    for (const [j, i] of [0, 1, 3].entries()) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 36, offset + j * 12);
+    }
+    gl.bindVertexArray(vao);
+  }
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices);
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, bytes.subarray(split), gl.STATIC_DRAW);
+  upload(gl.ELEMENT_ARRAY_BUFFER, split, end, prior?.elements);
   // Allocate line indices only if wireframe is actually used.
   let wire;
-  // Copy only positions and indices for the optional ray tracing tree.
-  // Never retain an entire old update buffer for a single unchanged mesh.
-  const points = new Float32Array(bytes.buffer, bytes.byteOffset, mesh.vertices * 3).slice();
-  const triangles = new Uint32Array(bytes.buffer, bytes.byteOffset + split, mesh.count).slice();
+  // Keep only this mesh's bytes as a delta base, never the entire update.
+  const source = bytes.length >= 65536 ?
+    (bytes.byteLength === bytes.buffer.byteLength ? bytes : new Uint8Array(bytes)) : undefined;
+  const data = source || bytes;
+  const pointsView = new Float32Array(data.buffer, data.byteOffset, mesh.vertices * 3);
+  const triangleView = new Uint32Array(data.buffer, data.byteOffset + split, mesh.count);
+  const points = source ? pointsView : pointsView.slice();
+  const triangles = source ? triangleView : triangleView.slice();
   return {
-    points,
+    source,
+    points, attributes, elements: indices, split, uploaded,
     indices: triangles,
-    draw(lines) {
+    draw(lines, showStrands) {
       gl.bindVertexArray(vao);
       if (lines && !wire) {
         const idx = triangles;
@@ -985,9 +1132,24 @@ function geometry(gl, mesh, bytes) {
       }
       if (wire) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, lines ? wire : indices);
       gl.drawElements(lines ? gl.LINES : gl.TRIANGLES, mesh.count * (lines ? 2 : 1), gl.UNSIGNED_INT, 0);
+      if (groom && showStrands) {
+        gl.bindVertexArray(groom);
+        gl.vertexAttrib1f(6, 0.65);
+        // A sparse guide can be much thinner than a pixel. Blend its
+        // coverage without giving it a solid depth or a screen-space halo.
+        gl.enable(gl.BLEND);
+        gl.depthMask(false);
+        gl.blendColor(0, 0, 0, 0.23);
+        gl.blendFuncSeparate(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA, gl.ONE, gl.ZERO);
+        gl.drawArrays(gl.LINES, 0, mesh.strands * 2);
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
     },
     free() {
       gl.deleteVertexArray(vao);
+      if (groom) gl.deleteVertexArray(groom);
       gl.deleteBuffer(attributes);
       gl.deleteBuffer(indices);
       if (wire) gl.deleteBuffer(wire);
@@ -1047,9 +1209,11 @@ export function renderer(canvas) {
     const model = scene(info),
       next = new Map(),
       images = new Map();
-    function bytes(key) {
+    function bytes(key, copies) {
       const [start, length] = info.offsets[key];
-      return new Uint8Array(buffer, 4 + size + start, length);
+      const raw = new Uint8Array(buffer, 4 + size + start, length);
+      const delta = info.deltas?.[key];
+      return delta ? restoreGeometry(cache.get(delta[0])?.source, raw, delta[1], copies) : raw;
     }
     function resource(key, make) {
       if (!next.has(key)) next.set(key, cache.get(key) || make());
@@ -1081,6 +1245,7 @@ export function renderer(canvas) {
         return { key, srgb, id };
       });
     });
+    let geometryUploadBytes = 0;
     const decoded = new Map();
     try {
       await Promise.allSettled([...images].map(async ([key, p]) => decoded.set(key, await p)));
@@ -1092,7 +1257,12 @@ export function renderer(canvas) {
         );
       }
       for (const mesh of info.meshes)
-        mesh.gpu = resource(mesh.key, () => geometry(gl, mesh, bytes(mesh.key)));
+        mesh.gpu = resource(mesh.key, () => {
+          const copies = [], delta = info.deltas?.[mesh.key];
+          const block = geometry(gl, mesh, bytes(mesh.key, copies), delta && cache.get(delta[0]), copies);
+          geometryUploadBytes += block.uploaded;
+          return block;
+        });
       if (gl.getError() !== gl.NO_ERROR) throw Error('GPU upload failed');
     } catch (e) {
       for (const [key, item] of next) if (!cache.has(key)) item.free();
@@ -1128,6 +1298,7 @@ export function renderer(canvas) {
       warnings: info.warnings,
       reused: info.reused,
       bakes: info.bakes,
+      geometryUploadBytes,
       changed: Object.keys(info.offsets).length,
     };
   }
@@ -1417,7 +1588,7 @@ export function renderer(canvas) {
     bind(7, lighting || white.handle);
     bind(9, brdf);
     bind(8, tree || white.handle);
-    let last;
+    let last, drawingGuides = false;
     function drawPart(p) {
       if (isolate && p.name !== isolate) return;
       const hit = settings.highlight?.parts.indexOf(p.name) ?? -1;
@@ -1436,7 +1607,7 @@ export function renderer(canvas) {
         gl.uniform4f(
           u.surface,
           data.metallicFactor,
-          data.roughnessFactor,
+          m.extras?.mw_rough ? -1 : data.roughnessFactor,
           m.normalTexture ? (m.normalTexture.scale ?? 1) : 0,
           m.occlusionTexture?.strength ?? 0,
         );
@@ -1475,7 +1646,7 @@ export function renderer(canvas) {
         gl.uniform3f(u.pick, (id & 255) / 255, ((id >> 8) & 255) / 255, ((id >> 16) & 255) / 255);
       }
       gl.uniformMatrix4fv(u.model, false, p.matrix);
-      p.mesh.gpu.draw(mode === 3 && !pointer);
+      p.mesh.gpu.draw(mode === 3 && !pointer, drawingGuides);
     }
     function begin(target, proj, pass) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, target.fb);
@@ -1485,7 +1656,7 @@ export function renderer(canvas) {
       gl.uniform1i(u.mode, pass);
       last = null;
     }
-    const signature = [isolate, settings.highlight?.only ? settings.highlight.parts : '', angle, env, time, camera.key, mode === 15 ? [axis,sign,plane] : ''].join('/');
+    const signature = [isolate, settings.strands, settings.highlight?.only ? settings.highlight.parts : '', angle, env, time, camera.key, mode === 15 ? [axis,sign,plane] : ''].join('/');
     if (!pointer && lit && shadowKey !== signature) {
       begin(shadow, lightMatrix, 19);
       current.opaque.forEach(drawPart);
@@ -1505,6 +1676,8 @@ export function renderer(canvas) {
     }
     bind(6, shadow.z);
     begin(frame, projection, pointer ? 4 : mode);
+    // Keep diagnostic hair samples out of shadow, contact and pick passes.
+    drawingGuides = mode === 0 && !pointer && settings.strands !== false;
     if (pointer) {
       gl.viewport(0, 0, w, h);
       current.parts.forEach(drawPart);

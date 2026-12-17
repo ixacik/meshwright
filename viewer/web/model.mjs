@@ -1,3 +1,4 @@
+import { difference } from './delta.mjs';
 // The compiler emits tightly packed, non-interleaved Meshwright GLBs.
 // Index their immutable resources once per edit so clients can keep GPU objects.
 import { createHash, randomUUID } from 'node:crypto';
@@ -100,9 +101,23 @@ export function indexModel({ doc, binary }, previous, priorFrame) {
         throw Error('Unsupported lightmap UV');
       arrays.splice(5, 0, uv);
     }
+    const roughField = p.attributes._MW_ROUGH != null;
+    if (roughField) {
+      const a = doc.accessors[p.attributes._MW_ROUGH], rough = view(a.bufferView);
+      if (a.componentType !== 5126 || a.count !== pos.count || rough.length !== pos.count * 4)
+        throw Error('Unsupported roughness field');
+      arrays.splice(-1, 0, rough);
+    }
+    const guides = p.extras?.mw_strands == null ? null : view(p.extras.mw_strands);
+    if (guides) {
+      if (guides.length % 72) throw Error('Invalid strand preview');
+      arrays.splice(-1, 0, guides);
+    }
     return {
       key: block('geometry', arrays),
       lightUV: TEXCOORD_1 != null,
+      roughField,
+      strands: guides ? guides.length / 72 : 0,
       min: pos.min,
       max: pos.max,
       material: p.material,
@@ -137,7 +152,16 @@ export function indexModel({ doc, binary }, previous, priorFrame) {
     node.extras = { ...node.extras, spinRpm: (sign * 60) / doc.accessors[input].max[0] };
   }
   const info = { name, roots, nodes: doc.nodes, meshes, textures, materials: doc.materials };
+  if (doc.extras?.mw_shots) info.shots = doc.extras.mw_shots;
+  const patches = new Map();
+  if (previous) for (const [i, mesh] of meshes.entries()) {
+    if (previous.blocks.has(mesh.key) || patches.has(mesh.key)) continue;
+    const key = previous.info.meshes[i]?.key;
+    const data = difference(previous.blocks.get(key), blocks.get(mesh.key));
+    if (data) patches.set(mesh.key, { key, data });
+  }
   return {
+    patches,
     info,
     blocks,
     revision: randomUUID(),
@@ -150,18 +174,26 @@ export function indexModel({ doc, binary }, previous, priorFrame) {
 // automatically gets a complete snapshot. Only the latest GLB stays resident.
 export function packet(model, base) {
   const parts = [],
-    offsets = {};
+    offsets = {}, deltas = {};
   let offset = 0;
   for (const [key, arrays] of model.blocks) {
     if (base && base === model.base && model.prior.has(key)) continue;
     const size = arrays.reduce((n, a) => n + a.length, 0);
+    const patch = base && base === model.base && model.patches?.get(key);
+    if (patch) {
+      deltas[key] = [patch.key, size];
+      offsets[key] = [offset, patch.data.length];
+      parts.push(patch.data);
+      offset += patch.data.length;
+      continue;
+    }
     offsets[key] = [offset, size];
     parts.push(...arrays);
     const padding = (4 - (size % 4)) % 4;
     if (padding) parts.push(Buffer.alloc(padding));
     offset += size + padding;
   }
-  const json = Buffer.from(JSON.stringify({ ...model.info, offsets }));
+  const json = Buffer.from(JSON.stringify({ ...model.info, offsets, deltas }));
   const header = Buffer.alloc(4 + Math.ceil(json.length / 4) * 4, 32);
   header.writeUInt32LE(header.length - 4);
   json.copy(header, 4);
@@ -322,6 +354,11 @@ export function watch(tab, notify) {
         last = changed ? '' : JSON.stringify(after);
         if (!changed) {
           model = result.model || model;
+          if (result.model) {
+            // Close the watcher's polling gap before and after read-only trials.
+            const built = JSON.stringify(after);
+            model.current = async () => JSON.stringify(await stamps(next)) === built;
+          }
           notify(
             {
               state: result.error ? 'error' : 'live',

@@ -7,7 +7,7 @@ Static exterior study in white with carmine wheels and graphics. The dark opaque
 Use `../gt3rs-native.mesh` as the editable entry. Its twelve section files in this folder are native Meshwright source. The root defines `shoulder_width` and `lamp_station` in millimetres and `blade_count` as a count. Keep the material PNGs in place. The original Python generator is only used to rebuild the legacy comparison asset.
 
 ```sh
-./mw preview examples/gt3rs-native.mesh examples/gt3rs.mesh
+./mw preview examples/gt3rs-native.mesh
 ./mw team examples/gt3rs-native.mesh
 ./mw team examples/gt3rs-native.mesh aero
 ./mw check examples/gt3rs-native.mesh --strict --summary
@@ -19,7 +19,7 @@ The six owners and their attachment frames are recorded in `../gt3rs-native.team
 
 ## Legacy rebuild
 
-Keep the examples directory structure in a Meshwright checkout. The generated examples/gt3rs.mesh builds directly. Edit rs992/author.py for repeatable shape changes. Running the generator replaces gt3rs.mesh. It requires Python 3, NumPy and SciPy. The sampled sections use millimetres and measure longitudinal distance aft. The compiler receives metres with +Y up, +Z forward.
+Generate examples/gt3rs.mesh locally before comparing it with the native model. Edit rs992/author.py for repeatable shape changes. Running the generator replaces gt3rs.mesh. It requires Python 3, NumPy and SciPy. The sampled sections use millimetres and measure longitudinal distance aft. The compiler receives metres with +Y up, +Z forward.
 
 ```sh
 ./mw preview examples/gt3rs.mesh

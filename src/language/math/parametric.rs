@@ -20,16 +20,7 @@ pub(in crate::language) fn parametric(p: &mut Parser<'_>) -> Result<Value> {
         .get(f)
         .filter(|f| f.value)
         .ok_or_else(|| format!("parametric expected a defined fn, got {f}"))?;
-    let mut args = p.args(&[
-        "fn",
-        "u",
-        "v",
-        "tolerance",
-        "turn",
-        "lod_error",
-        "args",
-        "wrap",
-    ])?;
+    let mut args = p.args(crate::signatures::shape("parametric").unwrap())?;
     if args.remove("wrap").is_some_and(|s| s != "u") {
         return Err("parametric closes u only. Use panel for an open grid".into());
     }
@@ -39,7 +30,7 @@ pub(in crate::language) fn parametric(p: &mut Parser<'_>) -> Result<Value> {
         Some(Value::Array(x)) => x,
         _ => return Err("parametric args must be an array".into()),
     };
-    if params.len() != 2 + extras.len() {
+    if !(params.len() - function.defaults.len()..=params.len()).contains(&(2 + extras.len())) {
         return Err(format!(
             "parametric expects {f}(u,v,...) with remaining arguments passed in args=[...]"
         ));
@@ -53,7 +44,8 @@ pub(in crate::language) fn parametric(p: &mut Parser<'_>) -> Result<Value> {
     let us = adaptive::knots(&u)?;
     let vs = adaptive::knots(&v)?;
     bounds(us.len(), vs.len())?;
-    let mut frame: Args = params[2..].iter().cloned().zip(extras).collect();
+    let mut frame = function.defaults.clone();
+    frame.extend(params[2..].iter().cloned().zip(extras));
     frame.insert(params[0].clone(), Value::Null);
     frame.insert(params[1].clone(), Value::Null);
     let trace = p.functions.surface.as_ref();

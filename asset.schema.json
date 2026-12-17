@@ -1,13 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Meshwright asset",
-  "description": "Right handed, metres, +Y up, +Z front. Angles in degrees.",
+  "description": "Right handed, metres, +Y up, +Z front. Angles in degrees. Builds use full detail by default. Use --all-lods or --texture-lod to include coarse levels.",
   "type": "object",
   "additionalProperties": false,
   "required": ["name","materials","parts"],
   "properties": {
     "name": {"$ref":"#/$defs/name","description":"Asset name used for the default build folder, GLB scene and browser review."},
     "segments": {"type":"integer","minimum":12,"maximum":192,"default":48},
+    "silhouette": {"description":"Pixel error and pixels per metre, or pixel error, focal length in pixels and eye position.","type":"array","minItems":2,"maxItems":3,"prefixItems":[{"$ref":"#/$defs/length"},{"$ref":"#/$defs/length"},{"$ref":"#/$defs/vec3"}]},
     "triangle_budget": {"type":"integer","minimum":0},
     "visibility_lod": {"type":"integer","minimum":64,"maximum":1536,"description":"Enable visibility-based coarse tessellation at this LOD 1 projected frame width in pixels."},
     "materials": {
@@ -17,13 +18,108 @@
       "additionalProperties": {"$ref":"#/$defs/material"}
     },
     "parts": {"description":"One or more declarations. The solver checks total generated geometry per level of detail (3 million triangles).","type":"array","minItems":1,"items":{"$ref":"#/$defs/part"}},
+    "shots":{"type":"object","propertyNames":{"$ref":"#/$defs/name"},"additionalProperties":{"$ref":"#/$defs/shot"}},
     "checks": {"type":"array","items":{"$ref":"#/$defs/check"}},
+    "review": {"$ref":"docs/review.schema.json"},
+    "sectors":{"type":"array","maxItems":4096,"items":{"type":"object","additionalProperties":false,
+      "required":["name","lo","hi","parts","triangles"],"properties":{
+        "name":{"$ref":"#/$defs/name"},"lo":{"$ref":"#/$defs/vec3"},"hi":{"$ref":"#/$defs/vec3"},
+        "parts":{"type":"array","minItems":1,"items":{"type":"string","minLength":1}},
+        "triangles":{"type":"integer","minimum":1,"maximum":3000000}}}},
+    "topology":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["part"],
+      "properties":{"part":{"type":"string"},"components":{"type":"integer","minimum":1,"default":1},"genus":{"type":"integer","minimum":0,"default":0}}}},
     "lightmap": {
       "enum": [64,128,256,512,1024,2048,4096,8192],
       "description": "Optional per-mesh TEXCOORD_1 chart packing resolution"
     }
   },
   "$defs": {
+    "fieldProgram":{
+      "type":"object","additionalProperties":false,"required":["code"],
+      "properties":{"code":{"type":"array","minItems":1,"maxItems":2048,
+        "items":{"type":"object","additionalProperties":false,"required":["op"],
+          "properties":{
+            "op":{"enum":["x","y","z","constant","label","add","sub","mul","div","neg","abs","sqrt","pow","exp","log","sin","cos","tan","asin","acos","atan","atan2","tanh","min","max","clamp","floor","ceil","round","sign","fract","mix","smoothstep","gauss","smin","smax","length","egg","box","tube","noise"]},
+            "args":{"type":"array","maxItems":6,"items":{"type":"integer","minimum":0}},
+            "name":{"type":"string"},"value":{"type":"number"},
+            "path":{"type":"array","minItems":2,"maxItems":256,"items":{"type":"array","minItems":4,"maxItems":4,"items":{"type":"number"}}}
+          }
+        }
+      }}
+    },
+    "spatialChannel":{"oneOf":[{"type":"number"},{"$ref":"#/$defs/fieldProgram"}]},
+    "paint":{"type":"object","additionalProperties":false,"properties":{"r":{"$ref":"#/$defs/spatialChannel"},
+    "g":{"$ref":"#/$defs/spatialChannel"},
+    "b":{"$ref":"#/$defs/spatialChannel"},
+    "rough":{"$ref":"#/$defs/spatialChannel"}}},
+    "strands":{"type":"object","additionalProperties":false,"required":["length"],"oneOf":[{"required":["count"]},{"required":["density"]}],"properties":{"count":{"type":"integer","minimum":1,"maximum":4000000},
+    "density":{"type":"number","exclusiveMinimum":0},
+    "length":{"$ref":"#/$defs/spatialChannel"},
+    "lift":{"$ref":"#/$defs/spatialChannel"},
+    "mask":{"$ref":"#/$defs/spatialChannel"},
+    "avoid":{"$ref":"#/$defs/spatialChannel"},
+    "flow":{"type":"array","minItems":3,"maxItems":3,"items":{"$ref":"#/$defs/spatialChannel"}},
+    "seed":{"type":"integer","minimum":0,"maximum":4294967295},
+    "radius":{"type":"number","exclusiveMinimum":0,"maximum":1},
+    "curl":{"type":"number","minimum":-2,"maximum":2},
+    "clump":{"type":"number","minimum":0,"maximum":1},
+    "jitter":{"type":"number","minimum":0,"maximum":1},
+    "taper":{"type":"number","minimum":0,"maximum":1}}},
+    "shot":{"type":"object","additionalProperties":false,"required":["position","target"],"dependentRequired":{"focus":["f_stop"],"blades":["f_stop"]},
+    "properties":{"position":{"$ref":"#/$defs/vec3"},
+    "target":{"$ref":"#/$defs/vec3"},
+    "up":{"$ref":"#/$defs/vec3"},
+    "lens":{"type":"number","minimum":1,"maximum":2000},
+    "sensor":{"type":"number","minimum":1,"maximum":100},
+    "width":{"type":"integer","minimum":64,"maximum":16384},
+    "height":{"type":"integer","minimum":64,"maximum":16384},
+    "f_stop":{"type":"number","minimum":0.1,"maximum":256},
+    "focus":{"type":"string","minLength":1},
+    "exposure":{"type":"number","minimum":-20,"maximum":20},
+    "blades":{"type":"integer","enum":[0,3,4,5,6,7,8,9,10,11,12,13,14,15,16]},
+    "ambient":{"type":"number","minimum":0,"maximum":1000},
+    "volumes":{"type":"array","maxItems":16,"items":{"type":"object","additionalProperties":false,
+      "required":["center","size","density"],"properties":{"center":{"$ref":"#/$defs/vec3"},
+        "size":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number","exclusiveMinimum":0}},
+        "density":{"type":"number","minimum":0,"maximum":1000000},"color":{"$ref":"#/$defs/vec3"},
+        "glow":{"type":"number","minimum":0,"maximum":1000000},"emission":{"$ref":"#/$defs/vec3"},
+        "anisotropy":{"type":"number","minimum":-1,"maximum":1}}}},
+    "ground":{"oneOf":[{"type":"boolean"},{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number","minimum":0,"maximum":1}}]},
+    "roughness":{"type":"number","minimum":0,"maximum":1},"backdrop":{"type":"boolean"},"floor_y":{"type":"number"},
+    "materials":{"type":"object","propertyNames":{"$ref":"#/$defs/name"},
+      "additionalProperties":{"type":"object","minProperties":1,"additionalProperties":false,
+        "properties":{
+          "coat":{"$ref":"#/$defs/factor"},"coat_roughness":{"$ref":"#/$defs/factor"},
+          "sheen":{"$ref":"#/$defs/factor"},"sheen_roughness":{"$ref":"#/$defs/factor"},
+          "subsurface":{"$ref":"#/$defs/factor"},"anisotropy":{"$ref":"#/$defs/factor"},
+          "roughness_variation":{"$ref":"#/$defs/factor"},
+          "coat_ior":{"type":"number","minimum":1,"maximum":4},
+          "film_ior":{"type":"number","minimum":1,"maximum":4},
+          "film_nm":{"type":"number","minimum":0,"maximum":100000},
+          "grain":{"type":"number","minimum":0.000001,"maximum":10},
+          "relief":{"type":"number","minimum":0,"maximum":0.01}
+        }}},
+    "lights":{"type":"array","maxItems":64,"items":{"$ref":"#/$defs/areaLight"}}}},
+    "areaLight":{"type":"object","additionalProperties":false,"required":["offset","size","power"],"properties":{"offset":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number","minimum":-1000,"maximum":1000}},
+    "size":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","minimum":0.0001,"maximum":1000}},
+    "power":{"type":"number","minimum":0,"maximum":100000000},
+    "color":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number","minimum":0,"maximum":1}},
+    "roll":{"type":"number","minimum":-360,"maximum":360}}},
+    "landmarks": {
+      "type":"array","minItems":2,"maxItems":128,
+      "description":"Unique [name, index or indices per section] pairs in authored order. First name is the seam.",
+      "items":{"type":"array","minItems":2,"maxItems":2,"prefixItems":[
+        {"type":"string","minLength":1},
+        {"oneOf":[{"type":"integer","minimum":0},{"type":"array","minItems":2,"maxItems":128,"items":{"type":"integer","minimum":0}}]}
+      ]}
+    },
+    "tangents": {
+      "type":"array","maxItems":128,
+      "description":"One scale per section for the named landmark. Zero flattens the local section derivative.",
+      "items":{"type":"array","minItems":2,"maxItems":2,"prefixItems":[
+        {"type":"string","minLength":1},{"type":"array","minItems":2,"maxItems":128,"items":{"type":"number","minimum":0,"maximum":4}}
+      ]}
+    },
     "pocket": {
       "type":"object","additionalProperties":false,"required":["name","outline"],
       "properties":{
@@ -56,7 +152,7 @@
     "vec3": {"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}},
     "anchor": {
       "type": "string",
-      "description": "part.origin, .center, .top, .bottom, .left, .right, .front, .back, .rear, .side(angle,fraction), .surface(u,v), .edge(t) on a generated region perimeter, .ink(u0,v0,u1,v1,threshold) for the visible top ink center, .mouth(name), .floor(name), .inset(name,index), .start or .end. Index radial copies like bolts[0].top."
+      "description": "part.origin, .center, .top, .bottom, .left, .right, .front, .back, .rear, .side(angle,fraction), .ray(x,y,z,dx,dy,dz) for the first forward hit in host-local space, .surface(u,v), .edge(t) on a generated region perimeter, .ink(u0,v0,u1,v1,threshold) for the visible top ink center, .mouth(name), .floor(name), .inset(name,index), .start or .end. Index radial copies like bolts[0].top."
     },
     "mask": {
       "type":"object", "additionalProperties":false,
@@ -72,6 +168,7 @@
         "inset":{"$ref":"#/$defs/nonnegative"},
         "font_size":{"type":"number","minimum":1e-8,"maximum":100000},
         "at":{"$ref":"#/$defs/maskPoint"},
+        "offset":{"$ref":"#/$defs/vec2","description":"Text displacement in metres from at (default cell centre), right and down in each tile or atlas cell."},
         "align":{"enum":["left","center","right"],"default":"center"},
         "tracking":{"$ref":"#/$defs/nonnegative"},
         "ink":{"type":"number"},
@@ -103,7 +200,7 @@
       "oneOf":[{"required":["circle"]},{"required":["rect"]},{"required":["gradient"]},{"required":["image"]},{"required":["path"]},{"required":["polygon"]},{"required":["text"]},{"required":["perforation"]}],
       "dependentRequired":{
         "circle":["radius"],"path":["width"],
-        "text":["font_size"],"font_size":["text"],"at":["text"],"align":["text"],
+        "text":["font_size"],"font_size":["text"],"at":["text"],"offset":["text"],"align":["text"],
         "tracking":["text"],"ink":["text"],"rotate":["text"],
         "perforation":["pitch"],"pitch":["perforation"],"inset":["perforation"],"font":["text"]
       },
@@ -155,6 +252,7 @@
       ],
       "dependentRequired":{"scratch_angle":["scratches"],"scratch_spread":["scratches"],"scratch_roughness":["scratches"],"size":["masks"],"density":["masks"],"padding":["masks"]},
       "properties": {
+        "paint":{"$ref":"#/$defs/paint"},"strands":{"$ref":"#/$defs/strands"},
         "color": {"type":"string","pattern":"^#[0-9A-Fa-f]{6}$"},
         "roughness": {"$ref":"#/$defs/factor"},
         "metallic": {"$ref":"#/$defs/factor"},
@@ -226,6 +324,15 @@
         "exposed_roughness":{"$ref":"#/$defs/factor"},
         "exposed_metallic":{"$ref":"#/$defs/factor"},
         "scratches":{"description":"Seeded grooves per physical tile. Count and metric length, width, depth. Perturbs the clear coat when present or the base layer otherwise.","type":"array","minItems":4,"maxItems":4,"prefixItems":[{"type":"integer","minimum":1,"maximum":4096},{"$ref":"#/$defs/length"},{"$ref":"#/$defs/length"},{"$ref":"#/$defs/length"}]},
+        "brushing": {
+          "type":"object","additionalProperties":false,"required":["spacing","depth"],
+          "properties":{
+            "spacing":{"type":"number","minimum":0.000001,"maximum":0.01,"description":"Groove pitch in metres."},
+            "depth":{"type":"number","minimum":0,"description":"Peak-to-valley depth in metres, up to 1/4 of pitch."},
+            "direction":{"type":"number","description":"Along-grain angle from U toward V in degrees."},
+            "variation":{"$ref":"#/$defs/factor","description":"Peak roughness variation."}
+          }
+        },
         "finish": {"enum":["plain","cast","paint","brushed","metallic_flake","carbon_fiber","fabric","suede","molded","tread","fluted_lens","wood","walnut","oak","maple","leather"]},
         "wear": {"$ref":"#/$defs/factor"},
         "seed": {"type":"integer","minimum":0,"maximum":4294967295},
@@ -290,6 +397,13 @@
         "floor":{"$ref":"#/$defs/name"},
         "seal":{"$ref":"#/$defs/name"},
         "cover":{"$ref":"#/$defs/name"},
+        "pane":{
+          "type":"object","additionalProperties":false,"required":["center","half_u","half_v","transition"],
+          "properties":{
+            "center":{"$ref":"#/$defs/vec3"},"half_u":{"$ref":"#/$defs/vec3"},"half_v":{"$ref":"#/$defs/vec3"},
+            "crown":{"$ref":"#/$defs/vec2","default":[0,0]},"transition":{"$ref":"#/$defs/vec2"}
+          }
+        },
         "louvers":{"$ref":"#/$defs/louvers"},
         "baked":{"$ref":"#/$defs/name","description":"Optional replacement floor material at LOD 2"}
       }
@@ -316,6 +430,36 @@
         "id": {"$ref":"#/$defs/name"},
         "source":{"type":"string"},
         "shading":{"enum":["auto","machined","weighted","flat"],"default":"auto","description":"Choose part shading normals before generating tangent frames. Auto preserves planar end caps on unmodified lofts, cylinders and revolved profiles and uses analytic rounded box normals. Machined protects broad planar faces next to narrow bevels, weighted uses connected coplanar area and corner angle, flat uses triangle normals."},
+        "rigid":{
+          "type":"object","additionalProperties":false,
+          "properties":{
+            "tolerance":{"$ref":"#/$defs/nonnegative","default":0.00005},
+            "landmarks":{"type":"array","minItems":2,"maxItems":32,"items":{"$ref":"#/$defs/vec3"}}
+          }
+        },
+        "seat":{
+          "type":"object","additionalProperties":false,
+          "oneOf":[{"required":["radius"]},{"required":["outline"]}],
+          "description":"Probe a physical bearing area against the host. A host anchor also places the part.",
+          "properties":{
+            "host":{"type":"string","minLength":1},
+            "radius":{"$ref":"#/$defs/length"},
+            "outline":{"type":"array","minItems":3,"maxItems":128,"items":{"$ref":"#/$defs/vec2"}},
+            "origin":{"$ref":"#/$defs/vec3"},"normal":{"$ref":"#/$defs/vec3"},"right":{"$ref":"#/$defs/vec3"},
+            "gap":{"$ref":"#/$defs/nonnegative"},"compression":{"$ref":"#/$defs/nonnegative"},
+            "angle":{"type":"number","minimum":0,"maximum":90,"default":3},
+            "samples":{"type":"integer","minimum":4,"maximum":256,"default":24}
+          }
+        },
+        "nest":{
+          "type":"object","additionalProperties":false,"required":["host","depth","gap"],
+          "description":"Create a matching top pocket, attach to its floor and check the gap.",
+          "properties":{
+            "host":{"$ref":"#/$defs/name"},"name":{"$ref":"#/$defs/name"},
+            "depth":{"$ref":"#/$defs/length"},"gap":{"$ref":"#/$defs/length"},
+            "at":{"$ref":"#/$defs/vec2"},"clearance":{"$ref":"#/$defs/nonnegative"},"bevel":{"$ref":"#/$defs/nonnegative"}
+          }
+        },
         "fit_in":{
           "type":"object","additionalProperties":false,"required":["host","pocket"],
           "description":"Inspect an insert against the named recess or zero-based plate cut. Distances are minimum clearances in metres.",
@@ -345,6 +489,7 @@
           "type":"object", "additionalProperties":false, "required":["material"],
           "properties":{"material":{"$ref":"#/$defs/name"},"from_lod":{"enum":[1,2],"default":1}}
         },
+        "sampling": {"type":"array","description":"Round feature chord error in pixels and pixels per metre at the closest delivery view.","minItems":2,"maxItems":2,"items":{"type":"number","exclusiveMinimum":0}},
         "detail": {"type":"boolean","description":"Remove at LOD 2."},
         "on": {"$ref":"#/$defs/anchor"},
         "follow": {
@@ -373,10 +518,54 @@
           }
         },
         "form": {"$ref":"#/$defs/form"},
+        "distribute":{
+          "type":"object","additionalProperties":false,"required":["count","across"],
+          "properties":{
+            "count":{"type":"integer","minimum":1,"maximum":256},
+            "across":{"$ref":"#/$defs/anchor"},"axis":{"enum":["x","z"],"default":"x"},
+            "margin":{"$ref":"#/$defs/nonnegative"},"gap":{"type":"number"},"interleave":{"type":"boolean"}
+          }
+        },
+        "between":{
+          "type":"object","additionalProperties":false,"required":["from","to"],
+          "properties":{"from":{"$ref":"#/$defs/anchor"},"to":{"$ref":"#/$defs/anchor"},"gap":{"$ref":"#/$defs/nonnegative"},
+            "start_offset":{"$ref":"#/$defs/vec3"},"end_offset":{"$ref":"#/$defs/vec3"}}
+        },
+        "band":{
+          "type":"object","additionalProperties":false,"required":["host"],
+          "properties":{"host":{"$ref":"#/$defs/name"},"gap":{"$ref":"#/$defs/nonnegative"}}
+        },
+        "joint":{
+          "type":"object","additionalProperties":false,"required":["host","axis","depth"],
+          "properties":{"host":{"type":"string"},"axis":{"enum":["x","y","z"]},"depth":{"$ref":"#/$defs/nonnegative"}}
+        },
+        "reach":{
+          "type":"object","additionalProperties":false,"required":["datum","min","max"],
+          "properties":{"datum":{"$ref":"#/$defs/anchor"},"min":{"$ref":"#/$defs/nonnegative"},"max":{"$ref":"#/$defs/nonnegative"}}
+        },
+        "access":{
+          "type":"object","additionalProperties":false,"required":["size","depth"],
+          "properties":{
+            "size":{"type":"array","minItems":2,"maxItems":2,"items":{"$ref":"#/$defs/length"}},
+            "depth":{"$ref":"#/$defs/length"},"offset":{"$ref":"#/$defs/vec3"},
+            "against":{"type":"array","minItems":1,"items":{"type":"string"}},"exclude":{"type":"array","items":{"type":"string"}}
+          }
+        },
+        "slide":{
+          "type":"object","additionalProperties":false,"required":["axis","distance"],
+          "properties":{
+            "axis":{"oneOf":[{"enum":["x","y","z"]},{"$ref":"#/$defs/vec3"}]},
+            "distance":{"type":"number","not":{"const":0}},
+            "duration":{"type":"number","minimum":0.001,"maximum":86400,"default":1},
+            "clip":{"$ref":"#/$defs/name"},"against":{"type":"array","minItems":1,"items":{"type":"string"}},
+            "clearance":{"$ref":"#/$defs/nonnegative"}
+          }
+        },
         "hinge":{
           "type":"object","additionalProperties":false,"required":["axis","from","to"],
           "properties":{
             "axis":{"oneOf":[{"enum":["x","y","z"]},{"$ref":"#/$defs/vec3"}]},
+            "against":{"type":"array","minItems":1,"items":{"type":"string"}},
             "from":{"type":"number","minimum":-3600,"maximum":3600},
             "to":{"type":"number","minimum":-3600,"maximum":3600},
             "duration":{"type":"number","minimum":0.001,"maximum":86400,"default":1},
@@ -604,6 +793,46 @@
             "radius": {"type":"number","minimum":0,"default":0}
           }
         },
+        "indexed": {
+          "type":"object","additionalProperties":false,"required":["points","triangles"],
+          "description":"Single closed, outward-oriented triangle cage. Loop subdivision is capped at 400000 refined faces.",
+          "properties":{
+            "points":{"type":"array","minItems":4,"maxItems":100000,"items":{"$ref":"#/$defs/vec3"}},
+            "route":{"type":"array","minItems":2,"maxItems":65536,"items":{"$ref":"#/$defs/vec3"},
+                     "description":"Local centreline for start and end anchors. Consecutive points must be distinct."},
+            "triangles":{"type":"array","minItems":4,"maxItems":400000,
+              "items":{"type":"array","minItems":3,"maxItems":3,"uniqueItems":true,
+                "items":{"type":"integer","minimum":0,"maximum":99999}}},
+            "crease":{"type":"number","minimum":0,"maximum":180},
+            "subdivisions":{"type":"integer","minimum":0,"maximum":6,"default":0}
+          }
+        },
+        "implicit":{
+          "type":"object","additionalProperties":false,"required":["program"],
+          "oneOf":[{"required":["lo","hi"],"not":{"required":["axes"]}},
+            {"required":["axes"],"not":{"anyOf":[{"required":["lo"]},{"required":["hi"]},{"required":["resolution"]},{"required":["refine"]}]}}],
+          "properties":{
+            "program":{"$ref":"#/$defs/fieldProgram"},
+            "lo":{"$ref":"#/$defs/vec3"},"hi":{"$ref":"#/$defs/vec3"},
+            "resolution":{"type":"integer","minimum":8,"maximum":768},
+            "refine":{"type":"array","maxItems":32,"items":{"type":"array","minItems":7,"maxItems":7,"items":{"type":"number"}}},
+            "axes":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"array","minItems":4,"maxItems":1025,"items":{"type":"number"}}}
+          }
+        },
+        "envelope": {
+          "type":"object","additionalProperties":false,"required":["nodes","edges"],
+          "description":"One connected graph of tapered round branches. Each undirected edge joins two zero-based node indices.",
+          "properties":{
+            "nodes":{"type":"array","minItems":2,"maxItems":257,
+              "items":{"type":"array","minItems":4,"maxItems":4,"description":"[x,y,z,r] in metres",
+                "prefixItems":[{"type":"number"},{"type":"number"},{"type":"number"},{"$ref":"#/$defs/length"}]}},
+            "edges":{"type":"array","minItems":1,"maxItems":256,"uniqueItems":true,
+              "items":{"type":"array","minItems":2,"maxItems":2,"uniqueItems":true,
+                "items":{"type":"integer","minimum":0,"maximum":256}}},
+            "radius":{"$ref":"#/$defs/nonnegative","default":0},
+            "resolution":{"type":"integer","minimum":24,"maximum":256}
+          }
+        },
         "sdf": {
           "type": "object",
           "additionalProperties": false,
@@ -613,7 +842,7 @@
               "type": "array",
               "minItems": 1,
               "maxItems": 256,
-              "description": "Spheres [x,y,z,r] or capsules [x,y,z,x2,y2,z2,r] in metres.",
+              "description": "Spheres [x,y,z,r], capsules [x,y,z,x2,y2,z2,r] or tapered capsules [x,y,z,x2,y2,z2,r,r2] in metres.",
               "items": {
                 "oneOf": [
                   {
@@ -625,7 +854,7 @@
                   {
                     "type": "array",
                     "minItems": 7,
-                    "maxItems": 7,
+                    "maxItems": 8,
                     "prefixItems": [
                       {"type":"number"},
                       {"type":"number"},
@@ -633,6 +862,7 @@
                       {"type":"number"},
                       {"type":"number"},
                       {"type":"number"},
+                      {"type":"number","exclusiveMinimum":0},
                       {"type":"number","exclusiveMinimum":0}
                     ]
                   }
@@ -644,11 +874,27 @@
             "radius": {"type":"number","minimum":0,"default":0}
           }
         },
+        "print_on":{
+          "type":"object","additionalProperties":false,"required":["host","at","normal","span"],
+          "description":"Clip a local transfer to facing host triangles. Use an alpha-masked material.",
+          "properties":{
+            "host":{"type":"string","minLength":1},"at":{"$ref":"#/$defs/vec3"},"normal":{"$ref":"#/$defs/vec3"},
+            "span":{"type":"array","minItems":2,"maxItems":2,"items":{"$ref":"#/$defs/length"}},
+            "right":{"$ref":"#/$defs/vec3"},"reach":{"$ref":"#/$defs/length"},
+            "lift":{"type":"number","exclusiveMinimum":0,"maximum":0.001,"default":0.000025}
+          }
+        },
         "profile_loft": {
           "type": "object",
           "additionalProperties": false,
           "required": ["sections"],
           "properties": {
+            "landmarks":{"$ref":"#/$defs/landmarks"},
+            "tangents":{"$ref":"#/$defs/tangents"},
+            "grain":{"type":"boolean","default":false},
+            "slope_limits":{"type":"array","maxItems":128,"items":{"type":"array","minItems":5,"maxItems":5,"prefixItems":[
+              {"type":"string"},{"enum":["x","z"]},{"type":"number"},{"type":"number"},{"type":"number","minimum":0,"maximum":90}
+            ]}},
             "sections": {
               "type": "array",
               "minItems": 2,
@@ -687,7 +933,11 @@
           "additionalProperties": false,
           "required": ["path","sections"],
           "properties": {
+            "landmarks":{"$ref":"#/$defs/landmarks"},
+            "tangents":{"$ref":"#/$defs/tangents"},
+            "grain":{"type":"boolean","default":false},
             "path": {"type":"array","minItems":2,"maxItems":4096,"description":"Paths above 128 points supply dense stations directly, including expanded coil paths.","items":{"$ref":"#/$defs/vec3"}},
+            "steps": {"type":"integer","minimum":1,"maximum":16,"description":"Intervals between consecutive path or section stations. Twist can require more. Use 1 for pre-sampled paths."},
             "sections": {
               "type": "array",
               "minItems": 2,
@@ -877,6 +1127,15 @@
       "minProperties": 1,
       "maxProperties": 1,
       "properties": {
+        "polish":{
+          "type":"object","additionalProperties":false,"required":["center","radii"],
+          "properties":{
+            "center":{"$ref":"#/$defs/vec2"},"radii":{"$ref":"#/$defs/vec2"},
+            "strength":{"type":"number","exclusiveMinimum":0,"maximum":1,"default":0.75},
+            "iterations":{"type":"integer","minimum":1,"maximum":64,"default":8},
+            "protect":{"type":"array","maxItems":32,"items":{"type":"array","minItems":2,"maxItems":2,"items":{"$ref":"#/$defs/vec2"}}}
+          }
+        },
         "inflate": {"$ref":"#/$defs/patchRaise"},
         "bulge": {"$ref":"#/$defs/patchRaise"},
         "emboss": {"$ref":"#/$defs/patchRaise"},

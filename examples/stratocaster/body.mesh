@@ -1,0 +1,41 @@
+# Variable edge roll. Narrow the radius at each horn and across the flat heel.
+fn edgepoint(i,t,front):
+    n = len(outline)
+    q = outline[i]
+    before = outline[i-1+n*floor((n-i)/n)]
+    after = outline[i+1-n*floor((i+1)/n)]
+    d = normalize(normalize(q-before)+normalize(after-q))
+    heel = smoothstep(56mm,28mm,abs(q[0]))*smoothstep(330mm,370mm,-q[1])
+    horns = smoothstep(346mm,404mm,-q[1])
+    r = mix(mix(12.4mm,8mm,horns),1mm,heel)
+    r *= 1-front*.97*smoothstep(50mm,32mm,abs(q[0]))*smoothstep(347mm,361mm,-q[1])
+    return q+[-d[1],d[0]]*r*(1-cos(t))
+# Pair the rounded
+# outside corner below the heel with the lip of the open treble cutaway.
+corner = nearest_index(outline,[-heel_half,-heel_end])
+fn rim(t,front) = path_sample(edgepoint,0,len(outline),len(outline),t,front)
+fn ledge(t):
+    line = rim(t,0)
+    r = 1.65mm
+    end = arc(line[corner+1]+[-r,r],r,-90,0,5)
+    return cat(slice(line,0,corner+1),[mix(line[corner],line[corner+1],.035),mix(line[corner],line[corner+1],.95)],end,slice(line,corner+2,len(line)))
+fn routed(t):
+    line = rim(t,1)
+    lip = arc([heel_half-.04mm,-584*p+.22mm],.22mm,180,270,5)
+    return cat(slice(line,0,corner+1),[[-heel_half-.15mm,-pocket_start],[heel_half+.15mm,-pocket_start]],lip,slice(line,corner+2,len(line)))
+fn underside(t) = [12.4mm*(1-sin(t)),ledge(t)]
+fn face_roll(t) = [32.05mm+12.4mm*sin(t),routed(t)]
+# A small shared pitch keeps adjacent sections distinct along the outer rim.
+seat_rise = .10mm
+fn seat(y) = pocket_floor+seat_rise*(heel_end-y)/(heel_end-pocket_start)
+rolls = cat(sample(underside,90,0,10),[[pocket_floor,ledge(0)],[seat(pocket_start),routed(0)]],sample(face_roll,0,90,10))
+component carving():
+    alder = profile_loft(rolls,smooth=false)
+        .sculpt([-195mm,46mm,-71mm],[117mm,44mm,156mm],[0,-24mm,0],samples=14)
+        .sculpt([-157mm,-2mm,-248mm],[108mm,44mm,167mm],[0,23mm,0],samples=14)
+        .sculpt([89.26mm,44.5mm,-100.63mm],[15.65mm,40mm,15.65mm],[0,-10.65mm,0],hardness=.5,samples=10)
+        .material(buttercream)
+    foundation = plate(guard,.59mm).offset(y=44.45mm).material(parchment)
+    ply = plate(guard,.59mm,bevel=.46mm,auto_bevel=true).offset(y=45.04mm).material(ink)
+    scratchplate = plate(offset2(guard,-.46mm),1.12mm,bevel=.97mm,auto_bevel=true).offset(y=45.63mm).material(parchment)
+    horn_button = button(alder,1.24mm).attach(alder.side(114.4deg,.5))

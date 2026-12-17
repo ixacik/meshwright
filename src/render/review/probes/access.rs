@@ -127,8 +127,34 @@ fn obstruction(frame: Frame, size: [f32; 2], limit: f64, p: &Instance) -> Option
     }
 }
 
+pub(in super::super) fn candidate(
+    frame: Frame,
+    size: [f32; 2],
+    limit: f32,
+    part: &Instance,
+) -> Option<(f64, Vec3)> {
+    obstruction(frame, size, limit as f64, part)
+        .map(|hit| (hit.distance, frame.point(hit.point.as_vec3())))
+}
 impl Access {
-    pub(super) fn evaluate(&self, scene: &Scene, plan: &Plan, out: &mut Audit) -> Result<()> {
+    pub(in super::super) fn inline(id: &str, a: &crate::assembly::Access) -> Self {
+        Self {
+            name: format!("{id} approach"),
+            parts: vec![id.to_owned()],
+            size: a.size,
+            depth: a.depth,
+            offset: a.offset,
+            against: a.against.clone(),
+            exclude: a.exclude.clone(),
+            visible: false,
+        }
+    }
+    pub(in super::super) fn evaluate(
+        &self,
+        scene: &Scene,
+        plan: &Plan,
+        out: &mut Audit,
+    ) -> Result<()> {
         if self
             .size
             .iter()

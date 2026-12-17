@@ -7,7 +7,27 @@ macro_rules! chapters {
 const CHAPTERS: &[(&str, &str)] = chapters!(
     "AGENT",
     "quick",
+    "intelligence",
+    "observe",
+    "units",
+    "fit-sections",
+    "constraints",
+    "intent",
+    "history",
+    "repair",
+    "organic",
+    "native",
+    "implicit",
+    "construction",
+    "appearance",
+    "cloth",
+    "fields",
+    "world",
+    "validation",
+    "blender",
     "feedback",
+    "realism",
+    "assembly",
     "authoring",
     "composition",
     "team",
@@ -61,16 +81,28 @@ fn tasks(query: &str) -> Result<String> {
     let mut found = false;
     for (keywords, tip) in [
         (
+            "repair fix undo redo edit handles control trial",
+            "Source edits • Use handles FILE PART for measured controls, trial FILE PART NAME=VALUE --out NEW_DIR to preview one, or repair FILE PART for bounded alternatives. Read guide repair and guide history for guarded acceptance and undo.",
+        ),
+        (
+            "mount fit assembly collision physical clearance slide ladder array distribute reach joint band",
+            "Assembly • Fit a rotated row with .distribute(8,panel.top,margin=2mm), constrain insertion with .joint(panel,1mm,\"y\") and inspect with doctor FILE --physical. See guide assembly.",
+        ),
+        (
+            "guitar instrument hardware engraving realism mounting lettering",
+            "Fittings and marks • Use .seat for contact, .nest for a matching pocket, landmarks for lofts and print_on for curved lettering. See guide realism and examples/stratocaster.mesh.",
+        ),
+        (
             "statue sculpture drapery parametric surface organic portrait garment",
-            "Organic forms • A block fn can combine pchip profiles, gauss relief and named controls. Pass it to parametric with lod_error to close the rings. Use .conform, .drape, .wrap or .follow_edge to seat details. Read guide curves and surfacing. See examples/liberty-compact.mesh.",
+            "Organic forms • Use envelope for branching shapes or indexed for subdivided cages. Read guide organic and guide cloth. A block fn can combine pchip profiles, gauss relief and named controls. Pass it to parametric with lod_error to close the rings. Use .conform, .drape, .wrap or .follow_edge to seat details. Read guide curves and surfacing. See examples/liberty-compact.mesh.",
         ),
         (
             "weather weathering patina repetition runoff oxidation stone materials",
             "Weathering • Use .instance_variation(hue=0.05,value=0.2,phase=1) for masonry, .macro_noise and .runoff for assembly-scale stains. Inspect repeat and weather passes. Read guide finishes.",
         ),
         (
-            "delta changed feedback tokens agent occlusion",
-            "Edit feedback • Run check FILE --agent --since-last --out target/edits. Add --part ID --min-visible 0.6 to test visibility. Read guide feedback.",
+            "observe proposal delta changed feedback tokens agent occlusion",
+            "Edit feedback • Run observe FILE for three pickable views or send propose in an agent session. See guide observe. Run check FILE --agent --since-last --out target/edits. Add --part ID --min-visible 0.6 to test visibility. Read guide feedback.",
         ),
         (
             "agent review diagnosis coverage doctor inspect delivery verify performance",
@@ -153,7 +185,7 @@ fn examples(feature: &str) -> Result<String> {
             })
     };
     let mut files = Vec::new();
-    for sub in ["", "components", "materials"] {
+    for sub in ["", "components", "materials", "stratocaster"] {
         if let Ok(entries) = std::fs::read_dir(dir.join(sub)) {
             files.extend(
                 entries
@@ -251,8 +283,48 @@ fn describe(name: &str) -> Result<String> {
         .collect::<Vec<_>>()
         .join("\n"))
 }
+fn operators(query: &[String]) -> Result<String> {
+    use meshwright::signatures::{CONSTRUCTION, CURVE, SHAPE};
+    let words = query
+        .iter()
+        .map(|s| s.to_ascii_lowercase())
+        .collect::<Vec<_>>();
+    let mut list = Vec::new();
+    for (family, entries) in [
+        ("shape", SHAPE),
+        ("construction", CONSTRUCTION),
+        ("curve", CURVE),
+    ] {
+        for (name, args) in entries {
+            let sig = format!(
+                "{family} {name}({})",
+                if *name == "path" {
+                    "...".into()
+                } else {
+                    args.join(",")
+                }
+            );
+            if words.iter().all(|w| sig.contains(w)) {
+                list.push(sig);
+            }
+        }
+    }
+    if list.is_empty() {
+        return Err(
+            "No matching signature. Try mw describe NAME for modifiers, math and field operations"
+                .into(),
+        );
+    }
+    Ok(list.join("\n"))
+}
+
 pub fn query(args: &[String]) -> Option<Result<String>> {
     match args {
+        [cmd, q @ ..] if cmd == "ops" => Some(operators(q)),
+        [cmd, q @ ..] if cmd == "how" => {
+            let query = q.join(" ");
+            Some(crate::recipes::lookup(&query).map_or_else(|| tasks(&query), Ok))
+        }
         [cmd] if cmd == "guide" => Some(guide("AGENT")),
         [cmd, topic] if cmd == "guide" => Some(guide(topic)),
         [cmd, flag, q @ ..] if cmd == "guide" && flag == "--task" && !q.is_empty() => {

@@ -1,6 +1,12 @@
 //! Compact, content-based edit tracking for independent CLI invocations.
+use glam::Vec3;
+mod grid;
+mod risk;
+mod sheet;
+mod surface;
 use super::{Camera, Mode, Surface, capture_view, render_view};
 use crate::{Mesh, Result, Scene, spec::Asset};
+pub use risk::{Risk, rank};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -10,6 +16,7 @@ use std::{
     path::Path,
     sync::Arc,
 };
+pub use surface::{diagnostic_views, skin_edges, surface_risk};
 
 fn floats(h: &mut DefaultHasher, values: impl IntoIterator<Item = f32>) {
     for v in values {
@@ -53,12 +60,30 @@ pub struct Revision {
 }
 
 impl Revision {
+    /// A change detector for a single compiled instance, not a security digest.
+    pub fn signature(&self, id: &str) -> Option<String> {
+        self.parts.get(id).map(|p| format!("{:016x}", p.signature))
+    }
+
+    pub fn digest(&self) -> u64 {
+        let mut h = DefaultHasher::new();
+        for (id, e) in &self.parts {
+            id.hash(&mut h);
+            e.signature.hash(&mut h);
+        }
+        h.finish()
+    }
     pub fn capture(asset: &Asset, scene: &Scene) -> Self {
         let mut materials = BTreeMap::new();
         for (name, t) in &scene.textures {
             let m = &asset.materials[name];
             let mut h = DefaultHasher::new();
             name.hash(&mut h);
+            if m.paint.is_some() || m.strands.is_some() {
+                serde_json::to_vec(&(&m.paint, &m.strands))
+                    .unwrap()
+                    .hash(&mut h);
+            }
             floats(&mut h, t.color.to_array());
             floats(&mut h, t.emission.to_array());
             floats(
@@ -203,6 +228,50 @@ pub fn closeup(
     angle: [f32; 2],
     out: Option<&Path>,
 ) -> Result<Value> {
+    let view = framing(scene, id, Some(angle), None)?;
+    fixed_closeup(asset, scene, id, &view, out)
+}
+pub fn framing(
+    scene: &Scene,
+    id: &str,
+    angle: Option<[f32; 2]>,
+    risk: Option<&Risk>,
+) -> Result<crate::camera::View> {
+    let mut single = scene.inspection_copy();
+    single.parts.retain(|name, _| name == id);
+    if single.parts.is_empty() {
+        return Err(format!("unknown instance '{id}'"));
+    }
+    let [a, b] = angle.unwrap_or([0., 0.]);
+    let mut v = capture_view(&single, 288, a, b)?;
+    if angle.is_none()
+        && let Some(r) = risk
+    {
+        let eye = r.eye.unwrap_or(Vec3::Z);
+        if let Some((c, s)) = r.focus {
+            v.target = c;
+            v.span = s;
+        }
+        if let Some(n) = r.eye {
+            let up = if n.y.abs() > 0.97 { -Vec3::Z } else { Vec3::Y };
+            v.up = (up - n * n.dot(up)).normalize();
+            if r.focus.is_none() {
+                let [lo, hi] = single.parts[id].bounds();
+                v.target = (lo + hi) * 0.5;
+                v.span = (hi - lo).length() * 1.14;
+            }
+        }
+        v.position = v.target + eye * v.span;
+    }
+    Ok(v)
+}
+pub fn fixed_closeup(
+    asset: &Asset,
+    scene: &Scene,
+    id: &str,
+    view: &crate::camera::View,
+    out: Option<&Path>,
+) -> Result<Value> {
     let mut single = scene.inspection_copy();
     single.parts.retain(|name, _| name == id);
     let p = single
@@ -210,9 +279,8 @@ pub fn closeup(
         .get(id)
         .ok_or_else(|| format!("unknown instance '{id}'"))?;
     single.triangles = p.mesh.triangles.len();
-    let width = 288;
-    let view = capture_view(&single, width, angle[0], angle[1])?;
-    let cam = Camera::saved(scene, &view)?;
+    let width = view.width;
+    let cam = Camera::saved(scene, view)?;
     let isolated = cam.raster(asset, &single, None, Mode::Ids);
     let mut pixels = vec![Surface::default(); width * width];
     let full = cam.raster(asset, scene, Some(&mut pixels), Mode::Ids);
@@ -248,10 +316,45 @@ pub fn closeup(
     }
     if let Some(path) = out {
         fs::create_dir_all(path).map_err(|e| e.to_string())?;
+        // Signed camera-space range of the isolated target. Mark nearer
+        // assembly hits separately so an occluder cannot masquerade as relief.
+        if total > 0 {
+            let (lo, hi) = isolated
+                .iter()
+                .copied()
+                .filter(|z| z.is_finite())
+                .fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b), z| {
+                    (a.min(z), b.max(z))
+                });
+            let depth = isolated
+                .iter()
+                .enumerate()
+                .flat_map(|(i, &z)| {
+                    if !z.is_finite() {
+                        return [23, 31, 42];
+                    }
+                    if full[i].is_finite() && names[pixels[i].id] != id {
+                        return [227, 101, 63];
+                    }
+                    let t = (z - lo) / (hi - lo).max(1e-4);
+                    [
+                        (36. + 174. * t) as u8,
+                        (95. + 152. * t) as u8,
+                        (120. + 121. * t) as u8,
+                    ]
+                })
+                .collect::<Vec<_>>();
+            fs::write(
+                path.join("depth.png"),
+                crate::export::png(width as u32, width as u32, &depth)?,
+            )
+            .map_err(|e| e.to_string())?;
+            r["depth_range_mm"] = json!([lo * 1000. / cam.scale, hi * 1000. / cam.scale]);
+        }
         for (name, s) in [("assembly", scene), ("isolated", &single)] {
             fs::write(
                 path.join(format!("{name}.png")),
-                render_view(asset, s, &view, "beauty")?,
+                render_view(asset, s, view, "beauty")?,
             )
             .map_err(|e| e.to_string())?;
         }

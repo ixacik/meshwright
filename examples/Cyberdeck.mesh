@@ -1,0 +1,25 @@
+asset Cyberdeck:
+    include "materials/electronics.mesh"
+    segments = 36
+    shell = material("#454257",.38,.49,finish="paint",grain=.14,normal_scale=.19,tile=[26mm,26mm])
+    oxide = material("#292936",.32,.68,finish="cast",grain=.13,normal_scale=.18,tile=[22mm,22mm])
+    violet = material("#565269",.37,.46,finish="paint",grain=.12,normal_scale=.16,tile=[23mm,23mm],resolution=1024,variation=.08)
+        .micro_scratches(amount=.08,roughness=.51)
+        .edge_wear(amount=.36,width=.89mm,exposed="#BEBAC2",metallic=.88,roughness=.26)
+        .cavity_dirt(amount=.18)
+    travel = 83mm
+    case_plan = [[-103mm,-43mm],[-96mm,-50mm],[-65mm,-50mm],[-61mm,-47mm],[-20mm,-47mm],[20mm,-47mm],[62mm,-47mm],
+        [68mm,-50mm],[95mm,-50mm],[102mm,-43mm],[102mm,0],[102mm,43mm],[95mm,50mm],[68mm,50mm],
+        [60mm,45mm],[20mm,45mm],[-20mm,45mm],[-54mm,45mm],[-60mm,50mm],[-95mm,50mm],[-103mm,42mm],[-103mm,0]]
+    tub = plate(case_plan,11mm,bevel=1.6mm).offset(y=2mm).material(oxide).shading("machined")
+    seam = plate(case_plan,1.3mm,bevel=.35mm).offset(y=13mm).material(seal_rubber).shading("machined")
+    deck = plate(case_plan,6mm,[[[15mm,0],[150mm,71mm,3mm],0,.75mm]],bevel=1.2mm)
+        .offset(y=14.3mm).material(shell).shading("machined")
+    bed = box(150mm,2mm,71mm).offset(15mm,14.3mm,0).material(gap)
+    include "cyberdeck/hardware.mesh"
+    include "cyberdeck/keyboard.mesh"
+    include "cyberdeck/radio.mesh"
+    include "cyberdeck/display.mesh"
+    include "cyberdeck/controls.mesh"
+    include "cyberdeck/service.mesh"
+    slider = display().attach(slide.origin)

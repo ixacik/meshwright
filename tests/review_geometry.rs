@@ -104,7 +104,7 @@ fn strict_build_rejects_bad_pair_across_a_connected_component() {
             .arg("build")
             .arg(&source)
             .arg(&out)
-            .args(["--summary", "--strict"])
+            .args(["--summary", "--strict", "--all-lods"])
             .output()
             .unwrap()
     };

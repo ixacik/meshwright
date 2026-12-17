@@ -25,7 +25,7 @@ def sheet(output, images, width=740):
 
 def build(source, folder, edits):
     start = time.perf_counter()
-    cli("build", source, folder)
+    cli("build", source, folder, "--all-lods")
     seconds = time.perf_counter() - start
     report = json.loads((folder / "report.json").read_text())
     levels = [report, *report["lods"]]

@@ -5,6 +5,9 @@
   "required": ["views"],
   "additionalProperties": false,
   "properties": {
+    "contracts":{"type":"array","maxItems":4096,"items":{"$ref":"solve.schema.json#/$defs/contract"}},
+    "require_fits":{"type":"boolean","default":false},
+    "protect": {"type":"array","items":{"type":"string","minLength":1},"description":"Instance IDs whose mesh, placement and material assignment must remain identical."},
     "controls": {
       "type": "array", "maxItems": 32, "items": {
         "type": "object", "required": ["name", "min", "max"], "additionalProperties": false,

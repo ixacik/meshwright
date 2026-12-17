@@ -468,12 +468,26 @@ pub fn build(form: &Form, n: usize, route: &[Vec3], lod: usize) -> Result<(Mesh,
     let mut crease = 55.;
     let steps = (n / 8).clamp(2, 10);
     let mesh = match form {
-        Form::Reflect(_) | Form::Blend(_) | Form::Bridge(_) | Form::Patch(_) => {
+        Form::PrintOn(_) | Form::Reflect(_) | Form::Blend(_) | Form::Bridge(_) | Form::Patch(_) => {
             return Err("form needs scene inputs".into());
+        }
+        Form::Indexed(i) => {
+            crease = i
+                .crease
+                .unwrap_or(if i.subdivisions == 0 { 55. } else { 180. });
+            i.build(lod)?
+        }
+        Form::Envelope(e) => {
+            crease = 120.;
+            e.build(n, lod)?
         }
         Form::Sdf(sdf) => {
             crease = 120.;
             sdf.build(n, lod)?
+        }
+        Form::Implicit(field) => {
+            crease = 120.;
+            field.build(n, lod)?
         }
         Form::Plate(p) => {
             // Keep machined faces flat across a 45-degree chamfer.

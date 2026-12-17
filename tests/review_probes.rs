@@ -172,3 +172,85 @@ fn visibility_and_quality_count_once_each_when_the_same_part_fails_both() {
     // Three repeated caps shouldn't consume the entire summary.
     assert_ne!(r["issues"][0]["kind"], r["issues"][1]["kind"]);
 }
+
+#[test]
+fn separate_endpoints_and_reference_sections_follow_the_local_frame() {
+    let source = r#"asset Handle:
+    china=material()
+    wall=[[22mm,0],[28mm,15mm],[31mm,25mm],[33.5mm,49mm]]
+    bowl=revolve_section(wall,4mm,rim=2mm).material(china).rotate(y=33)
+    ear=fitted_handle(wall,4mm,start=38mm,end=15mm,reach=18mm,section=[7mm,8mm],flare=1.5mm,embed=1mm).material(china).rotate(y=33)
+"#;
+    let plan = json!({"region_contacts":(["start","end"].map(|anchor|json!({
+        "part":"ear","host":"bowl","anchor":anchor,"max_gap_mm":0.1,"max_embed_mm":0.15}))),
+        "silhouettes":[{"part":"bowl","axis":"x","stations_mm":[[15,-28,28],[25,-31,31]],"tolerance_mm":0.1}]});
+    let good = probe("joined", source, plan.clone(), 0).unwrap();
+    assert_eq!(good["coverage"]["region_contacts"]["tested"], 2);
+    assert_eq!(
+        good["coverage"]["region_contacts"]["failed"], 0,
+        "{}",
+        good["geometry_checks"]
+    );
+    assert_eq!(good["coverage"]["silhouettes"]["failed"], 0);
+    let fail = probe(
+        "not-joined",
+        &format!("{}.offset(x=12mm)", source.trim_end()),
+        plan,
+        0,
+    )
+    .unwrap();
+    assert_eq!(fail["coverage"]["region_contacts"]["failed"], 2);
+    assert_eq!(fail["ok"], false);
+}
+
+#[test]
+fn finish_limits_distinguish_intentional_physical_tiles_from_uv_stretch() {
+    let src = r##"asset Finish:
+    steel=material("#dadada",0.26,0.93).brushing(spacing=80um,depth=1.5um,variation=0.018)
+    panel=box(0.3,0.1,0.01).material(steel)
+"##;
+    let rules = json!({"finish_limits":[{"part":"panel","max_ratio":2.,"max_fraction":0.03,"max_roughness_span":0.1,"max_repeat_mm":50,"max_peak_slope":0.15}]});
+    for (label, src, failed) in [
+        ("metric", src.to_owned(), 0),
+        (
+            "distorted",
+            format!("{}.uv(\"box\",[4,1])", src.trim_end()),
+            1,
+        ),
+        ("noisy", src.replace("0.018", "0.35"), 1),
+        ("steep", src.replace("1.5um", "10um"), 1),
+        (
+            "oversized",
+            format!("{}.uv(\"box\",[0.1,0.1])", src.trim_end()),
+            1,
+        ),
+    ] {
+        let r = probe(label, &src, rules.clone(), 0).unwrap();
+        assert_eq!(
+            r["coverage"]["finish_limits"]["failed"], failed,
+            "{}",
+            r["geometry_checks"]
+        );
+    }
+}
+
+#[test]
+fn sampling_is_local_and_compatible_with_json() {
+    let source = r#"asset Test:
+    segments=64
+    m=material()
+    bead=ellipsoid([1mm,1.3mm,1mm]).sampling(error_px=0.15,px_per_m=4000).material(m)
+    hero=ellipsoid([1mm,1.3mm,1mm]).material(m).offset(x=3mm)
+"#;
+    let scene = compile(&parse(source).unwrap(), 0).unwrap();
+    assert_eq!(scene.parts["hero"].mesh.triangles.len(), 3968);
+    assert_eq!(scene.parts["bead"].mesh.triangles.len(), 224);
+    let raw = json!({"name":"Test","materials":{"m":{"color":"#ffffff","roughness":0.5}},"parts":[{
+        "id":"bead","material":"m","form":{"ellipsoid":{"radii":[0.001,0.0013,0.001]}},"sampling":[0.15,4000]}]});
+    let other = compile(&parse(&raw.to_string()).unwrap(), 0).unwrap();
+    assert_eq!(
+        other.parts["bead"].mesh.points,
+        scene.parts["bead"].mesh.points
+    );
+    assert!(compile(&parse(&source.replace("0.15", "-1")).unwrap(), 0).is_err());
+}

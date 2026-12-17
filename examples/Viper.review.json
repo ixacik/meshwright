@@ -1,0 +1,35 @@
+{
+  "zones": [
+    {
+      "name": "Windscreen",
+      "view": {"position":[0,0.99,4],"target":[0,0.99,0.15],"projection":"orthographic","span":0.14,"width":71},
+      "allow": ["Screen"]
+    },
+    {
+      "name": "Near side door glass",
+      "view": {"position":[-2,0.95,-0.36],"target":[-0.65,0.95,-0.36],"projection":"orthographic","span":0.098,"width":71},
+      "allow": ["RSideWindow_cover"]
+    },
+    {
+      "name": "Left front wheel centre",
+      "view": {"position":[2,0.325,1.424],"target":[0.76,0.325,1.424],"projection":"orthographic","span":0.04,"width":71},
+      "allow": ["LFrontBBS_cap","LFrontBBS_crest"]
+    },
+    {
+      "name": "Wing leading surface",
+      "view": {"up":[0,0,-1],"position":[0,2,-1.94],"target":[0,1.05,-1.94],"projection":"orthographic","span":0.065,"width":71},
+      "allow": ["Wing2"]
+    }
+  ],
+  "contact": [
+    ["LPylon","Wing4"],["RPylon","Wing0"],
+    ["RFrontBBS_rotor","RShaft0"],["LFrontBBS_rotor","LShaft0"],
+    ["RRearBBS_rotor","RShaft1"],["LRearBBS_rotor","LShaft1"],
+    ["LRunningBoard","LSill"],["RRunningBoard","RSill"]
+  ],
+  "clearance_groups": [
+    {"name":"Rubber to wheel arch","parts":["*BBS_pattern","*BBS_carcass"],"against":["*Eyebrow","*Well","*Flank*","*Spat*","*Sill","*RunningBoard"]},
+    {"name":"Wing to hatch","parts":["Wing*"],"against":["Backlight","Coach*","*HatchRail"]},
+    {"name":"Mirrors to door glass","parts":["RMirror","LMirror"],"against":["*SideWindow_cover"]}
+  ]
+}

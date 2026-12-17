@@ -4,6 +4,16 @@ use super::{Args, Parser, Result, json, scalar};
 
 pub(super) fn lower(p: &mut Parser<'_>, material: &mut Args) -> Result<()> {
     let kind = p.name()?;
+    if kind == "brushing" {
+        let options = p.args(&["spacing", "depth", "direction", "variation"])?;
+        if material
+            .insert("brushing".into(), serde_json::Value::Object(options))
+            .is_some()
+        {
+            return Err("duplicate brushing modifier".into());
+        }
+        return Ok(());
+    }
     let fields: &[(&str, &str)] = match kind {
         "wood" => &[
             ("species", "finish"),

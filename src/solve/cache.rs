@@ -19,6 +19,7 @@ struct Batch {
 
 #[derive(Default)]
 pub struct CompileCache {
+    silhouette: Option<crate::assembly::Silhouette>,
     settings: Option<(u8, usize, Option<usize>)>,
     batches: BTreeMap<String, Batch>,
     materials: BTreeMap<String, Maps>,
@@ -85,7 +86,7 @@ impl CompileCache {
             textures.insert(name.to_owned(), maps);
         }
         let compiler = Compiler { asset, textures };
-        if self.settings == Some(settings) {
+        if self.settings == Some(settings) && self.silhouette == asset.silhouette {
             generation.trees = std::mem::take(&mut self.trees);
             generation.old = std::mem::take(&mut self.batches);
             generation.baked = std::mem::take(&mut self.baked);
@@ -97,6 +98,7 @@ impl CompileCache {
             );
         }
         let scene = compiler.assemble(lod, Some(&mut generation))?;
+        self.silhouette = asset.silhouette;
         self.settings = Some(settings);
         self.materials = materials;
         self.trees = generation.trees;

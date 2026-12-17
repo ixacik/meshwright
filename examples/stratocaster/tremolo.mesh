@@ -1,0 +1,36 @@
+# Two-point bridge with staggered intonation and individual rolled-steel saddles.
+compensation = [3.65mm,2.95mm,2.12mm,2.86mm,1.66mm,.85mm]
+fn saddle_x(i) = (i-2.5)*10.5mm
+fn saddle_z(i) = scale_length-nut_line+compensation[i]
+fn saddle_top(i) = 59.14mm-radius_drop(saddle_x(i))-.11mm*i
+fn coil(t,start) = [1.73mm*cos(t*1800),51.25mm+1.73mm*sin(t*1800),mix(start,-127.6mm,t)]
+component bent_saddle(i):
+    z = saddle_z(i)
+    h = saddle_top(i)
+    spring = sweep(sample(coil,0,1,80,z+20.1mm),.275mm,1.15mm).material(steel)
+    rod = cylinder(1.11mm,17.4mm,sides=16).rotate(x=90).offset(0,51.25mm,-140.65mm).material(nickel)
+    philips = screw(2.36mm).rotate(x=90).offset(0,51.25mm,-123.57mm)
+    return_lip = box(9.86mm,h-49.1mm,1.3mm,.57mm).offset(0,48.76mm,z+19.5mm).material(chrome)
+    flat = plate([9.93mm,19.77mm,.86mm],1.37mm,[[[0,2.6mm],[3.57mm,8.48mm,1.77mm],0,.24mm]],bevel=.23mm)
+        .offset(0,h-1.37mm,z+9.96mm).material(chrome)
+        .engrave("FENDER",size=1.44mm,offset=[-3.28mm,1.56mm],rotate=-90,depth=.042mm,density=29000,color="#887f72")
+        .engrave("FENDER",size=1.44mm,offset=[3.28mm,1.56mm],rotate=90,depth=.042mm,color="#887f72")
+    fold = cylinder(1.74mm,9.79mm,.39mm,sides=24).rotate(z=-90).offset(-4.895mm,h-1.74mm,z).material(chrome)
+    for s in [-1,1]:
+        pin = cylinder(1.25mm,h-47.1mm,.21mm,sides=16).offset(s*3.13mm,47.26mm,z+2.21mm).material(steel)
+        hex = cylinder(.72mm,.12mm,sides=6).offset(s*3.13mm,h+.1mm,z+2.21mm).material(gap)
+component tremolo():
+    base = plate(svg_path("M-36 -2 H33 Q38 -2 38 3 V14 Q38 18 42 18 Q48 18 48 24 V40 H-36 Z",scale=1mm),
+        2.85mm,bevel=.56mm).offset(0,44.52mm,-163.2mm).material(chrome)
+    flange = box(73.77mm,7.46mm,1.92mm,.59mm).offset(1.1mm,45.11mm,-124.39mm).material(chrome)
+    for s in [-1,1]:
+        foot = cylinder(3.64mm,3.8mm,.33mm).offset(s*28mm,44mm,-162.6mm).material(nickel)
+        pivot = plate([7.47mm,7.47mm],1.68mm,[[[0,0],[6.13mm,.92mm,.31mm],.96mm,.1mm]],bevel=.29mm)
+            .rotate(y=s*36).offset(s*28mm,47.37mm,-162.6mm).material(steel)
+    for i in range(6):
+        saddle = bent_saddle(i).offset(x=saddle_x(i))
+    cup = ring(2.55mm,4.52mm,1.38mm,.39mm).offset(37.56mm,47.23mm,-135mm).material(nickel)
+    whammy = sweep([[37.56mm,47mm,-135mm],[37.56mm,65.6mm,-135mm],[62mm,75.2mm,-224mm],
+        [61.1mm,76.4mm,-254mm]],2.42mm,7.3mm).material(chrome)
+    handle = revolve([[3.09mm,0],[3.52mm,.61mm],[3.8mm,13mm],[3.31mm,25mm],[2.67mm,31.76mm],
+        [1.92mm,33.2mm],[.81mm,33.68mm]],smooth=true).rotate(x=-87.8,y=1.7).offset(61.5mm,76mm,-243mm).material(ivory)

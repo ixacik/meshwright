@@ -1,4 +1,9 @@
 //! Prepare a single set of images and factors for both glTF and CPU shading.
+mod finish;
+pub(crate) fn brush_frequency(m: &crate::spec::Material) -> Option<f32> {
+    finish::brush(m).map(|_| finish::cycles(m))
+}
+pub use finish::finish_report;
 mod layers;
 pub(crate) mod spatial;
 pub(crate) mod weather;
@@ -139,6 +144,7 @@ impl Image {
 }
 
 pub struct Textures {
+    pub(crate) ink: Option<std::sync::Arc<crate::masks::Ink>>,
     pub(crate) weathered: bool,
     pub(crate) margin: Vec2,
     pub(crate) tile: Option<Vec2>,
@@ -185,10 +191,11 @@ impl Textures {
     pub fn prepare(m: &Material) -> Result<Self> {
         let load = |path: &Option<std::path::PathBuf>| path.as_deref().map(Image::read).transpose();
         let mut out = Self {
+            ink: None,
             weathered: m.weathered(),
             margin: Vec2::ZERO,
-            tile: m.tile,
-            orientation: m.orientation,
+            tile: finish::tile(m),
+            orientation: m.brushing.as_ref().map_or(m.orientation, |b| -b.direction),
             coat: load(&m.clearcoat_map)?,
             coat_normal: load(&m.clearcoat_normal_map)?,
             dust: m.dust,
@@ -213,7 +220,7 @@ impl Textures {
         if separate && m.orm_map.is_some() {
             return Err("use orm_map or separate AO, roughness and metallic maps".into());
         }
-        if m.finish != Finish::Plain || m.grain > 0. || m.wear > 0. {
+        if m.finish != Finish::Plain || m.grain > 0. || m.wear > 0. || m.brushing.is_some() {
             if separate
                 || m.orm_map.is_some()
                 || m.albedo_map.is_some()
@@ -222,7 +229,11 @@ impl Textures {
             {
                 return Err("procedural finish, grain and wear generate a complete texture set. Remove them to use PNG maps".into());
             }
-            out.generate(m);
+            if let Some(b) = finish::brush(m) {
+                finish::bake(&mut out, m, &b);
+            } else {
+                out.generate(m);
+            }
         } else {
             out.albedo = load(&m.albedo_map)?;
             out.normal = load(&m.normal_map)?;
@@ -338,6 +349,7 @@ impl Textures {
         let mut orm = albedo.clone();
         let mut height = vec![0.; size * size];
         let base = self.color;
+        let smooth = m.tile.is_none() && self.tile.is_some();
         albedo
             .par_iter_mut()
             .zip(&mut orm)
@@ -347,7 +359,7 @@ impl Textures {
                 let p = Vec2::new((i % size) as f32, (i / size) as f32) / size as f32;
                 let noise = |x, y| periodic(p, x, y, m.seed);
                 let grit = noise(256, 256) * 0.6 + noise(107, 107) * 0.4;
-                let surface = match m.finish {
+                let mut surface = match m.finish {
                     Finish::Wood | Finish::Walnut | Finish::Oak | Finish::Maple => wood(m, p),
                     Finish::Leather => {
                         let shift = Vec2::new(noise(13, 12), noise(10, 14)) * 0.015;
@@ -386,6 +398,11 @@ impl Textures {
                     Finish::Paint => FinishSample::grain(m, noise(125, 125), 0.14),
                     Finish::Plain => FinishSample::grain(m, grit, 0.),
                 };
+                if smooth && matches!(m.finish, Finish::Paint | Finish::Plain) {
+                    // Powder coat and fine grain perturb a polish, not the silhouette.
+                    surface.height *= 0.25;
+                    surface.rough = m.roughness + 0.5 * (surface.rough - m.roughness);
+                }
                 let (clusters, chip, oxide) = if m.wear > 0. {
                     let clusters = noise(7, 7) * 0.44
                         + noise(19, 19) * 0.27
@@ -810,6 +827,7 @@ impl crate::Scene {
                 coat: resize(&t.coat, Filter::Data),
                 coat_normal: resize(&t.coat_normal, Filter::Normal),
                 orm: resize(&t.orm, Filter::Data),
+                ink: t.ink.clone(),
                 ..**t
             });
         });

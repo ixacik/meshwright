@@ -1,0 +1,224 @@
+asset Glock19:
+    # Static exterior study. Coordinates follow the left reference photo in image units.
+    # https://us.glock.com/en/products/law-enforcement/pistols/g19-gen5
+    # https://kolba.pl/en/product/22869%2Cpistolet-glock-19-gen-5-fs-kal-9x19-mm
+    # https://militariatylice.pl/pl/p/Pistolet-Glock-19-FS-5-generacji-47658-9mm-Luger/310
+    # https://www.frankonia.de/p/glock/pistole-19-gen5-fs/198688
+    include "materials/electronics.mesh"
+    segments = 36
+    triangle_budget = 900000
+    u = .25mm
+    polymer = material("#1D1D1F",.55,finish="molded",grain=.43,normal_scale=.83,tile=[14mm,14mm])
+    nitride = material("#222328",.36,.62,finish="cast",grain=.155,normal_scale=.44,tile=[27mm,27mm])
+        .micro_scratches(amount=.084,roughness=.43)
+    fn front(y) = 574+.384*(y-500)-.0034*pow(max(y-675,0),2)
+    fn rear(y) = 782+.39*(y-423)+14*smoothstep(480,600,y)-14*smoothstep(617,699,y)+.0065*pow(max(430-y,0),2)
+    fn shell(x,y,z):
+        a = front(y)
+        b = rear(y)
+        w = abs(z)
+        heel = y-730+.096*(x-655)+.56*max(x-856,0)
+        swell = 3.7*gauss(y,705,23)
+        palm = box(x-(a+b)*.5,y-578,z,(b-a)*.5-40,192,26)-40
+        palm = smax(palm-swell,heel,13)
+        deck = box(x-469,y-344,z,370,15,40)-18
+        deck = smax(deck,y-377-11*smoothstep(391,496,x)+46*smoothstep(707,828,x),6)
+        body = smin(deck,palm,74)
+        thumb = 13*gauss(x,660,88)*gauss(y,404,28)
+        cap = 58+8*smoothstep(326,445,y)+swell-thumb
+        body = smax(body,w-cap,11)
+        # Recess along the underside, with a transverse break.
+        ledge = box(x-156,y-354,w-58,91,6,14)-4
+        body = smax(body,-ledge,4)
+        body = smax(body,-box(x-128,y-379,z,11,12,83),3)
+        body = smax(body, .75*(w-58)-.67*(x-101),4)
+        relief = box(x-427-.35*(y-343),y-345,w-73,21,19,12)-10
+        body = smax(body,-relief,7)
+        # Grip neck, guard and lower return share one contour.
+        wall = 334-.0027*pow(y-437,2)
+        bow = max(wall-x,x-569,y-508-.02*(x-405)+17*smoothstep(496,543,x),365-y)
+        guard = smax(bow,w-33,13)
+        body = smin(body,guard,34)
+        window = box(x-447,y-433-.016*(x-410),0,51,13,65)-43
+        body = smax(body,-window,8)
+        line = abs(x-b+35)-2.9
+        seam = max(line,385-y,57-w)
+        body = smax(body,-seam,2.4)
+        return smax(body,313-y,3)
+    fn frame_field(x,y,z) = u*shell(x/u,770-y/u,z/u)
+    frame = implicit(frame_field,[52*u,14*u,-100*u],[940*u,490*u,100*u],349).material(polymer).uv("box",[12,9])
+
+    # Rounded slide shoulders, scalloped nose and two banks of flutes.
+    fn grooves(x,y,w,start):
+        cx = x-start
+        rib = cx-22.45*clamp(round(cx/22.45),0,6)
+        return box(rib,y-273,w-60,5.8,47,5.45)-.78
+    fn upper(x,y,z):
+        w = abs(z)
+        top = smax(214-y,w-58,33)
+        end = smax(76-x,x-844,2)
+        blank = smax(top,end,16)
+        blank = smax(blank,y-309+6*gauss(x,372,45),4)
+        nose = .83*(w-58)-.56*(x-102)
+        blank = smax(blank,nose,6)
+        flutes = min(grooves(x,y,w,139),grooves(x,y,w,659))
+        blank = smax(blank,-flutes,.85)
+        port = box(x-446,y-220,z+38,45,33,60)-16
+        blank = smax(blank,-port,3)
+        return smax(blank,-box(x-555,y-248,z+60,26,7,9)+5,3)
+    fn skin(x,y,z) = u*upper(x/u,770-y/u,z/u)
+    slide = implicit(skin,[65*u,452*u,-70*u],[856*u,568*u,70*u],395,
+        refine=[[127*u,510*u,51*u,288*u,520*u,60*u,1.12*u],[643*u,510*u,-59*u,812*u,520*u,-51*u,1.12*u]]).material(nitride).uv("box",[10,3])
+    inset = box(122*u,54*u,95*u,14*u).offset(446*u,500*u,-9*u).material(nitride)
+    joint = box(756*u,15*u,71*u,3*u).offset(462*u,451*u,0).material(gap)
+    collar = box(162*u,27*u,108*u,6*u).rotate(z=5deg).offset(750*u,23*u,0).material(gap)
+    base = box(192*u,26*u,125*u,9*u).rotate(z=5deg).offset(749*u,14*u,0).material(ink)
+
+    # Shallow, closed dark faces under the two front rims.
+    oxide = material("#1B1B1E",.39,.54,grain=.055,tile=[8mm,8mm])
+    temper = material("#414247",.32,.81,finish="brushed",grain=.1,normal_scale=.15,tile=[9mm,9mm])
+    pip = material("#E3E4DD",.39)
+    blackout = material("#030304",.97,ior=1.04)
+    face = plate([154*u,83*u,40*u],10*u,bevel=2*u,plane="yz").offset(75*u,477*u,0).material(oxide)
+    crown = ring(21*u,31*u,12*u,1.8*u).rotate(z=90).offset(79*u,511*u,0).material(oxide)
+    lip = ring(20*u,22*u,3*u,.65*u).rotate(z=90).offset(70*u,511*u,0).material(temper)
+    shade = cylinder(22*u,6*u).rotate(z=90).offset(79*u,511*u,0).material(blackout)
+    lower = cylinder(27*u,6*u,2*u).rotate(z=90).offset(79*u,431*u,0).material(gap)
+    plug = ring(7*u,23*u,6*u,1.8*u).rotate(z=90).offset(78*u,431*u,0).material(ink)
+    dimple = cylinder(7*u,6*u).rotate(z=90).offset(79*u,431*u,0).material(blackout)
+    extractor = box(69*u,20*u,14*u,4*u).offset(538*u,512*u,-49*u).material(oxide)
+    edge = box(12*u,21*u,9*u,2*u).offset(522*u,512*u,-54*u).material(temper)
+
+    # Blade and split rear silhouette with recessed white accents.
+    blade = plate([[-18*u,0],[-2*u,21*u],[11*u,21*u],[17*u,0]],15*u,plane="xy",bevel=1.2*u)
+        .offset(109*u,553*u,-7.5*u).material(ink)
+    dot = cylinder(4.6*u,3*u,.5*u).rotate(z=-106).offset(120*u,565*u,0).material(pip)
+    foot = box(34*u,8*u,85*u,3*u).offset(792*u,552*u,0).material(oxide)
+    rear_sight = box(27*u,10*u,86*u,1.7*u).offset(792*u,554*u,0).material(ink)
+    for side in [-1,1]:
+        wing = plate([[-15*u,0],[-10*u,23*u],[6*u,23*u],[15*u,0]],32*u,bevel=1.4*u,plane="xy")
+            .offset(792*u,553*u,(27*side-16)*u).material(ink)
+        stripe = box(2*u,12*u,4*u,.7*u).rotate(z=21).offset(803.6*u,561*u,14*side*u).material(pip)
+    dash = box(2*u,4*u,32*u,.8*u).rotate(z=21).offset(805*u,558*u,0).material(pip)
+    rear_cover = plate([73*u,78*u,12*u],8*u,bevel=2*u,plane="yz").offset(838*u,502*u,0).material(gap)
+    rear_pad = plate([64*u,69*u,10*u],6*u,bevel=1.3*u,plane="yz").offset(841*u,501*u,0).material(ink)
+    grooves_back = box(3*u,1.5*u,59*u,.65*u).offset(846*u,479*u,0).material(oxide).array(11,[0,4.5*u,0])
+
+    # The curved trigger is a fixed profile with a smaller inset tongue.
+    bow_curve = path([479*u,392*u],bezier([[522*u,392*u],[549*u,342*u],[517*u,300*u],[499*u,286*u]],steps=18),
+        bezier([[499*u,286*u],[487*u,281*u],[493*u,295*u]],steps=5),
+        bezier([[493*u,295*u],[515*u,335*u],[499*u,365*u],[479*u,392*u]],steps=16))
+    trigger = plate(bow_curve,35*u,plane="xy",bevel=1.8*u)
+        .offset(z=-17.5*u).material(ink)
+    tongue = plate([[506*u,361*u],[515*u,357*u],[505*u,311*u],[493*u,288*u],[484*u,292*u],
+        [484*u,300*u],[496*u,339*u],[495*u,358*u]],10*u,plane="xy",bevel=1.5*u)
+        .offset(z=-5*u).material(oxide)
+    pivot = cylinder(4*u,36*u,.7*u).rotate(x=90).offset(514*u,346*u,-18*u).material(gap)
+    for i in range(10):
+        row = 405+i*9
+        knurl = box(3*u,3*u,50*u,1*u).offset((334-.0027*pow(row-437,2))*u,(770-row)*u,0).material(polymer)
+
+    # Control pads on both cheeks, with shadow lines at their roots.
+    for d in [-1,1]:
+        pin_bevel = cylinder(10.6*u,8*u,1.2*u).offset(478*u,411*u,d*54*u).rotate(x=d*90).material(gap)
+        pin = cylinder(8.1*u,6*u,.8*u).offset(478*u,411*u,d*57*u).rotate(x=d*90).material(oxide)
+        flank = box(12*u,38*u,12*u,2*u).offset(432.5*u,407*u,d*52*u).rotate(z=18).material(gap)
+        lever = box(10*u,35*u,11*u,1.4*u).offset(432.5*u,407*u,d*55*u).rotate(z=18).material(oxide)
+        grip_lines = box(11*u,2.4*u,5*u,.9*u).offset(431.5*u,411*u,d*60*u)
+            .rotate(z=18).material(temper).array(7,[-1.49*u,4.57*u,0])
+        bolster = box(76*u,12*u,17*u,5.6*u).offset(605*u,415*u,d*56*u).material(polymer)
+        tab = box(45*u,36*u,20*u,5*u).offset(601*u,432*u,d*55*u).material(gap)
+        paddle = box(43*u,25*u,14*u,5*u).offset(603*u,432*u,d*64*u).material(oxide)
+        ribs = box(35*u,2.7*u,4*u,1.2*u).offset(603*u,437*u,d*70*u).material(ink).array(3,[0,7*u,0])
+        hole = cylinder(9*u,16*u,1.5*u).offset(754*u,341*u,d*49*u).rotate(x=90*d).material(ink)
+        plug_cap = cylinder(6*u,7*u,.7*u).offset(754*u,341*u,d*59*u).rotate(x=90*d).material(gap)
+        catch_base = box(58*u,39*u,16*u,3*u).offset(603*u,289*u,d*59*u).rotate(z=16).material(gap)
+    release = box(54*u,31*u,15*u,2*u).offset(602*u,291*u,66*u).rotate(z=16).material(ink)
+    grooves_release = box(3.1*u,30*u,4*u,1*u).offset(580*u,284.7*u,73*u)
+        .rotate(z=16).material(oxide).array(10,[4.87*u,1.39*u,0])
+    reverse_tab = box(54*u,34*u,8*u,3*u).offset(603*u,289*u,-64*u).rotate(z=16).material(polymer)
+
+    # Individually tapered molded checks. Incline the rows toward the heel.
+    resin = material("#212123",.51)
+    fn quad(h,r) = [h*u,[[-r*u,-r*u],[r*u,-r*u],[r*u,r*u],[-r*u,r*u]]]
+    component tooth():
+        stud = profile_loft([quad(0,3.25),quad(4.1,1.98),quad(4.5,1.6)],smooth=false).material(resin)
+    for d in [-1,1]:
+        for row in range(21):
+            y = 477+10.1*row
+            sx = 628+3.89*row
+            stamp = tooth().offset(sx*u,(770-y)*u,60.85*d*u).rotate(x=90*d)
+                .array(14,[9.12*u,1.2*u,0])
+        for row in range(17):
+            y = 514+10.36*row
+            for angle in [14,28,42,56]:
+                check_front = tooth().offset((front(y)+40-38*cos(angle))*u,(770-y)*u,d*(26+38*sin(angle))*u)
+                    .rotate(x=d*angle,z=69)
+        for row in range(19):
+            y = 451+10.27*row
+            for angle in [14,28,42,56]:
+                check_back = tooth().offset((rear(y)-40+38*cos(angle))*u,(770-y)*u,d*(26+38*sin(angle))*u)
+                    .rotate(x=d*angle,z=-112)
+    for row in range(17):
+        y = 512+10.4*row
+        tooth_front = tooth().offset((front(y)+2)*u,(770-y)*u,-27*u).rotate(z=69)
+            .array(7,[0,0,9*u])
+    for row in range(19):
+        y = 452+10.3*row
+        tooth_back = tooth().offset((rear(y)-2)*u,(770-y)*u,-27*u).rotate(z=-112)
+            .array(7,[0,0,9*u])
+
+
+    # Draw the outline G and tuck the smaller letters inside the open bowl.
+    monogram = [[.916,.295],[.905,.208],[.869,.149],[.802,.119],[.199,.119],
+                [.132,.143],[.083,.206],[.075,.291],[.075,.718],[.086,.79],
+                [.133,.853],[.205,.881],[.8,.881],[.87,.853],[.91,.79],[.918,.696],[.918,.656],[.235,.656]]
+    die = material("#25262A",.31,.68,size=[55*u,47*u],resolution=512,alpha_cutoff=.44)
+        .mask("clear",rect=[[0,0],[1,1]],alpha=0)
+        .mask("G",path=monogram,width=2.4*u,alpha=1,color="#38393C",height=-.16mm,feather=.077mm)
+        .mask("lock",text="LOCK",font_size=14*u,at=[.553,.471],alpha=1,ink=.05mm,color="#38393C",height=-.16mm,feather=.058mm)
+    maker = print_on(slide,[345*u,501*u,58*u],[0,0,1],[55*u,47*u]).material(die)
+    stamp_size = [232*u,34*u]
+    inscription = material("#3A3B40",.34,.57,size=stamp_size,resolution=2048,alpha_cutoff=.43)
+        .mask("clear",rect=[[0,0],[1,1]],alpha=0)
+        .mask("model",text="19",font_size=24*u,at=[.079,.49],alpha=1,height=-.15mm,feather=.065mm)
+        .mask("series",text="Gen5",font_size=14.5*u,at=[.238,.584],alpha=1,height=-.13mm,feather=.061mm)
+        .mask("country",text="AUSTRIA",font_size=15*u,at=[.54,.5],alpha=1,height=-.13mm,feather=.058mm)
+        .mask("designation",text="9x19",font_size=17.5*u,at=[.885,.49],alpha=1,height=-.14mm,feather=.06mm)
+    legend = print_on(slide,[503*u,502*u,58*u],[0,0,1],stamp_size).material(inscription)
+    escutcheon = plate([59*u,50*u,11*u],8*u,bevel=1.6*u,plane="xy").offset(769*u,150*u,60*u).material(ink)
+    relief = material("#1D1D1F",.47,size=[52*u,42*u],resolution=512)
+        .mask("G",path=monogram,width=2.7*u,color="#313134",height=.22mm,feather=.13mm)
+        .mask("lock",text="LOCK",ink=.1mm,font_size=14*u,at=[.55,.47],color="#313134",height=.2mm,feather=.09mm)
+    medallion = plate([52*u,42*u,9*u],3*u,bevel=.6*u,plane="xy").offset(769*u,150*u,66*u).material(relief).uv("top")
+    marking = box(114*u,9*u,49*u,4*u).offset(741*u,141*u,-60*u).rotate(x=90,z=180).material(ink)
+        .engrave("MADE IN AUSTRIA",size=8*u,offset=[0,-10*u],depth=.12mm,density=36000,color="#444449")
+        .engrave("GLOCK, INC., SMYRNA, GA.",size=6*u,depth=.12mm,color="#444449")
+        .engrave("US PAT. PENDING",size=7*u,offset=[0,10*u],depth=.12mm,color="#444449")
+
+    studio graphite(ambient=.046,ground=[.025,.028,.034],roughness=.63)
+        .light([-.9,1.35,.76],[1.41,.63],61,[1,.963,.927],-14)
+        .light([1.37,.22,.52],[.26,1.48],18,[.91,.94,1],14)
+        .light([.11,1.19,-.98],[1.91,.26],85,[.83,.9,1])
+        .light([-.95,.22,-.64],[.26,.93],7)
+        .light([.14,-.27,1.44],[1.42,.84],5)
+        .finish("polymer",grain=.51mm,relief=50um,roughness_variation=.125)
+        .finish("resin",grain=.33mm,relief=22um,roughness_variation=.078)
+        .finish("nitride",grain=.36mm,relief=20um,roughness_variation=.078)
+        .finish("ink",grain=.38mm,relief=18um,roughness_variation=.081)
+        .finish("oxide",grain=.32mm,relief=11um,roughness_variation=.053)
+    shot portrait([-177mm,170mm,542mm],[113mm,73mm,0],lens=92,width=2600,height=1950,studio=graphite)
+        .light([.92,.56,.67],[.19,1.52],7,[.76,.86,1],-18)
+    shot study([-254mm,211mm,490mm],[111mm,72mm,0],up=[-.18,1,0],lens=88,width=2400,height=1800,studio=graphite,ground=false,f_stop=21,focus=maker)
+        .light([.9,.54,.91],[.24,1.63],18,[.79,.89,1],-24)
+    shot catalog([115mm,101mm,940mm],[118mm,73mm,0],lens=141,width=2400,height=1700,studio=graphite,ground=[.52,.52,.52])
+    shot left([118mm,75mm,1400mm],[118mm,73mm,0],lens=206,width=2400,height=1700,studio=graphite)
+    shot reverse([383mm,201mm,-573mm],[121mm,77mm,0],lens=87,width=2200,height=1650,studio=graphite,ground=false)
+        .light([.41,.51,-1.23],[.81,1.3],15)
+        .light([-.11,-.72,-.83],[1.67,.26],4)
+    shot detail([38mm,153mm,261mm],[119mm,108mm,0],lens=89,width=2000,height=1250,studio=graphite,f_stop=13,focus=legend)
+        .light([.83,.56,.91],[.22,1.63],10,[.79,.89,1],-24)
+    topology(frame,components=1,genus=1)
+    topology(slide,components=1,genus=0)
+    review(contact=[[frame,joint],[slide,joint],[frame,collar],[collar,base],[slide,blade],[slide,foot],[frame,trigger],[trigger,tongue],[frame,escutcheon],[frame,marking]],separate=[[trigger,slide],[blade,foot]],no_self_intersections=[frame,slide,trigger])
+

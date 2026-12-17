@@ -124,6 +124,15 @@ impl Facet {
 impl Shape {
     fn probe(&self, p: Vec3, limit: f32) -> Option<Sample> {
         match self {
+            Self::Taper(t) => {
+                let (distance, offset) = t.sample(p);
+                let gradient = offset.normalize_or_zero();
+                Some(Sample {
+                    distance,
+                    gradient,
+                    normal: gradient,
+                })
+            }
             Self::Capsule(a, b, r) => {
                 let ab = *b - *a;
                 let t =
@@ -226,7 +235,7 @@ pub(super) fn refine(mesh: &mut Mesh, shapes: &[Shape], op: Operation, radius: f
         radius,
         pitch,
     };
-    let mut targets: Vec<_> = mesh
+    let targets: Vec<_> = mesh
         .points
         .par_iter()
         .map(|&p| {
@@ -244,6 +253,10 @@ pub(super) fn refine(mesh: &mut Mesh, shapes: &[Shape], op: Operation, radius: f
             (q, s.normal.normalize_or_zero())
         })
         .collect();
+    apply_targets(mesh, targets);
+}
+
+pub(crate) fn apply_targets(mesh: &mut Mesh, mut targets: Vec<(Vec3, Vec3)>) {
     // Avoid snapping the crest of a poorly resolved fillet to one of two
     // competing faces. Keep the low-pass contour across sharp turns.
     let mut turns = vec![0.0f32; targets.len()];

@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Meshwright Cycles photography plan",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "camera": {
+      "type": "object",
+      "additionalProperties": false,
+      "dependentRequired": {"focus": ["f_stop"], "blades": ["f_stop"]},
+      "properties": {
+        "subject": {"$ref": "#/$defs/part"},
+        "focus": {"$ref": "#/$defs/part"},
+        "sensor_mm": {"type": "number", "minimum": 1, "maximum": 100},
+        "lens_mm": {"type": "number", "minimum": 1, "maximum": 2000},
+        "margin": {"type": "number", "minimum": 1, "maximum": 10},
+        "exposure": {"type": "number", "minimum": -20, "maximum": 20},
+        "f_stop": {"type": "number", "minimum": 0.1, "maximum": 256},
+        "blades": {"type": "integer", "minimum": 0, "maximum": 16, "not": {"enum": [1,2]}}
+      }
+    },
+    "ambient": {"type": "number", "minimum": 0, "maximum": 1000},
+    "lights": {
+      "type": "array", "maxItems": 64,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["offset", "size", "power"],
+        "properties": {
+          "offset": {"type": "array", "minItems": 3, "maxItems": 3, "not": {"const": [0,0,0]},
+                     "items": {"type": "number", "minimum": -1000, "maximum": 1000}},
+          "size": {"type": "array", "minItems": 2, "maxItems": 2,
+                   "items": {"type": "number", "minimum": 0.0001, "maximum": 1000}},
+          "power": {"type": "number", "minimum": 0, "maximum": 100000000},
+          "roll": {"type": "number", "minimum": -360, "maximum": 360},
+          "color": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/$defs/unit"}}
+        }
+      }
+    },
+    "materials": {"type": "object", "additionalProperties": {"$ref": "#/$defs/layer"}}
+  },
+  "$defs": {
+    "part": {"type": "string", "pattern": "[^ ]"},
+    "unit": {"type": "number", "minimum": 0, "maximum": 1},
+    "ior": {"type": "number", "minimum": 1, "maximum": 4},
+    "layer": {
+      "type": "object", "additionalProperties": false,
+      "dependentRequired": {
+        "grain_origin_mm": ["grain_mm"],
+        "grain_axis": ["grain_mm", "grain_aspect"],
+        "grain_aspect": ["grain_mm", "grain_axis"]
+      },
+      "if": {"required": ["grain_mm"]},
+      "then": {"anyOf": [
+        {"required": ["relief_um"], "properties": {"relief_um": {"exclusiveMinimum": 0}}},
+        {"required": ["roughness_variation"], "properties": {"roughness_variation": {"exclusiveMinimum": 0}}}
+      ]},
+      "properties": {
+        "coat": {"$ref": "#/$defs/unit"},
+        "coat_roughness": {"$ref": "#/$defs/unit"},
+        "coat_ior": {"$ref": "#/$defs/ior"},
+        "film_nm": {"type": "number", "minimum": 0, "maximum": 100000},
+        "film_ior": {"$ref": "#/$defs/ior"},
+        "anisotropy": {"$ref": "#/$defs/unit"},
+        "subsurface": {"$ref": "#/$defs/unit"},
+        "sheen": {"$ref": "#/$defs/unit"},
+        "sheen_roughness": {"$ref": "#/$defs/unit"},
+        "grain_mm": {"type": "number", "minimum": 0.001, "maximum": 10000},
+        "grain_origin_mm": {"type": "array", "minItems": 3, "maxItems": 3,
+                            "items": {"type": "number", "minimum": -100000000, "maximum": 100000000}},
+        "grain_axis": {"type": "array", "minItems": 3, "maxItems": 3, "not": {"const": [0,0,0]},
+                       "items": {"type": "number", "minimum": -1000000, "maximum": 1000000}},
+        "grain_aspect": {"type": "number", "minimum": 1, "maximum": 10000},
+        "relief_um": {"type": "number", "minimum": 0, "maximum": 10000},
+        "roughness_variation": {"$ref": "#/$defs/unit"}
+      }
+    }
+  }
+}

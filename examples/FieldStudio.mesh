@@ -1,0 +1,90 @@
+asset FieldStudio:
+    # Tea-garden lantern study, in miniature.
+    segments = 20
+    triangle_budget = 120000
+    ebony = material("#352a31",0.48)
+    brass = material("#DCAA5F",0.29,0.72)
+    cedar = material("#914937",0.61,finish="walnut",tile=[90mm,90mm],resolution=256)
+    moss = material("#688163",0.87,finish="suede",tile=[70mm,70mm],resolution=256)
+    ink = material("#1C5552",0.57)
+    jade = material("#73AC6E",0.64)
+    apricot = material("#FFAB48",0.49)
+    vermilion = material("#DC4C36",0.55)
+    ivory = material("#FFE2AA",0.56)
+    linen = material("#198189",0.78,finish="fabric",tile=[24mm,24mm],resolution=256)
+
+    base = cylinder(211mm,24mm,6mm,96).material(ebony)
+    inlay = cylinder(212mm,2.4mm,0.4mm,96).offset(y=13mm).material(brass)
+    bed = cylinder(201mm,7mm,3mm,96).offset(y=23mm).material(moss)
+    for x in [-157mm,157mm]:
+        post = cylinder(6mm,210mm,1mm).offset(x,28mm,-42mm).material(cedar)
+        cap = cylinder(7mm,8mm,1mm).offset(x,232mm,-42mm).material(brass)
+        foot = cylinder(10mm,17mm,2mm).offset(x,29mm,-42mm).material(ebony)
+
+    # Ribbed paper skins meet at two welded poles.
+    fn lantern(u,v):
+        r = 19mm*sin(v*180)*(1+0.04*cos(2160*v))
+        return [r*cos(360*u),-34mm+26mm*cos(180*v),r*sin(360*u)]
+    fn loop(u,v):
+        r = 5mm+1.1mm*cos(v*360)
+        return [r*cos(u*360),r*sin(u*360)-5mm,1.1mm*sin(v*360)]
+    globe = grid_sample(lantern,28,36)
+    eye = grid_sample(loop,20,8)
+    component lamp(tint=apricot):
+        paper = sheet(globe,wrap="u").material(tint)
+        bail = sheet(eye,wrap="uv").material(brass)
+        for y in [-12mm,-60mm]:
+            rim = cylinder(10mm,4mm,0.5mm).material(ebony).offset(y=y)
+        fringe = revolve([[2mm,0],[4mm,1mm],[2mm,10mm],[2mm,12mm]]).material(vermilion).offset(y=-72mm)
+    wire = catenary([-157mm,231mm,-42mm],[157mm,231mm,-42mm],327mm)
+    component tube(route,r=1mm) = profile_sweep(route,[[0,arc([0,0],r,0,360,8)],[1,arc([0,0],r,0,360,8)]],up=[0,0,1],steps=1)
+    cable = tube(wire,1.4mm).material(ebony)
+    stops = resample3(wire,4,start=0.11,end=0.89)
+    for i,paint in enumerate([vermilion,ivory,apricot,ivory,vermilion]):
+        pendant = lamp(paint).offset(stops[i])
+
+    # Settle a textile between four pinned corners on a cedar daybed.
+    span = 164mm
+    fn fabric(u,v) = [(u-0.5)*span,85mm,80mm-80mm*v]
+    rail = box(span+9mm,10mm,90mm,2mm).material(cedar).offset(0,49mm,40mm)
+    for x in [-span/2,span/2]:
+        for z in [0,80mm]:
+            leg = cylinder(5mm,55mm,0.8mm).material(cedar).offset(x,30mm,z)
+            button = cylinder(5mm,2mm,0.4mm).material(brass).offset(x,85mm,z)
+    textile = settle(grid_sample(fabric,20,10),pins=[[0,0],[0,10],[20,0],[20,10]],floor=61mm,steps=82)
+    seat = sheet(textile,2.4mm).uv("box").material(linen)
+
+    # One branch's rest-space weights also move its attached leaf.
+    lean = 18deg
+    fn blade(u,v,root,axis):
+        across = normalize(cross(axis,[0,1,0]))
+        width = 0.6mm+7mm*sin(180*v)
+        return root+axis*(v*30mm)+across*((2*u-1)*width)+[0,(5mm+1.6mm*cos(360*u))*sin(180*v),0]
+    component shrub(tilt=0deg,phase=0deg):
+        trunk = spline3([[0,28mm,0],[-8mm,68mm,2mm],[4mm,112mm,2mm],[1mm,154mm,0]],4)
+        stalk = tube(trunk,2.3mm).material(cedar)
+        forks = sprout(trunk,12,32mm,start=0.22,angle=70,phase=phase,bend=-35,up=[0,0,1])
+        for k,twig in enumerate(forks):
+            pose = [[-1,twig[0],[0,tilt*max(0,1-abs(k-7)),0]]]
+            path3 = skin([twig],pose,[1])[0]
+            stem = tube(path3,0.9mm).material(ink)
+            dir = normalize(twig[6]-twig[5])
+            leaf = grid_sample(blade,4,8,twig[6],dir)
+            sprig = sheet(skin(leaf,pose,[1]),0.45mm).material(jade)
+    west = shrub(lean).offset(x=-132mm,z=48mm)
+    east = shrub(-16deg,phase=75).offset(x=132mm,z=48mm)
+
+    # Fallen blossoms with reproducible spacing and varied rotation.
+    fn bank(u,v) = [250mm*(u-0.5),30mm,146mm-38mm*v]
+    fn petal(u,v):
+        r = (4mm+1.2mm*cos(1800*u))*sin(180*v)
+        return [r*cos(360*u),1.3mm*cos(180*v),r*sin(360*u)]
+    bloom = grid_sample(petal,20,6)
+    for pos,n,size,uv,id in scatter(grid_sample(bank,8,4),21,5mm,seed=8):
+        blossom = sheet(bloom,wrap="u").material(ivory).offset(pos).rotate(y=360*rand(9,id))
+        heart = cylinder(1.5mm,2mm).material(apricot).offset(pos)
+
+    sector("garden",[-.22,-.01,-.22],[.22,.25,.22],["base","bed","inlay","post*","cap*","foot*","cable","pendant*","blossom*","heart*"],60000)
+    sector("bench",[-.12,.025,-.02],[.12,.10,.10],["rail","leg*","button*","seat"],10000)
+    sector("west",[-.22,.025,-.04],[-.045,.24,.14],["west*"],15000)
+    sector("east",[.045,.025,-.04],[.22,.24,.14],["east*"],15000)

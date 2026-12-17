@@ -105,6 +105,9 @@ impl Sections {
                         })
                         .collect(),
                     rounded: None,
+                    columns: Default::default(),
+                    weights: vec![],
+                    grain: self.grain,
                 });
             }
         }

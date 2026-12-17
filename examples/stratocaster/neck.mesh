@@ -1,0 +1,104 @@
+# In this assembly +Y runs up the neck, +Z faces the player.
+scale_length = 647.7mm
+neck_shift = 11.6mm
+nut_line = 1292.5*p-neck_shift
+fn fretpos(i) = nut_line-scale_length*(1-pow(2,-i/12))
+fn width(y) = 21mm+(heel_half-21mm)*clamp((nut_line-y)/(nut_line-339mm),0,1)
+fn radius_drop(x) = 241.3mm-sqrt(241.3mm*241.3mm-x*x)
+fn crown(x) = 53.75mm-radius_drop(x)
+fn arcboard(u,w,h) = [w*u,crown(w*u)+h]
+fn carveback(a,w,top,bottom,k) = [w*sign(cos(a))*pow(abs(cos(a)),k),top-(top-bottom)*pow(max(0,sin(a)),k)]
+# Sections in the front reference, from the end of the nut to the rounded tip.
+# Each row holds distance along the neck, bass edge and treble edge.
+head_widths = [
+    [1224,223.78,292.22],[1238,223.99,292.01],[1253,224.21,291.79],
+    [1269,224.45,291.55],[1282,224.66,291.34],[1292.5,224.77,291.23],[1297.73,224.76,291.27],
+    [1303,224.61,291.62],[1310,223.38,292.58],[1316,218.21,293.34],[1320,211.35,294.05],
+    [1325,203.99,295.19],[1330,201.3,296.65],[1336,201.14,298.89],[1348,204.35,305.45],
+    [1360,207.89,316.24],[1368,210.24,327.75],[1371,211.13,333.7],[1373,211.71,335.99],
+    [1388,216.13,334.92],[1412,223.19,330.92],[1450,234.38,322.37],[1482,243.8,315.67],
+    [1497,248.22,314],[1505,250.57,314.99],[1510,252.04,318.1],[1519,254.69,329.96],
+    [1528,257.34,340.72],[1541,261.17,347.86],[1557,265.88,350],[1571,270,347.97],
+    [1580,273.57,343.99],[1588,279.16,337.73],[1594,286.18,330.03],[1598,294.3,321.37],
+    [1599.24,298.61,316.88],[1599.99,303.09,312.28],[1600.2,305.83,309.51]]
+fn wood_row(y,ring) = [y,ring]
+fn shoulder(t,w,h,r):
+    a = 90*clamp((abs(t)-.666667)*3,0,1)
+    return [sign(t)*((w-r)*min(1,1.5*abs(t))+r*sin(a)),h-r*(1-cos(a))]
+fn transition_top(t,w,h,r,s) = mix(arcboard(t,w,h-53.75mm),shoulder(t,w,h,r),s)
+# Ease the rounded grip into the peghead. The shoulders start to open
+# nearer the first fret, with the centre line reaching full depth later.
+fn ease(t) = t*t*t*(10+t*(-15+6*t))
+fn flow(u,start,end) = ease(clamp((u-start)/(end-start),0,1))
+fn transition_back(a,w,b,r,u):
+    t = 1-a/90
+    s = flow(u,1242-32*t*t,1340+4*t*t)
+    back = shoulder(t,w,-b,r+3.4mm*(1-flow(u,1284,1344)))
+    return mix(carveback(a,w,47.5mm,b,.931),[back[0],-back[1]],s)
+fn head_row(i):
+    row = head_widths[i]
+    u = row[0]
+    mid = xat((row[1]+row[2])/2)
+    w = p*(row[2]-row[1])/2
+    roll = 1.48mm*(1-sqrt(1-pow(smoothstep(1597,1600.2,u),2)))
+    h = pchip([[1297.73,53.75],[1300,51.25],[1306,47.55],[1314,45.68],[1326,45]],u)*1mm-roll
+    b = 30mm+roll+(2.95mm-1.28mm*max(0,(1292.5-u)*p)/324mm)*(1-flow(u,1210,1340))
+    r = min(1.95mm,w*.58)
+    top = sample(transition_top,-1,1,24,w,h,r,smoothstep(1297,1326,u))
+    rear = sample(transition_back,0,180,40,w,b,r,u)
+    return wood_row(p*u-neck_shift,transform2(cat(top,rear),offset=[mid,0]))
+# A square heel bears on the full floor. The 22nd fret overhangs the guard.
+fn heel_back(a,w,b,r,s):
+    t = 1-a/90
+    square = shoulder(t,w,-b,r)
+    return mix([square[0],-square[1]],carveback(a,w,47.5mm,b,.931),s)
+fn heel(y,w,b,r,s) = wood_row(y,cat(sample(arcboard,-1,1,24,w,0),sample(heel_back,0,180,40,w,b,r,s)))
+fn heel_depth(y) = mix(pocket_floor,31.67mm,flow(y,heel_end,462mm))
+fn playing(t):
+    y = mix(heel_end,467mm,t)
+    return heel(y,width(y),heel_depth(y),1.1mm,flow(t,0,1))
+fn stripe_at(t):
+    y = mix(heel_end,467mm,t)
+    return stripe_section(y/1mm,heel_depth(y)/1mm,6.35)
+fn carve(y,bottom,k):
+    w = width(y)
+    return wood_row(y,cat(sample(arcboard,-1,1,24,w,0),sample(carveback,0,180,40,w,47.5mm,bottom,k)))
+fn grip(y) = carve(y,32.95mm-1.28mm*clamp((nut_line-y)/324mm,0,1),.931)
+fn fret_arc(u,y,w) = [u*w,y,crown(u*w)-.04mm]
+fn fret_section(t,w):
+    x = t*w
+    k = 1-.64*smoothstep(.957,1,abs(t))
+    return [x,transform2(arc([0,0],1mm,0,360,16),scale=[1.308*k,1.19*k],offset=[0,crown(x)-.02mm])]
+fn stripe_section(y,z,w) = [y*1mm,rounded_rect(w*1mm,1.45mm,.26mm,steps=4,center=[0,(z+.5)*1mm])]
+component modern_c():
+    shaft = profile_loft(cat([
+        heel(330mm,21mm,47mm,.55mm,0),heel(330.7mm,25mm,47mm,.55mm,0),heel(333mm,heel_half-.38mm,47mm,.55mm,0),
+        heel(335mm,heel_half,47mm,.55mm,0),heel(pocket_start,heel_half,47mm,.55mm,0),
+        heel(pocket_start+.18mm,heel_half-.01mm,seat(pocket_start)+.28mm,.71mm,0),
+        heel(pocket_start+.68mm,heel_half-.01mm,seat(pocket_start+.68mm),.79mm,0),
+        heel(372mm,width(372mm),seat(372mm),1mm,0),heel(408mm,width(408mm),seat(408mm),1.1mm,0)],
+        sample(playing,0,1,8),sample(grip,481.4mm,1210*p-neck_shift,14),
+        sample(head_row,0,len(head_widths)-1,len(head_widths)-1)),
+        landmarks=[["bass",0],["crown",12],["treble",24],["back",45]],
+        slope_limits=[["back","z",752mm,838mm,5]])
+        .material(face).uv("box",rotate=90)
+        .seat("guitar_shell_alder",outline=[[-24mm,-35mm],[24mm,-35mm],[24mm,35mm],[-24mm,35mm]],
+            origin=[0,378mm,seat(378mm)],normal=[0,seat_rise/(heel_end-pocket_start),1],gap=.065mm,compression=.065mm,angle=.5)
+    script = print_on(shaft,[xat(300),1423*p-neck_shift,45mm],[0,0,1],wood_tile,right=[0,1,0],reach=2mm).material(foil)
+    series = print_on(shaft,[xat(286),1442*p-neck_shift,30mm],[0,0,-1],[41mm,18mm],right=[0,1,0],reach=1mm)
+        .material(ink)
+        .label("MADE IN MEXICO",2.3mm,offset=[-p,-3*p],rotate=163.25,ink=.042mm,color=script_ink,density=21000)
+        .label("PLAYER SERIES",2.93mm,offset=[2*p,3*p],rotate=163.25,tracking=.29mm,color=script_ink)
+    stripe = profile_loft(cat(sample(stripe_at,0,1,8),[stripe_section(481.4,31.67,6.35),
+        stripe_section(738.4,32.69,6.35),stripe_section(740.4,32.7,5.72),stripe_section(741.4,32.7,3.8),
+        stripe_section(741.96,32.7,.98)])).material(walnut).uv("box")
+    for i in range(22):
+        y = fretpos(i+1)
+        w = width(y)-.38mm
+        wire = profile_loft(cat(sample(fret_section,-1,-.96,3,w),sample(fret_section,-.95,.95,18,w),
+            sample(fret_section,.96,1,3,w))).rotate(z=-90).offset(y=y).material(steel)
+    for i,x in [[3,0],[5,0],[7,0],[9,0],[12,-11.4],[12,11.4],[15,0],[17,0],[19,0],[21,0]]:
+        y = (fretpos(i-1)+fretpos(i))/2
+        dot = cylinder(3.18mm,.37mm,.045mm,sides=32).rotate(x=90,z=-x*.2375).offset(x*1mm,y,crown(x*1mm)-.317mm).material(ink)
+        side = cylinder(.98mm,.73mm,sides=16).rotate(z=90).offset(-width(y)+.68mm,y+x*.34mm,49.58mm).material(ink)
+    zero = profile_sweep(sample(fret_arc,-1,1,20,nut_line+1.57mm,21mm),[[0,[3.12mm,2.98mm,.58mm]],[1,[3.12mm,2.98mm,.58mm]]],up=[0,1,0]).material(bone)

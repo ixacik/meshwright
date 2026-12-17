@@ -118,3 +118,40 @@ fn compact_session_keeps_parametric_pick_provenance_after_cache_hit() {
     assert_eq!(lines[4]["changed"], 0);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn pin_detects_occlusion_and_matching_views_retain_before_image() {
+    let dir = std::env::temp_dir().join(format!("mw-pins-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let run = |s: &str, args: &[&str], ok: bool| {
+        fs::write(dir.join("model.mesh"), s).unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_meshwright"))
+            .current_dir(&dir)
+            .args([
+                "check",
+                "model.mesh",
+                "--agent",
+                "--since-last",
+                "--out",
+                "edits",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.success(), ok, "{:?}", out);
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()
+    };
+    let a = run(M, &["--part", "back", "--pin"], true);
+    assert_eq!(a["pins"]["tested"], 1);
+    let image = fs::read(dir.join("edits/crop-1/assembly.png")).unwrap();
+    let b = run(&M.replace("ff2211", "0066ff"), &["--part", "back"], true);
+    assert_eq!(
+        fs::read(dir.join(b["closeups"][0]["before"].as_str().unwrap())).unwrap(),
+        image
+    );
+    let covered = M.replace("0.5,0,1", "0,0,1").replace("box(1,2", "box(2,2");
+    let r = run(&covered, &[], false);
+    assert_eq!(r["pins"]["failed"][0]["part"], "back");
+    run(&covered, &["--part", "back", "--unpin"], true);
+    fs::remove_dir_all(dir).unwrap();
+}

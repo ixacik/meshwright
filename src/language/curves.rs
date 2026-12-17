@@ -6,35 +6,7 @@ use glam::DVec2 as Point;
 // This is a front-end bound. A consumer such as profile_loft may require fewer.
 const LIMIT: usize = 4096;
 
-fn params(name: &str) -> Option<&'static [&'static str]> {
-    Some(match name {
-        "sin" | "cos" | "tan" | "sqrt" | "abs" => &["value"],
-        "min" | "max" | "intersect2" | "subtract2" | "union2" => &["a", "b"],
-        "atan2" => &["y", "x"],
-        "clamp" => &["value", "lo", "hi"],
-        "path" => &[], // variadic
-        "line" => &["start", "end"],
-        "coil" => &[
-            "path",
-            "radius",
-            "pitch",
-            "leads",
-            "tolerance",
-            "up",
-            "phase",
-        ],
-        "arc" => &["center", "radius", "start", "end", "steps", "tolerance"],
-        "rounded_rect" => &["width", "depth", "radius", "steps", "center", "tolerance"],
-        "bezier" => &["points", "steps", "tolerance"],
-        "spline2" => &["points", "steps", "closed", "tangents", "tolerance"],
-        "svg_path" => &["data", "scale", "steps", "tolerance"],
-        "transform2" => &["points", "scale", "rotate", "offset"],
-        "mirror2" => &["points", "axis", "join"],
-        "reverse2" => &["points"],
-        "offset2" => &["points", "distance"],
-        _ => return None,
-    })
-}
+use super::signatures::curve as params;
 
 pub(super) fn known(name: &str) -> bool {
     params(name).is_some() || super::math::known(name)
@@ -471,7 +443,11 @@ impl Budget {
 }
 
 fn size(value: &Value) -> usize {
-    1 + value.as_array().map_or(0, |a| a.iter().map(size).sum())
+    1 + match value {
+        Value::Array(values) => values.iter().map(size).sum(),
+        Value::Object(fields) => fields.values().map(size).sum(),
+        _ => 0,
+    }
 }
 
 pub(super) fn call(
@@ -480,7 +456,7 @@ pub(super) fn call(
     function: &super::Template,
     depth: usize,
 ) -> Result<Value> {
-    if function.params.len() <= 8 {
+    if function.params.len() <= 8 && function.defaults.is_empty() {
         let mut storage = [const { Value::Null }; 8];
         let values = &mut storage[..function.params.len()];
         fixed_args(p, name, &function.params, values, depth)?;
@@ -497,7 +473,8 @@ pub(super) fn call(
         .iter()
         .map(String::as_str)
         .collect::<Vec<_>>();
-    let args = p.args_at_depth(&params, depth)?;
+    let mut args = p.args_at_depth(&params, depth)?;
+    super::composition::fill_defaults(&mut args, &function.defaults);
     if args.len() != params.len() {
         return Err(format!("{name} expects {}", params.join(", ")));
     }

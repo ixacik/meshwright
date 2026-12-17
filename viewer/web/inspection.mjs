@@ -317,7 +317,7 @@ export function inspectionTools({
     const ray = pickRay(tab.cam, tab.model, canvas.width, canvas.height, pixel);
     const point = hitPoint(part, ray, clip);
     if (!point) return;
-    mark = { name: part.name, zone: sightline(part.name, ray, tab.model.span), point };
+    mark = { name: part.name, zone: sightline(part.name, ray, tab.model.span), point, revision: tab.revision };
     if (measuring) {
       if (samples.length === 3) samples = [];
       samples.push(point);
@@ -535,4 +535,189 @@ export function inspectionTools({
     resetIssue,
     isMeasuring: () => measuring,
   };
+}
+
+// A grouped finding can name an unchanged representative while another
+// example in that same group has just moved. Retain the compiler order on ties.
+export function rankLeads(scan, edits) {
+  const changed = new Set((edits || []).map(e => e.name));
+  return (scan?.findings || []).map(f => ({
+    ...f,
+    touchesEdit: [f.part, f.other, ...(f.examples || []).flat()].some(id => changed.has(id)),
+    related: f.other ? [{part:f.other}] : [],
+    measurement:f,
+  })).sort((a,b) => Number(b.touchesEdit) - Number(a.touchesEdit));
+}
+
+// Compare groups of evidence. A change to the camera crop or sampled witness
+// need not mean that a different constraint failed. Pixel islands in one zone
+// can merge or split, so they share a key and a single count.
+function reviewIdentity(scope, issue) {
+  const m = issue.measurement || {};
+  const pair = scope === 'lead'
+    ? [issue.part, issue.other].filter(Boolean).sort()
+    : [issue.part, issue.host, ...(m.parts || [])];
+  return JSON.stringify([scope, issue.kind, issue.zone, pair,
+    m.group, m.name, m.measure, m.from, m.to]);
+}
+
+// Retain just a small identity and label per group, never screenshots or
+// report objects. The viewer keeps separate snapshots by tab and LOD.
+export function compareReviews(previous, revision, report, fits, leads) {
+  if (previous?.revision === revision) return previous;
+  const scan = report.physical;
+  const fitCount = report.coverage?.fits;
+  const partial = {
+    fit: !fitCount || fitCount.failed > fits.length,
+    issue: !!(report.omitted || report.unchecked || !report.views),
+    lead: !scan || !!(scan.scan_truncated || scan.omitted_groups),
+  };
+  const coverage = Object.fromEntries(Object.entries(report.coverage || {}).map(
+    ([name, data]) => [name, data.tested],
+  ));
+  const plan = report.review_plan_id;
+  const baseline = !previous || plan == null || plan !== previous.plan;
+  const groups = new Map(), missing = [];
+  for (const [scope, entries] of [['fit', fits], ['issue', report.issues || []], ['lead', leads]]) {
+    for (const issue of entries) {
+      const key = reviewIdentity(scope, issue);
+      const label = [issue.kind.replaceAll('_', ' '), issue.zone, issue.part,
+        issue.host || issue.other, issue.measurement?.name].filter(Boolean).join(' · ');
+      const state = baseline ? '' : previous.groups.has(key) ? 'Persistent'
+        : previous.partial[scope] ? 'First seen' : 'New';
+      const advisory = scope === 'lead' || issue.state === 'candidate' || issue.kind.startsWith('possible_');
+      groups.set(key, {scope, label, state, advisory});
+    }
+  }
+  if (!baseline) {
+    for (const [key, group] of previous.groups) {
+      if (groups.has(key)) continue;
+      const {scope, label} = group;
+      const reduced = Object.entries(previous.coverage).some(([name, count]) =>
+        (scope === 'fit') === (name === 'fits') && (coverage[name] ?? 0) < count);
+      // A disappearing heuristic is never proof of a repair.
+      const state = partial[scope] || reduced ? 'Unconfirmed'
+        : group.advisory ? 'No longer listed' : 'Resolved';
+      missing.push({label, state});
+    }
+  }
+  const counts = new Map();
+  for (const {state} of [...groups.values(), ...missing]) {
+    if (state) counts.set(state, (counts.get(state) || 0) + 1);
+  }
+  const summary = baseline ? (previous ? 'Review baseline reset' : 'First review')
+    : [...counts].map(([s,n]) => n + ' ' + s.toLowerCase()).join(' · ') || 'No findings in either review';
+  return {revision, plan, partial, coverage, groups, missing, summary,
+    status: (scope, issue) => groups.get(reviewIdentity(scope, issue))?.state};
+}
+
+// Acknowledgements are local notes on measured advisory contacts. Do not
+// transfer a note to similar-looking parts, an abbreviated group or a
+// declared check. Mesh keys hash the complete geometry buffers.
+export function acknowledgementKey(finding, parts, lod) {
+  const f = finding.measurement;
+  if (!f || f.state !== 'candidate' || !f.part || !f.other || !vector(f.position)) return null;
+  let pairs;
+  if (['crossing','possible_enclosure','near_gap'].includes(f.kind)) pairs = f.pairs;
+  else if (['partial_bearing','missed_bearing','mount_gap'].includes(f.kind)) pairs = f.affected;
+  else return null;
+  if (!Number.isInteger(pairs) || pairs < 1 || pairs !== f.examples?.length ||
+      !Number.isInteger(f.instances) || f.instances !== f.affected || f.typical) return null;
+  const ids = new Set();
+  const unique = new Set();
+  for (const pair of f.examples) {
+    if (!Array.isArray(pair) || pair.length !== 2) return null;
+    unique.add(JSON.stringify([...pair].sort()));
+    pair.forEach(id => ids.add(id));
+  }
+  if (unique.size !== pairs || !unique.has(JSON.stringify([f.part,f.other].sort()))) return null;
+  const geometry = [];
+  for (const id of [...ids].sort()) {
+    const p = parts.get(id);
+    if (!p?.mesh.key || p.rest?.length !== 16 || !p.rest.every(Number.isFinite)) return null;
+    geometry.push([id, p.mesh.key, [...p.rest], p.motion]);
+  }
+  // Moving a declaration in its file can change its line without changing
+  // any physical evidence. Names, peer counts and measurements stay in the key.
+  const {source, other_source, priority, repair, ...evidence} = f;
+  return JSON.stringify([lod, geometry, evidence]);
+}
+
+export function changeAcknowledgement(notes, key, reason) {
+  if (!key) throw Error('This lead has incomplete evidence.');
+  const next = new Map(notes);
+  if (reason === null) next.delete(key);
+  else {
+    const text = reason.trim();
+    if (!text || text.length > 300) throw Error('Enter a reason of 1–300 characters.');
+    next.set(key,text);
+  }
+  return next;
+}
+
+export function showLeads({leads, model, lod, tabIndex, buttonFor, current}) {
+  if (!leads.length) return;
+  const root = document.createElement('div');
+  document.getElementById('issues').append(root);
+  const storageKey = 'mw-leads-v1:' + location.pathname + ':' + tabIndex;
+  const parts = new Map(model.parts.map(p=>[p.name,p]));
+  const rows = leads.map(item => ({item, key:acknowledgementKey(item,parts,lod)}));
+  let notes = new Map(), limit = 8;
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+    notes = new Map(saved.filter(([k,v])=>typeof k === 'string' && typeof v === 'string' && v.trim()));
+  } catch {}
+  function update(key, reason) {
+    if (!current()) return;
+    try {
+      const next = changeAcknowledgement(notes,key,reason);
+      localStorage.setItem(storageKey,JSON.stringify([...next]));
+      notes = next;
+      render(true);
+    } catch (e) {
+      alert('Could not save this local note. ' + e.message);
+    }
+  }
+  function entry(parent, {item,key}) {
+    parent.append(buttonFor(item));
+    if (!key) return;
+    const active = notes.has(key);
+    if (active) {
+      const reason = document.createElement('p');
+      reason.textContent = notes.get(key);
+      parent.append(reason);
+    }
+    const edit = document.createElement('button');
+    edit.className = 'leadNote';
+    edit.textContent = active ? 'Reopen lead' : 'Acknowledge with reason';
+    edit.onclick = () => {
+      if (active) return update(key,null);
+      const text = prompt('Why is this contact intentional? Saved locally for this geometry.');
+      if (text !== null) update(key,text);
+    };
+    parent.append(edit);
+  }
+  function render(expand) {
+    root.replaceChildren();
+    const active = rows.filter(row=>!notes.has(row.key));
+    const known = rows.filter(row=>notes.has(row.key));
+    if (known.length) {
+      const details = document.createElement('details');
+      details.className = 'knownLeads';
+      details.open = expand;
+      const title = document.createElement('summary');
+      title.textContent = 'Acknowledged physical leads · ' + known.length;
+      details.append(title);
+      for (const row of known) entry(details,row);
+      root.append(details);
+    }
+    for (const row of active.slice(0,limit)) entry(root,row);
+    if (active.length > limit) {
+      const more = document.createElement('button');
+      more.textContent = 'Show more physical leads (' + (active.length - limit) + ' remaining)';
+      more.onclick = () => { limit += 8; render(false); };
+      root.append(more);
+    }
+  }
+  render(false);
 }

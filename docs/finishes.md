@@ -186,3 +186,36 @@ To import a local directory or ZIP, verify the redistribution rights yourself an
 Supply one PNG per channel, all at the same dimensions. Names can carry an underscore-separated prefix such as `Seat_2K_Color.png`. Include `Color` or `Albedo`, `NormalGL` or `NormalDX`, and either `Roughness` with optional `AmbientOcclusion` and `Metalness`, or a single packed `ORM`. An `Emissive` map is optional. For a plain `Normal.png` use `--directx` if green points downward. OpenGL normals take precedence when both conventions are supplied unless `--directx` selects the DirectX map. Convert colour profiles before import. The importer validates dimensions, channel combinations, PNG decoding and compiler syntax. It cannot infer whether a file's contents match its name.
 
 The default location is `examples/materials/NAME/`. Override the parent with `--output DIR`. Include `materials/seat_cloth/material.mesh` in a model beside the example directory's other models, then use `.material(seat_cloth)`. The emitted `manifest.json` contains a JSON material object under `material`, channel dimensions, colour spaces, hashes and normal convention. Resolve map paths relative to the declaring file if moving that JSON object. The GLB carries material provenance under `extras.meshwright`. Run `./mw textures FILE OUTPUT_DIR` to check the final packed channels, actual export dimensions, source information and channel defaults such as geometry normals or uniform colour. Keep reviewed packs versioned and together with their maps.
+
+## Micrometre brushing
+
+```python
+asset Brush:
+    pitch = 80um
+    steel = material("#BBBBBB", 0.25, 0.95)
+        .brushing(spacing=pitch, depth=1.5um, direction=30deg, variation=0.018)
+    plate = box(55mm,55mm,4mm).material(steel)
+    studio soft(ambient=.1)
+        .finish("steel",coat=.2,grain=0.3mm,relief=1um,roughness_variation=.01)
+    shot front([0,27mm,120mm],[0,27mm,0],width=640,height=512,studio=soft)
+```
+
+A JSON material uses `"brushing":{"spacing":0.00008,"depth":0.0000015,"direction":30,"variation":0.018}`. Pitch and peak-to-valley depth are in metres. The native `um` suffix means one millionth of a metre. Use pitch from 1 to 10,000 µm and depth up to one quarter of that pitch. Direction runs from surface U toward V in degrees. Rotation of the part carries the finish with it. Variation bounds additive roughness before clamping. Both optional fields default to zero.
+
+A metric brush generates a sinusoidal tangent normal map and correlated roughness variation shared by native inspection, the web viewer and glTF. Before quantization, maximum slope is π × depth / spacing. Normal scale changes the applied strength. Use metric surface or box UVs at unit scale. Explicit UV rotation, rescaling, fitted or packed UVs and geometric distortion change the physical result. A normal map cannot move the silhouette. Use a separate layer for labels and scratches. Avoid combining `.brushing` with `finish`, `tile`, `grain`, `orientation` or `wear`. Inspect repetitive patterns at the intended viewing scale, since fine periodic ridges can alias in distant views.
+
+Legacy plain-grain, paint and brushed materials without a tile or additional masks, weathering, wear or auxiliary artwork use finer defaults. Standalone paint repeats over 32 mm and plain grain over 48 mm. Untiled standalone `finish="brushed"` uses irregular ridges at a nominal 80 µm correlation length and 1.5 µm relief instead of a regular grating. For a legacy custom scale, retain the explicit tile or `.brushed(scale=...)` modifier. Use `.brushing` when you need a specified pitch.
+
+## Trace a visible finish
+
+Save the previous example as `target/Brush.mesh`. Pick a location near the centre of its plate and use an unused output directory.
+
+```sh
+./mw finish-review target/Brush.mesh --shot front --out target/brush-review --pixel 320 256 --cycles --samples 16
+```
+
+Alternatively use `--view path/to/view-1.json` from an observation. For saved views, add `--photo path/to/plan.json` with `--cycles` to include additional shader settings. Omit `--cycles` for native passes only. Choose a width of 64 to 1536 pixels. Both dimensions must be in range. Native shots use the horizontal sensor and crop a square diagnostic camera to the shot aspect ratio. An odd difference between dimensions can shift registration by half a pixel. Depth of field and the final lighting are specific to Blender.
+
+Read `finish.json` for the camera, selected part and material, linked glossy geometry and reflection checks, albedo, roughness, shaded normals, UVs and beauty. The command returns 1 for a background sample and 2 for a failed inspection. A successful pick can still carry warnings. The ordinary `pick` command and agent reply also expose `finish`. For traced native declarations, `design.material_source` records file, lines, operations and up to 24 direct named input declarations with literals where available. Imported artwork and arbitrary Blender node expressions may need separate inspection.
+
+`finish.roughness_span` and `peak_slope` sample the delivered maps, including normal strength. Warnings mark sampled roughness span over 0.20, peak tangent slope over 0.25, requested brush variation that can clip roughness and legacy brush periods over 0.5 mm. These thresholds are advisory and can miss sparse features. The estimates precede camera filtering, shader overrides and per-vertex shading. For the final render inspect `picked_override` and `cycles.finish_overrides` as well. See [shot finishes](blender.md#shot-finishes).

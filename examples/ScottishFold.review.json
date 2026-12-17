@@ -1,0 +1,12 @@
+{
+  "zones": [
+    {"name":"Left pupil","allow":["eye_L"],"view":{"position":[0.144,0.303,0.523],"target":[0.04,0.303,0.137],"projection":"orthographic","span":0.006,"width":65}},
+    {"name":"Right pupil","allow":["eye_R"],"view":{"position":[0.093,0.303,0.536],"target":[-0.01,0.303,0.15],"projection":"orthographic","span":0.006,"width":65}},
+    {"name":"Left upper lid covers iris","allow":["skin"],"view":{"position":[0.144,0.312,0.523],"target":[0.04,0.312,0.137],"projection":"orthographic","span":0.0025,"width":65}},
+    {"name":"Right upper lid covers iris","allow":["skin"],"view":{"position":[0.093,0.312,0.536],"target":[-0.01,0.312,0.15],"projection":"orthographic","span":0.0025,"width":65}},
+    {"name":"Nape","allow":["skin"],"view":{"position":[0,0.252,-0.5],"target":[0,0.252,0.08],"projection":"orthographic","span":0.065,"width":65}},
+    {"name":"Tail root","allow":["skin"],"view":{"position":[0.004,0.055,-0.5],"target":[0.004,0.055,-0.16],"projection":"orthographic","span":0.028,"width":65}}
+  ],
+  "contact":[["skin","eye_L"],["skin","eye_R"],["skin","rhinarium"]],
+  "no_self_intersections":["skin","eye_L","eye_R"]
+}

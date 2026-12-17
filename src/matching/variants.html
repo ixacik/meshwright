@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meshwright · Design comparison</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#364142;--accent:#9eead7;--warn:#ffba94}
+body{margin:0;background:#101718;color:#e3eaea;font:15px/1.45 system-ui,sans-serif}
+header,main{max-width:1450px;margin:auto;padding:22px 4vw}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);font-size:13px;color:#b9c9c6}
+header strong{letter-spacing:.13em;font-weight:650;color:var(--accent)}
+a{color:inherit;text-underline-offset:4px}
+main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);align-items:start;gap:3vw}
+h1{font-size:clamp(22px,2.4vw,36px);margin:0;font-weight:570;letter-spacing:-.03em;overflow-wrap:anywhere}
+h2{font-size:18px;margin:0;font-weight:550}
+p{margin:8px 0 16px}
+#overview,label,#note{color:#acc0bc;font-size:13px}
+#focus{position:sticky;top:15px;min-width:0}
+#frame{aspect-ratio:1;width:100%;max-width:70vh;position:relative;background:#202b2c;overflow:hidden;border-radius:8px;isolation:isolate}
+#frame img{display:block;width:100%;position:absolute;inset:0}
+#frame img[hidden]{display:none}
+#split{position:absolute;top:0;bottom:0;left:var(--cut);border-left:2px solid white;box-shadow:0 0 3px #0007}
+#split:before{content:'↔';position:absolute;top:48%;left:-17px;display:grid;place-items:center;background:#111b1cec;border:1px solid #fff9;border-radius:20px;width:32px;height:32px}
+#slide{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+#frame:focus-within{outline:2px solid var(--accent)}
+#frame span{position:absolute;top:14px;border-radius:4px;background:#102323e6;padding:6px 11px;font-size:12px}
+#left{left:14px}#right{right:14px}
+#info{margin-top:16px;font-weight:600;overflow-wrap:anywhere}
+#info.bad,.bad .state{color:var(--warn)}
+#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:12px;margin-top:18px}
+button{color:inherit;background:#1a2425;border:1px solid var(--line);text-align:left;border-radius:7px;cursor:pointer;overflow:hidden;padding:0;min-width:0}
+button:hover{border-color:#8fa4a0}
+button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+button img,.none{width:100%;aspect-ratio:1;display:grid;place-items:center;color:#dbb49e;background:#2c2523}
+button b{font-size:12px;font-weight:600;display:block;padding:10px 11px 6px}
+button small{display:block;padding:0 11px 10px;overflow-wrap:anywhere;line-height:1.55;color:#b9c9c6}
+.state{color:var(--accent)}
+code{font:13px/1.6 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all;color:var(--accent)}
+input{accent-color:var(--accent)}
+@media(max-width:800px){main{grid-template-columns:1fr}#focus{position:static}#frame{max-width:100%}}
+</style>
+<header><strong>MESHWRIGHT</strong><div class="row"><a href="view.json">Fixed camera</a><a href="report.json">Report</a></div></header>
+<main>
+<section id="focus">
+<h1 id="name"></h1><p id="overview"></p>
+<div id="frame">
+<img src="original.png" alt="Original model">
+<img id="candidate" alt="Selected variant">
+<div id="split"></div><span id="left">Original</span><span id="right"></span>
+<input id="slide" type="range" min="0" max="100" value="45" aria-label="Original image percentage">
+</div>
+<div aria-live="polite"><div id="info"></div><p id="note"></p><code id="values"></code></div>
+</section>
+<section>
+<div class="row"><h2>Variations</h2><label><input id="filter" type="checkbox"> Hide rejected</label></div>
+<div id="grid"></div>
+</section>
+</main>
+<script type="application/json" id="data">__REPORT__</script>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const report=JSON.parse(byId('data').textContent);
+const variants=report.variants;
+const good=variants.filter(v=>!v.rejected);
+const grid=byId('grid'),slide=byId('slide'),candidate=byId('candidate');
+byId('name').textContent=report.model;
+byId('overview').textContent=report.pass+' · '+good.length+' of '+variants.length+' valid · Drag the divider to compare';
+function update(){
+  byId('frame').style.setProperty('--cut',slide.value+'%');
+  candidate.style.clipPath='inset(0 0 0 '+slide.value+'%)';
+}
+slide.oninput=update;
+const number=i=>String(i+1).padStart(2,'0');
+function focusVariant(i){
+  const v=variants[i];
+  for(const [index,b] of [...grid.children].entries())b.setAttribute('aria-pressed',String(i===index));
+  if(v.image)candidate.src=v.image;
+  candidate.hidden=slide.hidden=byId('split').hidden=byId('right').hidden=!v.image;
+  byId('right').textContent='Variation '+number(i);
+  byId('info').className=v.rejected?'bad':'';
+  byId('info').textContent=''+number(i)+' · '+v.controls;
+  byId('note').textContent=v.rejected?'Rejected · '+v.rejected:
+      v.changed.count+' changed parts · '+v.warnings+' warnings · External review pending';
+  byId('values').textContent=v.rejected?'':report.names.map((name,j)=>name+'='+v.values[j]).join(' ');
+  update();
+}
+variants.forEach((v,i)=>{
+  const b=document.createElement('button');
+  b.className=v.rejected?'bad':'';
+  const picture=document.createElement(v.image?'img':'div');
+  if(v.image){picture.src=v.image;picture.alt=''}else{picture.className='none';picture.textContent='Cannot build'}
+  const title=document.createElement('b');
+  title.className='state';
+  title.textContent=number(i)+' · '+(v.rejected?'Rejected':v.warnings?v.warnings+' warnings':'Valid');
+  const label=document.createElement('small');
+  label.textContent=v.controls;
+  b.append(picture,title,label);
+  b.onclick=()=>focusVariant(i);
+  grid.append(b);
+});
+const initial=variants.findIndex(v=>!v.rejected&&v.changed.count>0);
+focusVariant(initial>=0?initial:Math.max(0,variants.findIndex(v=>v.image)));
+byId('filter').disabled=!good.length;
+byId('filter').onchange=e=>{
+  for(const [i,b] of [...grid.children].entries()){
+    b.hidden=e.target.checked&&!!variants[i].rejected;
+    if(b.hidden&&b.getAttribute('aria-pressed')==='true')focusVariant(variants.indexOf(good[0]));
+  }
+};
+</script>
+</html>

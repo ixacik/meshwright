@@ -2,8 +2,12 @@ mod agent;
 mod doctor;
 mod feedback;
 mod live;
+mod observe;
 mod pack;
+mod recipes;
 mod reference;
+mod repair;
+mod spatial;
 use meshwright::camera::View;
 use meshwright::{Compiler, Result, diagnostics, export, parse, parse_file, render};
 use serde_json::{Value, json};
@@ -14,10 +18,13 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "meshwright build FILE [OUTPUT_DIR] [--texture-lod] [--meshopt] [--ktx2] [--summary] [--strict]
-  Build and render accept --out PATH or a positional output. Export GLB, LODs, report and PNGs. --meshopt and --ktx2 add packed GLBs via native gltfpack.
+const HELP: &str = "meshwright build FILE [OUTPUT_DIR] [--all-lods] [--texture-lod] [--meshopt] [--ktx2] [--summary] [--strict]
+  Build and render accept --out PATH or a positional output. Export full detail, report and PNGs. --all-lods adds coarse GLBs. --texture-lod also reduces their maps. --meshopt and --ktx2 add packed GLBs via native gltfpack.
 ./mw live [FILE...]                  Serve live browser reviews on loopback (Node 18+)
 ./mw preview FILE...                 Start or reuse the server and print the live review URL
+./mw cost FILE                       Measure source, dependencies, tokens and live GLB
+./mw bundle FILE NEW.mesh            Inline literal includes and verify the resulting scene
+meshwright stream FILE X Y Z RADIUS TRIANGLES [--out DIR]    Select nearby independent sectors
 ./mw live --restart | --stop         Restart or stop this checkout’s local server
 ./mw view FILE... | ./mw open FILE...   Aliases for ./mw preview
 meshwright render FILE [OUTPUT.png] --studio PRESET [--width N] [--samples N] [--angle AZ EL] [--hdr FILE|@studio|@loft] [--aperture N] [--bounces N] [--indirect N] [--transparent]
@@ -41,19 +48,45 @@ meshwright uv FILE PART OUTPUT.svg [0|1]
 meshwright textures FILE OUTPUT_DIR   Write PNG maps and materials.json
 ./mw materials search|fetch|import    Find CC0 textures or install validated PNGs (Python 3.9+)
 meshwright team FILE [SECTION] [--glb OUTPUT.glb]    Check section ownership, attachment frames and budgets
+./mw finish-review FILE --view VIEW --out DIR [--pixel X Y] [--cycles]
+./mw fit-sections FILE PLAN --out NEW_DIR [--protect ID]
+./mw layout PLAN.json                 Solve coupled point constraints and report local degrees of freedom
+./mw triangulate MATCH.json           Reconstruct landmarks and report uncertainty
+./mw visual-review prepare|reveal     Prepare anonymous images or map findings to agent picks
 meshwright guide --task QUERY         Compact authoring recipes
+meshwright ops [WORDS...]             Search shape, curve and construction argument names
 meshwright describe SYMBOL            Show matching syntax and examples
 meshwright examples --feature NAME    Find uses in the example library
 meshwright guide [TOPIC]              Print the .mesh guide or a surfacing chapter
 meshwright inspect FILE --audit       Inspect fit and planar shading
 meshwright check FILE [--summary [--strict] | --explain W301|W303 [--part ID]]
-meshwright check FILE --agent [--since-last] [--strict] [--part ID [--min-visible 0..1]] [--angle AZ EL] [--out DIR]
+meshwright check FILE --agent [--brief] [--physical] [--since-last] [--strict] [--part ID [--min-visible 0..1] [--pin|--unpin]] [--angle AZ EL] [--out DIR]
 meshwright review FILE --visual [OUT]     Multi-angle visual report
 meshwright agent FILE                 Revision-scoped requests via JSON lines
-meshwright doctor FILE [--plan PLAN.json] [--require fits,visibility,...] [--out DIR] [--no-closeups] [--all-lods | --lod N]
+meshwright doctor FILE [--physical] [--plan PLAN.json] [--require fits,visibility,...] [--out DIR] [--no-closeups] [--all-lods | --lod N]
+meshwright how TASK...
+meshwright trace IMAGE.png [--mode dark|light|alpha] [--threshold N] [--index N] [--width-mm N] [--tolerance PX]
+meshwright understand FILE [--part ID|--group PREFIX] [--limit N]
+meshwright neighbors FILE PART [--limit N]
+meshwright space FILE PART [DX DY DZ [METRES]] [--anchor KEY]
+meshwright explain FILE PART
+meshwright influence FILE PART.anchor [name=step...] [--view NAME] [--protect ID]
+meshwright explore FILE name=v1,v2... --out NEW_DIR [--view NAME] [--pass PASS] [--protect ID]
+meshwright apply FILE name=value... --out NEW_SIBLING [--protect ID]
+meshwright solve FILE PLAN.json [--out NEW_SIBLING]
+meshwright nudge FILE PART.anchor DX DY name=min,max... [--view NAME] [--protect ID] [--out NEW_SIBLING]
+meshwright handles FILE PART [--triangle INDEX | --point X Y Z] [--lod N]    Trace and probe editable controls
+meshwright trial FILE PART NAME=VALUE --out NEW_DIR [--protect ID] [--point X Y Z] [--sections PLAN] [--lod N]
+meshwright repair FILE PART [NAME=MIN,MAX ...] [--protect ID] [--width N] [--out NEW_DIR]
+meshwright history FILE revision | prepare RECEIPT NAME=VALUE... [--protect ID] [--expect DIGEST]
+meshwright history FILE apply|undo|redo RECEIPT
+meshwright observe FILE [--surface-pixels N] [--part ID] [--plan PLAN.json] [--out DIR] [--width 128..768] [--limit N] [--no-closeups] [--lod N]
+meshwright critique FILE [--part ID] [--plan PLAN.json] [--out DIR] [--limit N] [--no-closeups] [--lod N]
+./mw blender FILE [--out DIR] [--live] [--render] [--update BLEND]
+./mw render FILE [OUTPUT.png] --engine cycles [--studio product|automotive|softbox]
 meshwright explain REVIEW.json --issue N
 meshwright inspect FILE --part ID|--group PREFIX [--geometry]
-meshwright review FILE [PLAN.json [OUTPUT_DIR]] [--strict] [--lod N]    Audit exterior visibility
+meshwright review FILE [PLAN.json [OUTPUT_DIR]] [--physical] [--strict] [--lod N]    Audit exterior visibility
 meshwright inspect FILE [ANCHOR]      Query bounds or an attachment frame
 meshwright inspect FILE --surface PART [OTHER_PART]
 meshwright inspect FILE --section PART AXIS=STATION [START END] [--lod N]
@@ -70,6 +103,15 @@ fn run(args: &[String], debug_dir: &mut PathBuf) -> Result<Value> {
         && flag == "--issue"
     {
         return doctor::explain(file.as_ref(), n);
+    }
+    if cmd == "repair" {
+        return repair::run(file.as_ref(), rest);
+    }
+    if cmd == "history" {
+        return meshwright::matching::history::run(file.as_ref(), rest);
+    }
+    if cmd == "trace" {
+        return meshwright::matching::trace(file.as_ref(), rest);
     }
     if cmd == "team" {
         let (rest, output) = match rest {
@@ -111,9 +153,11 @@ fn run(args: &[String], debug_dir: &mut PathBuf) -> Result<Value> {
         }
         return Err(HELP.into());
     }
+    let mut physical = false;
     let mut stack = false;
     let mut strict = false;
     let mut compact = false;
+    let mut all_lods = false;
     let mut texture_lod = false;
     let mut packing = pack::Options::default();
     let build_args: Vec<_> = rest
@@ -121,6 +165,9 @@ fn run(args: &[String], debug_dir: &mut PathBuf) -> Result<Value> {
         .filter(|s| {
             if cmd == "pick" && *s == "--stack" {
                 stack = true;
+                false
+            } else if cmd == "review" && *s == "--physical" {
+                physical = true;
                 false
             } else if cmd == "review" && *s == "--strict" {
                 false
@@ -130,7 +177,11 @@ fn run(args: &[String], debug_dir: &mut PathBuf) -> Result<Value> {
             } else if cmd == "build" && *s == "--strict" {
                 strict = true;
                 false
+            } else if cmd == "build" && *s == "--all-lods" {
+                all_lods = true;
+                false
             } else if cmd == "build" && *s == "--texture-lod" {
+                all_lods = true;
                 texture_lod = true;
                 false
             } else if cmd == "build" && *s == "--meshopt" {
@@ -167,7 +218,21 @@ fn run(args: &[String], debug_dir: &mut PathBuf) -> Result<Value> {
     let rest = build_args.as_slice();
     let mut source = String::new();
     let mut trace = None;
+    let spatial = matches!(
+        cmd.as_str(),
+        "understand"
+            | "neighbors"
+            | "space"
+            | "explain"
+            | "influence"
+            | "explore"
+            | "nudge"
+            | "apply"
+    );
     let asset = if cmd == "pick"
+        || cmd == "critique"
+        || matches!(cmd.as_str(), "observe" | "handles" | "trial")
+        || spatial
         || cmd == "inspect"
             && rest
                 .first()
@@ -201,6 +266,9 @@ fn run(args: &[String], debug_dir: &mut PathBuf) -> Result<Value> {
     {
         debug_dir.push(&asset.name);
     }
+    if cmd == "stream" {
+        return meshwright::world::run(&asset, rest);
+    }
     let compiler = Compiler::new(&asset)?;
     let (rest, lod) = match rest {
         [rest @ .., flag, level]
@@ -215,6 +283,10 @@ fn run(args: &[String], debug_dir: &mut PathBuf) -> Result<Value> {
                         | "textures"
                         | "review"
                         | "doctor"
+                        | "critique"
+                        | "observe"
+                        | "handles"
+                        | "trial"
                 ) =>
         {
             (
@@ -231,6 +303,83 @@ fn run(args: &[String], debug_dir: &mut PathBuf) -> Result<Value> {
     let mut scene = compiler.lod(lod)?;
     let summary = json!({"ok":true,"name":asset.name,"instances":scene.parts.len(),"triangles":scene.triangles,"warnings":scene.warnings,"checks":scene.checks});
     match (cmd.as_str(), rest) {
+        (_, options) if spatial => spatial::run(
+            &agent::Model {
+                asset: &asset,
+                scene: &scene,
+                trace: trace.as_ref().unwrap(),
+            },
+            file.as_ref(),
+            cmd,
+            options,
+        ),
+        ("solve", [plan, opts @ ..]) => {
+            let out = match opts {
+                [] => None,
+                [flag, path] if flag == "--out" => Some(path.as_ref()),
+                _ => return Err("use solve FILE PLAN.json [--out NEW_SIBLING]".into()),
+            };
+            let bytes = fs::read(plan).map_err(|e| e.to_string())?;
+            let plan = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+            meshwright::matching::experiments::Study {
+                asset: &asset,
+                scene: &scene,
+                file: file.as_ref(),
+                lod,
+            }
+            .solve(plan, out)
+        }
+        ("handles", [part, opts @ ..]) => {
+            let study = meshwright::matching::experiments::Study {
+                asset: &asset,
+                scene: &scene,
+                file: file.as_ref(),
+                lod,
+            };
+            let trace = trace.as_ref().unwrap();
+            match opts {
+                [] => study.probe_handles(trace, part, None),
+                [flag, n] if flag == "--triangle" => study.probe_handles(
+                    trace,
+                    part,
+                    Some(n.parse().map_err(|_| "expected triangle index")?),
+                ),
+                [flag, x, y, z] if flag == "--point" => {
+                    study.probe_point(trace, part, observe::point(x, y, z)?)
+                }
+                _ => Err("use handles FILE PART [--triangle INDEX | --point X Y Z]".into()),
+            }
+        }
+        ("trial", options) => observe::trial(
+            &agent::Model {
+                asset: &asset,
+                scene: &scene,
+                trace: trace.as_ref().unwrap(),
+            },
+            file.as_ref(),
+            lod,
+            options,
+        ),
+        ("observe", options) => observe::Options::parse(options, debug_dir)?.run(
+            &agent::Model {
+                asset: &asset,
+                scene: &scene,
+                trace: trace.as_ref().unwrap(),
+            },
+            file.as_ref(),
+            lod,
+            None,
+            None,
+        ),
+        ("critique", options) => doctor::critique(
+            &asset,
+            &scene,
+            file.as_ref(),
+            debug_dir,
+            options,
+            lod,
+            trace.as_ref(),
+        ),
         ("doctor", options) => doctor::run(&asset, &scene, file.as_ref(), debug_dir, options, lod),
         ("inspect", [flag, id, opts @ ..])
             if matches!(flag.as_str(), "--part" | "--group")
@@ -279,6 +428,7 @@ fn run(args: &[String], debug_dir: &mut PathBuf) -> Result<Value> {
             }
             out["coverage"] = doctor::coverage(&audit, &Value::Null);
             out["review_run"] = json!(false);
+            out["source_edges"] = meshwright::review::source_edges(&scene)?;
             out["audit"] = audit;
             Ok(out)
         }
@@ -321,7 +471,12 @@ fn run(args: &[String], debug_dir: &mut PathBuf) -> Result<Value> {
                 .get(1)
                 .map(PathBuf::from)
                 .unwrap_or_else(|| debug_dir.join(format!("review-lod{lod}")));
-            meshwright::review::run_for_source(
+            let run_review = if physical {
+                meshwright::review::run_with_physical
+            } else {
+                meshwright::review::run_for_source
+            };
+            run_review(
                 &asset,
                 &scene,
                 lod,
@@ -492,14 +647,23 @@ fn run(args: &[String], debug_dir: &mut PathBuf) -> Result<Value> {
             let review_level = |level, scene: &mut meshwright::Scene| -> Result<()> {
                 let warnings = meshwright::review::quality_warnings(&asset, scene)?;
                 scene.warnings.extend(warnings);
-                if file != "-"
-                    && (plan.exists() || PathBuf::from(file).with_extension("match.json").exists())
+                if !asset.review.is_empty()
+                    || file != "-"
+                        && (plan.exists()
+                            || asset.parts.iter().any(|p| {
+                                p.hinge.as_ref().is_some_and(|h| h.against.is_some())
+                                    || p.reach.is_some()
+                                    || p.access.is_some()
+                                    || p.joint.is_some()
+                                    || p.slide.as_ref().is_some_and(|s| s.against.is_some())
+                            })
+                            || PathBuf::from(file).with_extension("match.json").exists())
                 {
                     let review = meshwright::review::run_for_source(
                         &asset,
                         scene,
                         level,
-                        plan.exists().then_some(plan.as_path()),
+                        (file != "-" && plan.exists()).then_some(plan.as_path()),
                         &dir.join(format!("review-lod{level}")),
                         Some(file.as_ref()),
                     )
@@ -577,11 +741,22 @@ fn run(args: &[String], debug_dir: &mut PathBuf) -> Result<Value> {
             let mut report = scene.report();
             report["audit"] = meshwright::warnings::audit(&asset, &scene, 0, false);
             report["coverage"] = doctor::build_coverage(&report);
+            report["physical"] = meshwright::review::physical::discover(&asset, &scene, &[]);
+            let mut physical = report["physical"].take();
+            if let Some(checks) = report["audit"]["fits"].as_array() {
+                meshwright::review::physical::prioritize(&scene, &mut physical, checks);
+            }
+            report["physical"] = physical;
             report["texture_lod"] = json!(texture_lod);
             let mut files = vec![("model.glb", export::glb(&asset, &scene)?)];
             let mut lods = Vec::new();
             let mut lod_reports = Vec::new();
-            for (lod, file) in [(1, "lod1.glb"), (2, "lod2.glb")] {
+            let extra_levels: &[(u8, &str)] = if all_lods {
+                &[(1, "lod1.glb"), (2, "lod2.glb")]
+            } else {
+                &[]
+            };
+            for &(lod, file) in extra_levels {
                 let mut coarse = compiler.lod(lod).map_err(|e| format!("LOD {lod}: {e}"))?;
                 review_level(lod, &mut coarse)?;
                 if texture_lod {
@@ -637,6 +812,7 @@ fn run(args: &[String], debug_dir: &mut PathBuf) -> Result<Value> {
                 let mut packed = Vec::new();
                 for (i, name) in ["model.packed.glb", "lod1.packed.glb", "lod2.packed.glb"]
                     .into_iter()
+                    .take(files.len())
                     .enumerate()
                 {
                     let (source, bytes) = &files[i];
@@ -660,7 +836,21 @@ fn run(args: &[String], debug_dir: &mut PathBuf) -> Result<Value> {
                 fs::write(dir.join(name), data).map_err(|e| format!("{name}: {e}"))?
             }
             let mut result = summary;
+            result["physical"] = meshwright::review::physical::brief(
+                &report["physical"],
+                if compact { 1 } else { 3 },
+            );
             result["coverage"] = report["coverage"].clone();
+            if let Some(edges) = scene
+                .checks
+                .iter()
+                .find_map(|check| check["review"].get("edge_coverage"))
+                .filter(|v| !v.is_null())
+            {
+                result["edge_coverage"] = edges.clone();
+            } else if compact {
+                result["source_edges"] = meshwright::review::source_edges(&scene)?;
+            }
             if let Some(packed) = report.get("packed") {
                 result["packed"] = packed.clone();
             }
@@ -705,16 +895,31 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         };
     }
-    if let [cmd, file] = args.as_slice()
+    if let [cmd, file, options @ ..] = args.as_slice()
         && cmd == "live-glb"
     {
         // Keep binary data on stdout, dependencies and diagnostics on stderr.
         let mut deps = Vec::new();
-        let result = meshwright::parse_tracked(file.as_ref(), &mut deps)
-            .and_then(|asset| export::glb(&asset, &Compiler::new(&asset)?.lod(0)?));
+        let mut grooms = vec![];
+        let result = meshwright::parse_tracked(file.as_ref(), &mut deps).and_then(|asset| {
+            let scene = Compiler::new(&asset)?.lod(0)?;
+            match options {
+                [] => (),
+                [flag, path, scale] if flag == "--groom" => {
+                    grooms = meshwright::appearance::write_grooms(
+                        &asset,
+                        &scene,
+                        path.as_ref(),
+                        scale.parse().map_err(|_| "invalid groom scale")?,
+                    )?;
+                }
+                _ => return Err("live-glb FILE [--groom DIR SCALE]".into()),
+            }
+            export::glb(&asset, &scene)
+        });
         eprintln!(
             "{}",
-            json!({"dependencies":deps,"error":result.as_ref().err()})
+            json!({"dependencies":deps,"grooms":grooms,"error":result.as_ref().err()})
         );
         return match result {
             Ok(bytes) if io::stdout().write_all(&bytes).is_ok() => ExitCode::SUCCESS,
@@ -745,8 +950,19 @@ fn main() -> ExitCode {
     match run(&args, &mut debug_dir) {
         Ok(v) => {
             println!("{v}");
-            if (matches!(args[0].as_str(), "check" | "build" | "doctor")
-                || args[0] == "review" && args.iter().any(|a| a == "--strict"))
+            if (matches!(
+                args[0].as_str(),
+                "check"
+                    | "build"
+                    | "doctor"
+                    | "critique"
+                    | "observe"
+                    | "explore"
+                    | "influence"
+                    | "solve"
+                    | "history"
+                    | "repair"
+            ) || args[0] == "review" && args.iter().any(|a| a == "--strict"))
                 && v["ok"] == false
             {
                 ExitCode::FAILURE

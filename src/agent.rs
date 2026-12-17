@@ -1,5 +1,6 @@
 //! Revision-scoped requests. The live browser owns an independent worker, so
 //! a background inspection cannot change the viewer's selected file or LOD.
+mod intent;
 use crate::doctor;
 use meshwright::{
     CompileCache, Result, Scene, Trace, camera::View, parse_for_pick_cached, render, spec::Asset,
@@ -19,7 +20,7 @@ pub struct Model<'a> {
     pub trace: &'a Trace,
 }
 impl Model<'_> {
-    fn annotate(&self, hit: &mut Value) {
+    pub(crate) fn annotate(&self, hit: &mut Value) {
         self.trace.annotate(self.scene, hit);
         let Some(id) = hit["id"].as_str() else { return };
         let p = &self.scene.parts[id];
@@ -139,11 +140,83 @@ pub fn renders(
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Op {
+    Fingerprint {},
+    Remember {
+        note: intent::Note,
+    },
+    Recall {
+        part: Option<String>,
+    },
     Reload {
         lod: Option<u8>,
         #[serde(default)]
         compact: bool,
     },
+    Critique {
+        out: PathBuf,
+        part: Option<String>,
+        plan: Option<PathBuf>,
+        limit: Option<usize>,
+        closeups: Option<bool>,
+    },
+    Understand {
+        part: Option<String>,
+        group: Option<String>,
+        limit: Option<usize>,
+    },
+    Neighbors {
+        part: String,
+        limit: Option<usize>,
+    },
+    Explain {
+        part: String,
+    },
+    Space {
+        part: String,
+        anchor: Option<String>,
+        axis: Option<[f32; 3]>,
+        distance: Option<f32>,
+    },
+    Compare {
+        part: String,
+        axis: Option<String>,
+        station: Option<f64>,
+        range: Option<[f64; 2]>,
+    },
+    Solve {
+        plan: meshwright::matching::relations::Plan,
+    },
+    Handles {
+        part: String,
+        triangle: Option<usize>,
+    },
+    Influence {
+        part: String,
+        anchor: Option<String>,
+        #[serde(default)]
+        controls: Vec<meshwright::matching::experiments::Step>,
+        view: Option<String>,
+        width: Option<usize>,
+        #[serde(default)]
+        protect: Vec<String>,
+    },
+    Repair {
+        part: String,
+        out: PathBuf,
+        width: Option<usize>,
+        #[serde(default)]
+        ranges: std::collections::BTreeMap<String, [f64; 2]>,
+        #[serde(default)]
+        protect: Vec<String>,
+    },
+    Propose {
+        edits: std::collections::BTreeMap<String, f64>,
+        #[serde(default)]
+        protect: Vec<String>,
+        observe: crate::observe::Options,
+    },
+    Observe(crate::observe::Options),
+    Find(crate::observe::Find),
     Feedback(crate::feedback::Options),
     Inspect {
         part: Option<String>,
@@ -166,6 +239,8 @@ enum Op {
         width: Option<usize>,
         #[serde(default)]
         stack: bool,
+        #[serde(default)]
+        handles: bool,
     },
     Review {
         plan: Option<PathBuf>,
@@ -180,12 +255,13 @@ enum Op {
     },
 }
 struct Snapshot {
+    source: String,
     asset: Asset,
     scene: Scene,
     trace: Trace,
     lod: u8,
     changed: Vec<String>,
-    prior: Option<render::feedback::Revision>,
+    prior: Option<(render::feedback::Revision, Asset, Scene)>,
 }
 impl Snapshot {
     fn query(
@@ -194,18 +270,229 @@ impl Snapshot {
         op: Op,
         cache: &mut meshwright::review::ClearanceCache,
     ) -> Result<Value> {
+        if matches!(
+            op,
+            Op::Pick { handles: true, .. }
+                | Op::Remember { .. }
+                | Op::Repair { .. }
+                | Op::Handles { .. }
+                | Op::Influence { .. }
+                | Op::Solve { .. }
+                | Op::Propose { .. }
+        ) && fs::read_to_string(file).map_err(|e| e.to_string())? != self.source
+        {
+            return Err("source changed since reload".into());
+        }
         let model = Model {
             asset: &self.asset,
             scene: &self.scene,
             trace: &self.trace,
         };
         match op {
+            Op::Fingerprint {} => {
+                let r = render::feedback::Revision::capture(&self.asset, &self.scene);
+                Ok(json!({"ok":true,"fingerprint":format!("{:016x}",r.digest()),"lod":self.lod}))
+            }
+            Op::Remember { note } => intent::remember(self, file, note),
+            Op::Recall { part } => intent::recall(self, file, part),
+            Op::Repair {
+                part,
+                out,
+                width,
+                ranges,
+                protect,
+            } => {
+                if self.lod != 0 {
+                    return Err("repair requires a full-detail reload".into());
+                }
+                if meshwright::parse_file(file)? != self.asset {
+                    return Err("dependencies changed since reload".into());
+                }
+                if ranges.len() > 8
+                    || protect.len() > 16
+                    || ranges
+                        .keys()
+                        .any(|k| k.is_empty() || k.starts_with('-') || k.contains('='))
+                {
+                    return Err("use up to 8 named ranges and 16 protected parts".into());
+                }
+                let mut args = vec![
+                    part,
+                    "--out".into(),
+                    out.to_str().ok_or("invalid path")?.to_owned(),
+                ];
+                if let Some(size) = width {
+                    args.extend(["--width".into(), size.to_string()]);
+                }
+                for id in protect {
+                    args.extend(["--protect".into(), id]);
+                }
+                for (name, [low, high]) in ranges {
+                    args.push(format!("{name}={low},{high}"));
+                }
+                crate::repair::run(file, &args)
+            }
+            Op::Propose {
+                edits,
+                protect,
+                observe,
+            } => {
+                let revision = meshwright::matching::history::revision(file).ok();
+                let (asset, scene, trace) = meshwright::matching::experiments::Study {
+                    asset: &self.asset,
+                    scene: &self.scene,
+                    file,
+                    lod: self.lod,
+                }
+                .proposal(&edits, &protect)?;
+                let candidate = Model {
+                    asset: &asset,
+                    scene: &scene,
+                    trace: &trace,
+                };
+                let before = render::feedback::Revision::capture(&self.asset, &self.scene);
+                observe.run(
+                    &candidate,
+                    file,
+                    self.lod,
+                    Some((&before, &self.asset, &self.scene)),
+                    Some(json!({"edits":edits,"protected":protect,"committed":false,"source_revision":revision})),
+                )
+            }
+            Op::Observe(opt) => opt.run(
+                &model,
+                file,
+                self.lod,
+                self.prior.as_ref().map(|(r, a, s)| (r, a, s)),
+                None,
+            ),
+            Op::Find(opt) => opt.run(&model, &self.changed),
+            Op::Critique {
+                out,
+                part,
+                plan,
+                limit,
+                closeups,
+            } => {
+                let mut options = vec!["--out".into(), out.to_str().ok_or("invalid path")?.into()];
+                if let Some(id) = part {
+                    options.extend(["--part".into(), id]);
+                }
+                if let Some(plan) = plan {
+                    options.extend(["--plan".into(), plan.to_str().ok_or("invalid plan")?.into()]);
+                }
+                if let Some(n) = limit {
+                    options.extend(["--limit".into(), n.to_string()]);
+                }
+                if closeups == Some(false) {
+                    options.push("--no-closeups".into())
+                }
+                doctor::critique(
+                    &self.asset,
+                    &self.scene,
+                    file,
+                    Path::new("out"),
+                    &options,
+                    self.lod,
+                    Some(&self.trace),
+                )
+            }
+            Op::Understand { part, group, limit } => {
+                model.understand(part.as_deref(), group.as_deref(), limit)
+            }
+            Op::Neighbors { part, limit } => model.neighbors(&part, limit),
+            Op::Explain { part } => model.explain(&part),
+            Op::Handles { part, triangle } => meshwright::matching::experiments::Study {
+                asset: &self.asset,
+                scene: &self.scene,
+                file,
+                lod: self.lod,
+            }
+            .probe_handles(&self.trace, &part, triangle),
+            Op::Space {
+                part,
+                anchor,
+                axis,
+                distance,
+            } => model.space(&part, anchor.as_deref(), axis, distance),
+            Op::Compare {
+                part,
+                axis,
+                station,
+                range,
+            } => {
+                let (_, asset, scene) = self
+                    .prior
+                    .as_ref()
+                    .ok_or("compare needs a previous reload at the same detail level")?;
+                if axis.is_none() && (station.is_some() || range.is_some()) {
+                    return Err("use axis with station or range".into());
+                }
+                let describe = |asset: &Asset, scene: &Scene| -> Result<Value> {
+                    let Some(p) = scene.parts.get(&part) else {
+                        return Ok(Value::Null);
+                    };
+                    let mut row = json!({"bounds_m":p.bounds(),"origin_m":p.frame.p,"rotation_xyzw":p.frame.q,"triangles":p.mesh.triangles.len(),"material":p.material,"source":p.source});
+                    if let Some(axis) = &axis {
+                        let section = meshwright::diagnostics::inspect_section(
+                            asset,
+                            scene,
+                            &part,
+                            axis,
+                            station.unwrap_or(0.5),
+                            range.unwrap_or([0., 1.]),
+                        )?;
+                        row["section"] = json!({"status":section["status"],"samples":section["samples"],"gaps":section["gaps"]});
+                    }
+                    Ok(row)
+                };
+                let before = describe(asset, scene)?;
+                let after = describe(&self.asset, &self.scene)?;
+                if before.is_null() && after.is_null() {
+                    return Err("part absent in both revisions".into());
+                }
+                let mut answer = json!({"ok":true,"id":part,"before":before,"after":after,"change":meshwright::matching::experiments::delta(scene,&self.scene)});
+                if !after.is_null() {
+                    model.annotate(&mut answer);
+                }
+                Ok(answer)
+            }
+            Op::Solve { plan } => meshwright::matching::experiments::Study {
+                asset: &self.asset,
+                scene: &self.scene,
+                file,
+                lod: self.lod,
+            }
+            .solve(plan, None),
+            Op::Influence {
+                part,
+                anchor,
+                controls,
+                view: name,
+                width,
+                protect,
+            } => {
+                let at = format!("{part}.{}", anchor.as_deref().unwrap_or("origin"));
+                let camera = view(
+                    &self.scene,
+                    name.as_deref().unwrap_or("hero"),
+                    width.unwrap_or(900),
+                )?;
+                meshwright::matching::experiments::Study {
+                    asset: &self.asset,
+                    scene: &self.scene,
+                    file,
+                    lod: self.lod,
+                }
+                .influence(&at, &self.trace, &controls, &camera, &protect)
+            }
             Op::Feedback(opt) => opt.report(
                 &self.asset,
                 &self.scene,
                 self.lod,
                 &render::feedback::Revision::capture(&self.asset, &self.scene),
-                self.prior.as_ref(),
+                self.prior.as_ref().map(|(r, _, _)| r),
+                self.prior.as_ref().map(|(_, a, s)| (a, s)),
             ),
             Op::Inspect {
                 part,
@@ -237,15 +524,35 @@ impl Snapshot {
                 view: name,
                 width,
                 stack,
-            } => model.pick(
-                [x, y],
-                &view(
-                    &self.scene,
-                    name.as_deref().unwrap_or("hero"),
-                    width.unwrap_or(900),
-                )?,
-                stack,
-            ),
+                handles,
+            } => {
+                let mut hit = model.pick(
+                    [x, y],
+                    &view(
+                        &self.scene,
+                        name.as_deref().unwrap_or("hero"),
+                        width.unwrap_or(900),
+                    )?,
+                    stack,
+                )?;
+                if handles && let Some(part) = hit["id"].as_str() {
+                    let triangle = hit["triangle"].as_u64().map(|n| n as usize);
+                    let probe = meshwright::matching::experiments::Study {
+                        asset: &self.asset,
+                        scene: &self.scene,
+                        file,
+                        lod: self.lod,
+                    }
+                    .probe_at(
+                        &self.trace,
+                        part,
+                        triangle,
+                        serde_json::from_value(hit["position"].clone()).ok(),
+                    )?;
+                    hit["handles"] = probe;
+                }
+                Ok(hit)
+            }
             Op::Review {
                 plan,
                 out,
@@ -256,14 +563,18 @@ impl Snapshot {
                 out,
                 require,
                 risks: closeups,
+                physical: closeups,
             }
             .level(&self.asset, &self.scene, file, self.lod, Some(cache)),
             Op::Batch { requests } => {
                 if requests.is_empty()
                     || requests.len() > 32
-                    || requests
-                        .iter()
-                        .any(|r| matches!(r, Op::Batch { .. } | Op::Reload { .. }))
+                    || requests.iter().any(|r| {
+                        matches!(
+                            r,
+                            Op::Batch { .. } | Op::Reload { .. } | Op::Remember { .. }
+                        )
+                    })
                 {
                     return Err("batch accepts 1..32 read operations".into());
                 }
@@ -335,16 +646,19 @@ impl Session {
         }
         self.revision += 1;
         self.current = Some(Snapshot {
+            source,
             asset,
             scene,
             trace,
             lod,
             changed,
-            prior: self
-                .current
-                .as_ref()
-                .filter(|s| s.lod == lod)
-                .map(|s| render::feedback::Revision::capture(&s.asset, &s.scene)),
+            prior: self.current.take().filter(|s| s.lod == lod).map(|s| {
+                (
+                    render::feedback::Revision::capture(&s.asset, &s.scene),
+                    s.asset,
+                    s.scene,
+                )
+            }),
         });
         Ok(report)
     }

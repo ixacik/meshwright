@@ -62,7 +62,7 @@ The optional baseline must support the three original fixtures. The runner snaps
 
 The launcher checks the release executable's dependency list before calling Cargo. Set `MW_REBUILD=1` to force a Cargo check after a toolchain or environment change. The compiler shares identical local meshes while preserving per-instance transforms and selection. Parallel image decoding, PNG preparation and raster bands reuse the same material and triangle ordering.
 
-`build FILE --texture-lod` halves each map dimension at LOD 1 and quarters it at LOD 2, down to one texel. Color maps use alpha-weighted linear light, normals are renormalized, and packed data channels are averaged independently. The native MacBook GLBs measured 32.28 / 8.99 / 3.10 MB with this flag, versus 32.28 / 31.15 / 30.62 MB by default. LOD 0 stays full resolution. Inspect fine text and alpha-cutout edges at the target screen size before shipping the smaller maps.
+`build FILE --texture-lod` halves each map dimension at LOD 1 and quarters it at LOD 2, down to one texel. Color maps use alpha-weighted linear light, normals are renormalized, and packed data channels are averaged independently. The native MacBook GLBs measured 32.28 / 8.99 / 3.10 MB with this flag, versus 32.28 / 31.15 / 30.62 MB with `--all-lods`. LOD 0 stays full resolution. Inspect fine text and alpha-cutout edges at the target screen size before shipping the smaller maps.
 
 ## Organic editing benchmark
 

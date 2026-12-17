@@ -1,0 +1,49 @@
+steel = material("#9FA3AC",.285,.93,finish="brushed",grain=.18,normal_scale=.14,tile=[14mm,14mm])
+blued = material("#515264",.29,.82,finish="brushed",grain=.14,normal_scale=.12,tile=[10mm,10mm])
+safety = material("#D96732",.37,.25,finish="paint",grain=.1,tile=[10mm,10mm])
+pilot = material("#A3E5D6",.24,.15,emissive="#66FFDD")
+amber = material("#EB7B32",.25,.25,emissive="#FA6023")
+
+component fastener(turn):
+    seat = cylinder(1.95mm,.16mm,.07mm,sides=24).material(gap)
+    head = cylinder(1.6mm,.51mm,.17mm,sides=24).material(blued).offset(y=.07mm)
+    socket = cylinder(.85mm,.025mm,sides=6).material(shadow).offset(y=.58mm).rotate(y=turn)
+
+fn corner(t,s) = [111mm+5mm*cos(t),10mm,s*31mm+5mm*sin(t)]
+component guard():
+    bow = sweep(cat([[98mm,10mm,-36mm]],sample(corner,-90,0,9,-1),
+        sample(corner,0,90,9,1),[[98mm,10mm,36mm]]),2.65mm,3.8mm).material(steel)
+    for z in [-36mm,36mm]:
+        block = box(9mm,10mm,12mm,1.9mm).offset(100mm,5mm,z).material(ink)
+        cuff = cylinder(3.65mm,3mm,.4mm).offset(103.5mm,10mm,z).rotate(z=-90deg).material(blued)
+    grip = cylinder(2.93mm,46mm,.32mm).offset(116mm,10mm,-23mm).rotate(x=90deg).material(oxide)
+    for z in [-24.5mm,23mm]:
+        band = cylinder(3mm,1.5mm,.21mm).offset(116mm,10mm,z).rotate(x=90deg).material(blued)
+
+component aerial():
+    collar = revolve([[6.4mm,0],[6.9mm,.5mm],[6.9mm,3.8mm],[6.5mm,4.2mm],
+        [6.5mm,11mm],[6.88mm,11.3mm],[6.88mm,13mm],[6.2mm,13.55mm]]).material(blued).shading("machined")
+    nut = cylinder(6mm,3.5mm,.22mm,sides=8).offset(y=13.55mm).material(steel)
+    boot = revolve([[5.3mm,17mm],[5.65mm,17.4mm],[5.65mm,19mm],[5.4mm,19.5mm],
+        [5.4mm,28mm],[4.8mm,30mm],[3.6mm,63mm],[3.25mm,63.4mm]]).material(seal_rubber)
+    for i in range(6):
+        rib = cylinder(5.83mm,.87mm,.27mm).offset(y=20mm+i*1.35mm).material(oxide)
+    trim = cylinder(3.58mm,1.8mm,.25mm).offset(y=63.4mm).material(steel)
+    pole = cylinder(1.89mm,17mm,.2mm).offset(y=65.2mm).material(blued)
+    ferrule = cylinder(2.1mm,2mm,.18mm).offset(y=81mm).material(steel)
+    tip = cylinder(1.23mm,21mm,.15mm).offset(y=83mm).material(steel)
+    button = revolve([[2mm,104mm],[4.6mm,104.7mm],[4.9mm,105.5mm],
+        [4.9mm,107mm],[3.7mm,108mm],[1.5mm,108.4mm]]).material(oxide)
+
+mirror(x):
+    handle = guard()
+    for z in [-38mm,38mm]:
+        pad = box(19mm,2.1mm,13mm,1mm).material(seal_rubber).offset(84mm,0,z)
+for x,z in [[98.2mm,36mm],[98.2mm,-36mm],[-98.2mm,-36mm]]:
+    bolt = fastener(12deg).offset(x,20.3mm,z)
+aerial_foot = box(16mm,8mm,14mm,2mm).material(oxide).offset(-95mm,20.3mm,40mm)
+antenna = aerial().rotate(z=90deg).offset(-89mm,26.8mm,40mm)
+for x in [-63.6mm,93.6mm]:
+    track = plate([4.6mm,89mm,1mm],.84mm,bevel=.22mm).offset(x,20.3mm,0).material(gap).shading("machined")
+    runner = box(2.8mm,.83mm,88mm,.23mm).offset(x,21.14mm,0).material(steel)
+

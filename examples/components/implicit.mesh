@@ -1,0 +1,28 @@
+# Signed fields, negative inside. Use the same length units for every argument.
+# u, v are tangent coordinates. top and bottom are positive half-heights.
+fn aperture(u,v,half_width,top,bottom,tilt=0,skew=0):
+    y = v-u*tilt
+    h = mix(bottom,top,0.5+0.5*sign(y))
+    w = half_width*(1+skew*clamp(y/h,-1,1))
+    return (length(u/w,y/h,0)-1)*half_width
+
+# depth is positive outwards from the insert's widest section.
+# Cover the insert, reserve an interior seat, then let its front show through.
+fn drape(host,insert,opening,depth,thickness,clearance=0,softness=0):
+    cavity = insert-clearance
+    cover = smin(host,cavity-thickness,softness)
+    mouth = max(opening,-depth)
+    return smax(cover,-smin(cavity,mouth,softness),softness)
+
+# Anisotropic brush falloff, with an optional flat central plateau.
+fn falloff(x,y,z,rx,ry,rz,plateau=0) = smoothstep(1,plateau,length(x/rx,y/ry,z/rz))
+fn inflate(d,amount,mask) = d-amount*mask
+fn pull(axis,amount,mask) = axis-amount*mask
+fn pinch(axis,strength,mask) = axis*(1+strength*mask)
+fn crease(d,across,depth,width,mask=1) = d+depth*mask*gauss(across,0,width)
+fn flatten(d,plane,mask) = mix(d,plane,mask)
+fn shell(d,thickness) = max(d,-d-thickness)
+fn toroid(x,y,z,major,minor) = length(length(x,z,0)-major,y,0)-minor
+fn rotate_u(u,v,angle) = u*cos(angle)+v*sin(angle)
+fn rotate_v(u,v,angle) = v*cos(angle)-u*sin(angle)
+fn repeat_axis(x,pitch) = (fract(x/pitch+0.5)-0.5)*pitch

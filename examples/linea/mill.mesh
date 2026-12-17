@@ -1,0 +1,53 @@
+smoke = material("#E3DFD7",0.095,transmission=0.98,ior=1.48)
+display = material("#911E13",0.32,emissive="#AA180A")
+fn bean(u,v):
+    a = 360*u
+    r = sqrt(1-(1.96*v-0.98)*(1.96*v-0.98))
+    return [r*3.1mm*cos(a),(v-0.5)*10mm,2.1mm*r*(sin(a)-0.43*gauss(a,90+9*sin(360*v),19))]
+component mill():
+    plinth = box(154mm,13mm,183mm).fillet(plan=42mm,top=3mm,bottom=3mm).material(rubber)
+    case = loft([[10mm,156mm,189mm,44mm],[16mm,161mm,194mm,48mm],[45mm,160mm,194mm,48mm],[141mm,149mm,181mm,55mm],[258mm,127mm,153mm,59mm],[269mm,119mm,141mm,55mm]],smooth=true).material(powder)
+    plate = box(87mm,5mm,132mm,2mm).offset(0,175mm,91mm).rotate(x=94).material(satin)
+    powerbox = box(16mm,36mm,31mm,2mm).offset(80mm,43mm,24mm).material(phenol)
+    lamp = box(3mm,7mm,12mm,1mm).offset(88mm,49mm,24mm).material(pilot)
+    cutter = cylinder(67mm,10mm,1.8mm).offset(y=268mm).material(phenol)
+    scale = cylinder(65mm,16mm,1.8mm).offset(y=277mm).material(satin)
+    for k in range(52):
+        a = k*360/52
+        notch = box(4mm,6mm,6mm,0.8mm).offset(64mm*sin(a),277mm,64mm*cos(a)).rotate(y=a).material(steel)
+        tick = box(0.6mm,5mm,0.6mm).offset(65mm*sin(a),286mm,65mm*cos(a)).rotate(y=a).material(ink)
+    adjust = cylinder(4mm,67mm,1mm).offset(-38mm,288mm,47mm).rotate(x=90,z=40).material(bright)
+    throat = cylinder(37mm,24mm,1mm).offset(y=293mm).material(satin)
+    shutoff = box(46mm,3mm,94mm,1mm).offset(0,309mm,-20mm).material(phenol)
+    hopper = profile_loft([wall(315,32,2.4),wall(324,33,2.4),wall(360,69,2.4),wall(371,72,2.4),wall(433,82,2.4),wall(440,82,2.4)]).material(smoke)
+    lid = cylinder(85mm,13mm,3mm).offset(y=436mm).material(phenol)
+    rim = ring(72mm,81mm,2mm,0.7mm).offset(y=448mm).material(rubber)
+    core = revolve([[26mm,316mm],[29mm,325mm],[62mm,361mm],[64mm,374mm],[70mm,405mm],[60mm,407mm],[19mm,411mm]],smooth=true).material(roast)
+    for row in range(11):
+        for j in range(40):
+            angle = j*9+row*13.47+sin(j*135)*0.95
+            height = 349+row*5.5+1.6*sin(j*27+row*131)
+            radius = pchip([[347,51],[360,63],[374,66],[406,71]],height)
+            grain = parametric(bean,10,5).offset(radius*sin(angle)*1mm,height*1mm,radius*cos(angle)*1mm)
+                .rotate(x=8*sin(angle),y=angle,z=70+42*sin(136*j+45*row)).material(roast)
+    chute = box(55mm,54mm,39mm,3mm).offset(0,193mm,91mm).material(phenol)
+    cone = revolve([[15mm,124mm],[20mm,126mm],[56mm,186mm],[58mm,191mm]]).offset(z=153mm).material(bright)
+    drum = cylinder(59mm,64mm,2mm).offset(0,189mm,153mm).material(satin)
+    seal = ring(55mm,60mm,3mm,1mm).offset(0,250mm,153mm).material(phenol)
+    top = cylinder(57mm,5mm,2mm).offset(0,253mm,153mm).material(powder)
+    screen = box(43mm,1mm,15mm,0.45mm).offset(0,258mm,138mm).material(ink)
+        .label("08.4",size=11mm,emissive="#FF230A",color="#FF230A",density=7800)
+    label = box(68mm,3mm,16mm,1mm).offset(0,226mm,211mm).rotate(x=90).material(phenol)
+        .label("MAZZER",size=10mm,tracking=1mm,ink=0.2mm,density=7200)
+    for i in [-1,0,1]:
+        key = cylinder(7mm,2mm,0.9mm).offset(i*26mm,258mm,176mm).material(steel)
+    bracket = box(64mm,23mm,15mm,2mm).offset(0,51mm,98mm).material(phenol)
+    bolt = hex_head(5mm,4mm).offset(0,63mm,105mm).rotate(x=90)
+    for t in [-1,1]:
+        prong = sweep([[t*22mm,61mm,101mm],[t*22mm,61mm,176mm],[t*33mm,61mm,199mm],[t*33mm,70mm,210mm]],3.5mm,7mm).material(chrome)
+    tray = box(149mm,9mm,146mm).fillet(plan=53mm,top=3mm,bottom=2mm).offset(0,0,164mm).material(satin)
+    pad = box(137mm,3mm,133mm).fillet(plan=48mm,top=1mm,bottom=1mm).offset(0,8mm,164mm).material(rubber)
+grinder = mill().offset(-552mm,0,31mm).rotate(y=8)
+# Beans left by the dosing cup.
+for spot in [[-308,309,41],[-317,316,-16],[-325,308,90],[-345,384,-27],[-354,392,115],[-414,325,10],[-388,373,63]]:
+    stray = parametric(bean,24,10).offset(spot[0]*1mm,8.78mm,spot[1]*1mm).rotate(x=90,y=spot[2]).material(roast)

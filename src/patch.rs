@@ -13,6 +13,7 @@ use serde::Deserialize;
 pub(crate) mod fair;
 mod junction;
 mod network;
+mod polish;
 mod roll;
 mod shoulder;
 mod turn;
@@ -135,6 +136,7 @@ struct Lock {
 #[derive(Deserialize, Clone, PartialEq)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum Feature {
+    Polish(polish::Polish),
     Crown { height: f32 },
     Inflate(Region),
     Bulge(Region),
@@ -659,6 +661,7 @@ fn lookup(grid: &Grid, uv: Vec2) -> Vec3 {
 impl Feature {
     fn sculpt(&self, grid: &mut Grid, out: Vec3) -> Result<()> {
         match self {
+            Self::Polish(s) => s.sculpt(grid, out)?,
             Self::TurnEdge(s) => s.sculpt(grid, out)?,
             Self::RollEdge(s) => s.sculpt(grid, out)?,
             Self::Shoulder(s) => s.sculpt(grid, out)?,
@@ -1035,6 +1038,36 @@ fn offset_inner(mesh: &mut Mesh, depth: f32, dims: [usize; 2]) -> Result<()> {
             ));
         }
     }
+    // Individual cells can stay upright while distant walls cross. Include
+    // the whole closed shell, including the returns around trimmed openings.
+    if let Some([i, j]) = crate::diagnostics::first_self_contact(mesh) {
+        // Wall UVs describe their perimeter and depth. Map each witness
+        // through its front vertices to recover the original patch UV.
+        let mut uv = vec![Vec2::ZERO; n];
+        for (k, &t) in mesh.triangles.iter().enumerate() {
+            if mesh.charts[k] == 0 {
+                for (vertex, coord) in t.into_iter().zip(mesh.wrapped[k]) {
+                    uv[vertex] = coord;
+                }
+            }
+        }
+        let center = |k: usize| mesh.triangles[k].iter().map(|v| uv[v % n]).sum::<Vec2>() / 3.;
+        let other = center(j);
+        return Err(crate::diagnostics::grid_error(
+            "patch normal offset self-intersects",
+            center(i),
+            dims,
+            mesh.triangles[i]
+                .iter()
+                .map(|&v| mesh.points[v])
+                .sum::<Vec3>()
+                / 3.,
+            &format!(
+                "Triangles {i} and {j} touch. Inspect the other region near UV ({:.5}, {:.5}) and reduce thickness or increase clearance",
+                other.x, other.y
+            ),
+        ));
+    }
     Ok(())
 }
 
@@ -1093,6 +1126,11 @@ pub(crate) fn provenance(p: &Patch, uv: Vec2) -> serde_json::Value {
             Feature::TurnEdge(s) => features.push(json!({"index":i,"turn":s.info(q)})),
             Feature::RollEdge(s) => features.push(json!({"index":i,"turn":s.info(q)})),
             Feature::SectionProfile(s) => features.push(json!({"index":i,"section":s.info(q)})),
+            Feature::Polish(s) => {
+                if s.affects(q) {
+                    features.push(json!({"index":i}));
+                }
+            }
             Feature::Crown { .. } => features.push(json!({"index":i})),
         }
     }
@@ -1117,4 +1155,30 @@ fn reflect(q: Vec2, mirrored: bool) -> Vec2 {
     } else {
         q
     }
+}
+
+#[test]
+fn normal_offset_detects_distant_crossings_with_upright_faces() {
+    // Two sloping patches flanking a slot. The trims approach each other
+    // under offset while every local triangle stays congruent to its front.
+    let mut points = vec![
+        Vec3::new(-0.05, 0., 1.),
+        Vec3::new(-0.05, 0., 0.),
+        Vec3::new(-1.05, -1., 1.),
+        Vec3::new(0.05, 0., 1.),
+        Vec3::new(1.05, -1., 1.),
+        Vec3::new(0.05, 0., 0.),
+    ];
+    points.extend_from_within(..);
+    let mut mesh = Mesh {
+        points,
+        triangles: vec![[0, 1, 2], [3, 4, 5], [6, 8, 7], [9, 11, 10]],
+        charts: vec![0, 0, 1, 1],
+        wrapped: vec![[Vec2::ZERO, Vec2::X, Vec2::Y]; 4],
+        ..Mesh::default()
+    };
+    offset_inner(&mut mesh, 0.02, [4, 2]).unwrap();
+    let error = offset_inner(&mut mesh, 0.2, [4, 2]).unwrap_err();
+    assert!(error.contains("normal offset self-intersects"), "{error}");
+    assert!(error.contains("Triangles 2 and 3") && error.contains("other region near UV"));
 }

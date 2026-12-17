@@ -69,7 +69,12 @@ fn key(i: usize, j: usize) -> (usize, usize) {
 
 // Loop's even and odd stencils. A crease chain uses the cubic B-spline
 // boundary stencil. Three or more incident sharp edges pin a corner.
-fn subdivide(m: &Mesh, smooth: bool, crease: f32) -> Result<Mesh> {
+fn subdivide(
+    m: &Mesh,
+    smooth: bool,
+    crease: f32,
+    mut rest: Option<&mut Vec<Vec3>>,
+) -> Result<Mesh> {
     require(
         m.triangles.len() <= 150_000,
         "subdivision exceeds 600000 triangles. Lower levels or segments",
@@ -111,6 +116,11 @@ fn subdivide(m: &Mesh, smooth: bool, crease: f32) -> Result<Mesh> {
         } else {
             sum * 0.375 + (m.points[e.opposite[0]] + m.points[e.opposite[1]]) * 0.125
         };
+        // The undeformed reference is refined linearly even when the real
+        // stencil smooths. Both buffers retain exactly the same indexing.
+        if let Some(points) = rest.as_deref_mut() {
+            points.push((points[a] + points[b]) * 0.5);
+        }
         e.index = out.points.len();
         out.points.push(q);
     }
@@ -255,6 +265,20 @@ pub(crate) fn apply(
     lod: usize,
     crease: &mut f32,
 ) -> Result<()> {
+    apply_tracked(ops, m, path, frame, scene, lod, crease, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_tracked(
+    ops: &[Modifier],
+    m: &mut Mesh,
+    path: &mut [Vec3],
+    frame: Frame,
+    scene: &Scene,
+    lod: usize,
+    crease: &mut f32,
+    mut rest: Option<&mut Vec<Vec3>>,
+) -> Result<()> {
     require(ops.len() <= 32, "at most 32 mesh modifiers per part")?;
     // The implicit gradient belongs to the original, undeformed surface.
     if !ops.is_empty() {
@@ -279,7 +303,7 @@ pub(crate) fn apply(
                 )?;
                 let steps = levels.saturating_sub(lod).max(1);
                 for _ in 0..steps {
-                    *m = subdivide(m, smooth, threshold)?;
+                    *m = subdivide(m, smooth, threshold, rest.as_deref_mut())?;
                 }
                 if smooth {
                     *crease = threshold.clamp(0.5, 120.);

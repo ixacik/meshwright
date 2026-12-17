@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 mod audit;
+pub(crate) use audit::hull;
 pub use audit::{Fit, audit};
 
 const ADVICE: &str = "Check the longest edge against the altitude. Split very long spans or remove redundant closely spaced stations. A deliberate thin bevel can be kept if the highlight is clean.";

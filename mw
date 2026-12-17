@@ -6,6 +6,28 @@ if [ -z "${MW_GLTFPACK:-}" ] && [ -x "$root/target/tools/gltfpack" ]; then
     export MW_GLTFPACK="$root/target/tools/gltfpack"
 fi
 case "${1:-}" in
+    blender)
+        shift
+        PYTHONPATH="$root/python${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m meshwright.blender "$@" ;;
+    render)
+        previous=""
+        for argument in "$@"; do
+            if [ "$previous" = --engine ] && [ "$argument" = cycles ]; then
+                shift
+                PYTHONPATH="$root/python${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m meshwright.blender "$@" --render
+            fi
+            previous=$argument
+        done ;;
+    layout|triangulate|visual-review|finish-review|fit-sections)
+        case "$1" in
+            fit-sections) module=fit_sections ;;
+            layout) module=constraints ;;
+            finish-review) module=finish_review ;;
+            triangulate) module=triangulate ;;
+            visual-review) module=visual_review ;;
+        esac
+        shift
+        PYTHONPATH="$root/python${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m "meshwright.$module" "$@" ;;
     materials) shift; exec python3 "$root/scripts/materials.py" "$@" ;;
     view|open) shift; set -- preview "$@" ;;
 esac
@@ -32,6 +54,11 @@ current_release() {
     done
 }
 case "${1:-}" in
+    cost|bundle)
+        if ! current_release; then
+            cargo build --quiet --locked --release --manifest-path "$root/Cargo.toml"
+        fi
+        exec node "$root/scripts/source.mjs" "$@" ;;
     walk)
         shift
         if ! current_release; then

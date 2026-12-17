@@ -1,0 +1,77 @@
+lcd = material("#06070A",.165,.24,emissive_map="standby.png",clearcoat=.23,clearcoat_roughness=.12)
+armour = material("#3B3B4D",.34,.64,finish="paint",grain=.12,normal_scale=.18,resolution=1024)
+    .edge_wear(amount=.52,width=.96mm,exposed="#B0AFBE",metallic=.91,roughness=.33)
+    .cavity_dirt(amount=.22)
+ceramic = material("#242532",.36,.2,finish="molded",grain=.14,normal_scale=.17,resolution=256)
+hazard = material("#1C1C29",.44,.23,size=[19mm,3mm],density=21000)
+    .mask("chevrons",polygon=[[.08,.04],[.58,.04],[.96,.96],[.46,.96]],repeat=[6,1],color="#FF803C")
+component corner_cap():
+    profile = [[55mm,43.2mm],[59mm,39.4mm],[70mm,39.4mm],[74mm,35.4mm],[74mm,29mm],[79mm,24mm],
+        [83.3mm,24mm],[83.3mm,42.6mm],[77.6mm,48.3mm],[55mm,48.3mm]]
+    bumper = plate(profile,3mm,[[[76mm,41mm],[4.3mm,4.3mm],1.21mm,.41mm]],bevel=.68mm)
+        .offset(y=6.14mm).material(armour).shading("machined")
+    bolt = fastener(11deg).offset(76mm,7.93mm,41mm)
+    toe = plate([[55mm,44mm],[76mm,44mm],[79mm,41mm],[79mm,24mm],[83.3mm,24mm],
+        [83.3mm,42.6mm],[77.6mm,48.3mm],[55mm,48.3mm]],6.14mm,bevel=.56mm)
+        .material(seal_rubber).shading("machined")
+    tab = plate([[56.5mm,44mm],[59.55mm,41mm],[68.5mm,41mm],[65.5mm,44mm]],.16mm,
+        bevel=.06mm).offset(y=9.14mm).material(blued)
+
+outline = [[-82mm,-42mm],[-77mm,-47mm],[-52mm,-47mm],[-48mm,-44.5mm],[-16mm,-44.5mm],[16mm,-44.5mm],[48mm,-44.5mm],
+        [52mm,-47mm],[77mm,-47mm],[82mm,-42mm],[82mm,-26mm],[80.5mm,-23mm],[80.5mm,0],[80.5mm,23mm],
+        [82mm,26mm],[82mm,42mm],[77mm,47mm],[52mm,47mm],[48mm,44.5mm],[16mm,44.5mm],[-16mm,44.5mm],[-48mm,44.5mm],
+        [-52mm,47mm],[-77mm,47mm],[-82mm,42mm],[-82mm,14mm],[-82mm,-14mm]]
+
+slide = plate(outline,2.7mm,bevel=.72mm).material(oxide).shading("machined")
+    .offset(15mm,23.38mm,-travel)
+    .slide("z",travel,duration=1.15,clip="retract",clearance=.1mm,
+        against=["letter_*","modifier*","esc","accent*","space","finder*","rx_*","battery_*","antenna_*","led_*"])
+component display():
+    for x in [-78.6mm,78.6mm]:
+        shoe = box(4.4mm,1.46mm,7mm,.32mm).offset(x,-1.46mm,40.5mm).material(blued)
+    # Back of the LCD cassette
+    cover = plate([138mm,64mm,3mm],.54mm,bevel=.2mm).rotate(x=180deg).material(blued).shading("machined")
+        .label("K I T E   /   0 4",size=8mm,color="#898995",density=12000)
+        .label("SERVICE   /   18 V DC",size=2.8mm,at=[.5,.67],color="#AEB0BD")
+    for x in [-63mm,63mm]:
+        for z in [-26mm,26mm]:
+            stud_back = fastener(11deg).rotate(x=180deg).offset(x,-.54mm,z)
+    for x in [-47mm,47mm]:
+        for i in range(8):
+            relief = box(1.43mm,.31mm,25mm,.15mm).offset(x-11.2mm+i*3.2mm,-.85mm,0)
+                .rotate(y=-18deg).material(oxide)
+    joint = plate(outline,.5mm,bevel=.17mm).material(gap).offset(y=2.7mm).shading("machined")
+    aperture = [[-6mm,0],[134mm,74mm,3mm],0,.73mm]
+    nav = [[70.6mm,0],[13mm,54mm,2mm],0,.56mm]
+    frame = plate(outline,4.6mm,[aperture,nav],bevel=1.05mm)
+        .offset(y=3.2mm).material(violet).shading("machined")
+    surround = plate([133.84mm,73.84mm,2.92mm],4.08mm,[[[0,0],[129mm,69mm,1.9mm],0,.52mm]],bevel=.42mm)
+        .offset(-6mm,3.2mm,0).material(bezel).shading("machined")
+    glass = plate([128.86mm,68.86mm,1.88mm],3.89mm,bevel=.28mm)
+        .offset(-6mm,3.2mm,0).material(lcd).uv("top").shading("machined")
+    keywell = plate([12.8mm,53.8mm,2mm],2.96mm,bevel=.26mm).offset(70.6mm,3.2mm,0).material(gap)
+    for i,icon in enumerate(["≡","○","←"]):
+        navkey = box(10.96mm,3.29mm,16.75mm,1.18mm).offset(70.6mm,6.16mm,(i-1)*17.36mm).material(ceramic)
+            .label(icon,size=5.8mm,ink=.058mm,color="#A9E9EA",emissive="#6DCCCC",density=18000)
+        border = box(.57mm,.38mm,8.35mm,.15mm).offset(74.53mm,9.21mm,(i-1)*17.36mm).material(blued)
+    mirror(x):
+        mirror(z):
+            shield = corner_cap()
+    badge = plate([42mm,5.2mm,.7mm],.45mm,bevel=.15mm).offset(-21mm,7.8mm,-40.95mm).material(oxide).shading("machined")
+        .label("K I T E    /    VX–04",size=3.37mm,color="#ECEAE7",ink=.06mm,density=21000)
+    for i in range(3):
+        slash = plate([[-2mm,2.3mm],[.44mm,-2.3mm],[2.5mm,-2.3mm],[0,2.3mm]],.31mm,bevel=.09mm)
+            .offset(-52mm+i*3.1mm,7.8mm,-41.1mm).material(safety)
+    speaker = plate([37mm,4.56mm,1.74mm],.52mm,bevel=.15mm).offset(26mm,7.8mm,-40.8mm).shading("machined")
+        .material(ink).perforate(.66mm,pitch=1.17mm,inset=.68mm,density=22000,representation="baked")
+    serial = box(36mm,.27mm,4.62mm,.12mm).offset(-31mm,7.8mm,40.86mm).material(blued)
+        .label("FIELD TERMINAL   //   09-771",size=2mm,color="#E0E2DD",density=22000)
+    caution = box(19mm,.19mm,3mm,.08mm).offset(37mm,7.8mm,40.92mm).material(hazard).uv("top")
+    lens_seat = cylinder(2.62mm,.56mm,.15mm).offset(-77mm,7.8mm,-9mm).material(ink)
+    lens_ring = ring(1.7mm,2.21mm,.37mm,.09mm).offset(-77mm,8.36mm,-9mm).material(blued)
+    lens = cylinder(1.67mm,.31mm,.14mm).offset(-77mm,8.36mm,-9mm).material(optic)
+    for i in range(4):
+        mic = cylinder(.72mm,.12mm,.045mm).material(shadow).offset(-77mm,7.8mm,i*2.7mm)
+    status = box(12mm,.62mm,1.5mm,.3mm).offset(5mm,7.8mm,40.84mm).material(pilot)
+    for x in [-52mm,50mm]:
+        stud = fastener(41deg).offset(x,7.8mm,41mm)

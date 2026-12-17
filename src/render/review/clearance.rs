@@ -58,13 +58,16 @@ pub(super) fn select<'a>(scene: &'a Scene, patterns: &[String]) -> Result<BTreeS
     Ok(ids)
 }
 
-struct Tree {
+pub(super) struct Tree {
     node: Node,
     tris: Vec<(usize, [Vec3; 3])>,
 }
 
 impl Tree {
-    fn new(part: &Instance) -> Self {
+    pub(super) fn hit(&self, b: &Self) -> Option<DVec3> {
+        self.cross(&self.node, b, &b.node, epsilon()).map(|x| x.2)
+    }
+    pub(super) fn new(part: &Instance) -> Self {
         let mut tris: Vec<_> = part
             .mesh
             .triangles

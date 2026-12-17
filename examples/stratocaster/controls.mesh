@@ -1,0 +1,56 @@
+# The screw axes are local Y. The drives are recessed into the crown.
+fn crosshole(r) = transform2(svg_path("M-.15 -.7 H.15 L.19 -.19 L.7 -.15 V.15 L.19 .19 L.15 .7 H-.15 L-.19 .19 L-.7 .15 V-.15 L-.19 -.19 Z"),scale=r)
+component screw(r):
+    seat = cylinder(r*1.065,.36mm,sides=24).offset(y=-.16mm).material(nickel)
+    crown = plate(arc([0,0],r,0,360,24),r*.45,[[[0,0],crosshole(r),0,.085mm]],bevel=r*.184).offset(y=.13mm).material(chrome)
+    socket = cylinder(.72*r,.22mm,sides=16).offset(y=.08mm).material(gap)
+component pickup(h,pitch):
+    well = plate([72.4mm,18.95mm,9.45mm],.31mm).offset(y=-.157mm).material(gap)
+    cover = loft([[0,71.5mm,18.3mm,9.1mm],[h-.86mm,71.5mm,18.3mm,9.1mm],
+        [h-.32mm,71.14mm,17.94mm,8.93mm],[h-.08mm,70.54mm,17.34mm,8.63mm],
+        [h,69.9mm,16.7mm,8.31mm]]).material(ivory)
+    for i,stagger in enumerate([.33,.68,1.34,1.19,.13,.43]):
+        xp = (i-2.5)*pitch
+        rim = cylinder(2.98mm,.26mm,sides=32).offset(xp,h-.2mm,0).material(nickel)
+        magnet = cylinder(2.73mm,(stagger+.2)*1mm,.158mm,sides=32).offset(xp,h-.16mm,0).material(alnico)
+    for signum in [-1,1]:
+        adjust = screw(2.65mm).offset(x=signum*39.12mm).rotate(y=22*signum)
+brass_print = "#946135"
+fn markpos(i) = [.5+.416*sin(32*i),.5+.416*cos(32*i)]
+dial = material("#fff4dd",.275,size=[25.9mm,25.9mm],resolution=1024)
+    .mask("n1",text="1",at=markpos(1),rotate=148,font_size=2.93mm,color=brass_print,ink=.042mm)
+    .mask("n2",text="2",at=markpos(2),rotate=116,font_size=2.93mm,color=brass_print,ink=.042mm)
+    .mask("n3",text="3",at=markpos(3),rotate=84,font_size=2.93mm,color=brass_print,ink=.042mm)
+    .mask("n4",text="4",at=markpos(4),rotate=52,font_size=2.93mm,color=brass_print,ink=.042mm)
+    .mask("n5",text="5",at=markpos(5),rotate=20,font_size=2.93mm,color=brass_print,ink=.042mm)
+    .mask("n6",text="6",at=markpos(6),rotate=-12,font_size=2.93mm,color=brass_print,ink=.042mm)
+    .mask("n7",text="7",at=markpos(7),rotate=-44,font_size=2.93mm,color=brass_print,ink=.042mm)
+    .mask("n8",text="8",at=markpos(8),rotate=-76,font_size=2.93mm,color=brass_print,ink=.042mm)
+    .mask("n9",text="9",at=markpos(9),rotate=-108,font_size=2.93mm,color=brass_print,ink=.042mm)
+    .mask("n10",text="10",at=markpos(10),rotate=-140,font_size=2.93mm,color=brass_print,ink=.042mm)
+fn knurl(a,r) = [(r+.124mm*cos(a*44))*cos(a),(r+.124mm*cos(a*44))*sin(a)]
+fn ridge(y,r) = [y*1mm,path_sample(knurl,0,360,176,r*1mm)]
+component knob(word):
+    bushing = cylinder(6mm,.97mm).material(nickel)
+    skirt = cylinder(12.95mm,2.25mm,.56mm,sides=80).offset(y=.84mm).material(dial).uv("top")
+    barrel = profile_loft([ridge(2.98,9.37),ridge(3.55,9.08),ridge(11.88,8.05),ridge(12.2,7.93)]).material(ivory)
+    lid = cylinder(7.98mm,.89mm,.42mm,sides=64).offset(y=12.1mm).material(ivory)
+        .label(word,size=3.15mm,ink=.049mm,tracking=.15mm,color=brass_print,density=27000)
+component selector():
+    slot = plate([1.98mm,28mm,.96mm],.24mm,bevel=.085mm).offset(y=-.17mm).material(shadow)
+    for s in [-1,1]:
+        screwhead = screw(2.68mm).offset(z=s*21.85mm).rotate(y=24*s)
+    lever = box(1.38mm,12mm,4.2mm,.27mm).rotate(x=14).offset(y=-.16mm).material(chrome)
+    tip = revolve([[3.47mm,0],[3.77mm,.3mm],[3.75mm,1.4mm],[3.28mm,2.18mm],[2.98mm,8mm],
+        [3.75mm,12.85mm],[3.75mm,13.55mm],[3.35mm,14.1mm],[2.16mm,14.43mm]],smooth=true)
+        .offset(0,10.6mm,2.63mm).rotate(x=14).material(ivory)
+component electrics():
+    for u,v in [[249.5,179],[332,151.6],[414.5,178],[577,184.8],[527.4,314.7],[606,446.4],[510,436],[358,425],[277,461.6],[187.5,478.8]]:
+        fastener = screw(2.72mm).offset(xat(v),0,-p*u).rotate(y=u*6)
+    neck = pickup(5.14mm,10.53mm).offset(z=-494.6*p)
+    middle = pickup(5.67mm,10.53mm).offset(z=-397*p)
+    bridge = pickup(6.34mm,10.64mm).rotate(y=-10.3).offset(z=-305*p)
+    volume = knob("VOLUME").offset(xat(347.5),0,-290*p)
+    rhythm = knob("TONE").offset(xat(410.6),0,-257*p).rotate(y=-5)
+    lead = knob("TONE").offset(xat(463.6),0,-212*p).rotate(y=7)
+    blade = selector().offset(xat(415.4),0,-329*p).rotate(y=48)

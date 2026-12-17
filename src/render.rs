@@ -14,6 +14,7 @@ pub mod feedback;
 pub mod review;
 pub mod risks;
 pub mod studio;
+pub mod survey;
 pub mod visual;
 
 #[derive(Default, Clone, Copy)]
@@ -215,13 +216,14 @@ impl Camera {
             }
             let field = matches!(mode, Mode::Weather | Mode::Repeat)
                 .then(|| crate::texture::spatial::Surface::new(mat, name, part, rain.as_ref()));
-            projected.push((id, part, mat, maps, points, curvatures, field));
+            let brush = crate::texture::brush_frequency(mat);
+            projected.push((id, part, mat, maps, points, curvatures, field, brush));
         }
         let draw = |band: usize, depth: &mut [f32], mut surfaces: Option<&mut [Surface]>| {
             let first = band * height;
             let last = first + depth.len() / self.size;
             for &(index, tri) in &bins[band] {
-                let (id, part, mat, maps, ref points, ref curvatures, ref field) =
+                let (id, part, mat, maps, ref points, ref curvatures, ref field, brush) =
                     projected[index as usize];
                 let i = tri as usize;
                 let mesh = &part.mesh;
@@ -233,6 +235,17 @@ impl Camera {
                 if det.abs() < 1e-7 || (det > 0. && !mat.double_sided && !geometry_only) {
                     continue;
                 }
+                // Filter the cross-grain frequency in screen space. A micron-scale
+                // groove should converge to the mean finish below pixel resolution.
+                let visible = if let Some(cycles) = brush.filter(|_| !geometry_only) {
+                    let [p, q, r] = mesh.uv[i];
+                    let dy = ((q.y - p.y) * v.truncate() - (r.y - p.y) * u.truncate()).length()
+                        / det.abs();
+                    let t = ((0.5 - cycles * dy) / 0.3).clamp(0., 1.);
+                    t * t * (3. - 2. * t)
+                } else {
+                    1.
+                };
                 let lo = a.min(b).min(c).max(Vec3::ZERO);
                 let hi = a.max(b).max(c).ceil().min(Vec3::splat(self.size as f32));
                 for y in (lo.y as usize).max(first)..(hi.y as usize).min(last) {
@@ -319,7 +332,7 @@ impl Camera {
                             }
                             let [a, b, c] = mesh.tangents[i];
                             let tangent = a * h + b * j + c * k;
-                            let normal = maps.perturb(uv, n, tangent, mat.normal_scale);
+                            let normal = maps.perturb(uv, n, tangent, mat.normal_scale * visible);
                             let coat = crate::texture::Textures::perturb_map(
                                 &maps.coat_normal,
                                 uv,
@@ -336,6 +349,12 @@ impl Camera {
                                 Vec3::ZERO
                             };
                             let data = maps.data(uv);
+                            let rough = mat.roughness + (data.y - mat.roughness) * visible;
+                            let field = mesh.finish_at(
+                                i,
+                                Vec3::new(h, j, k),
+                                if visible == 1. { data.y } else { rough },
+                            );
                             let q = part.frame.q;
                             let tint = dust(q * na, mat.dust) * h
                                 + dust(q * nb, mat.dust) * j
@@ -346,9 +365,10 @@ impl Camera {
                                 coat: maps.coat_at(uv, mat),
                                 coat_n: q * coat * if det > 0. { -1. } else { 1. },
                                 color: base.truncate()
+                                    * field.truncate()
                                     * tint
                                     * mesh.instance_tint.unwrap_or(Vec3::ONE),
-                                rough: data.y,
+                                rough: field.w,
                                 metal: data.z,
                                 ao: 1. + mat.ao_strength * (data.x - 1.),
                                 emission: if matches!(mode, Mode::PaintOff) {
@@ -1115,6 +1135,7 @@ fn pick_at(
         serde_json::json!({"ok":true,"hit":true,"id":name,"source":p.source,"triangle":s.triangle,
         "position":cam.world(0.5,0.5,depth),"normal":s.n,"material":p.material,"uv":s.uv,
         "design":crate::fitting::provenance(asset,name,p,s.triangle,cam.world(0.5,0.5,depth)),
+        "finish":crate::export::inspect_finish(asset,scene,&p.material)?,
         "layers":crate::masks::pick(&asset.materials[&p.material],s.uv)?}),
     )
 }

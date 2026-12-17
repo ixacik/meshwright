@@ -1,0 +1,34 @@
+# Pigment and vascular detail in millimetres. Offset the bands for each joint.
+fn flush(x,y,a,l):
+    u = x*cos(a)+y*sin(a)
+    v = (y*cos(a)-x*sin(a))/l
+    return g(u,10.7)*(.96*g(v+10,13)+.6*g(v+25,6.1)+.72*g(v+49,8)+.39*g(v+77,7))
+fn blood(x,y,z):
+    digits = flush(x+43.5,y-184,8,1.055)+flush(x+11.5,y-196,1,1.14)
+    digits += flush(x-20.2,y-187,-5,1.085)+flush(x-47.6,y-160,-spread,.903)
+    digits += flush(x+78,y-111,34,1.14)*smoothstep(-34,-65,x)
+    joints = pad(x+31,y-86,10,9,.55)+pad(x+10,y-89,9,10,.64)+pad(x-11,y-82,9,9,.56)+pad(x-31,y-72,9,8,.5)
+    return digits+joints+.47*pad(x+31,y-28,19,26,1)+.41*pad(x-27,y-30,15,32,1)
+fn veins(x,y,z):
+    a = .89*sin(y*13)+.53*cos(y*26)+.45*noise(x/4,y/5,z/6)
+    network = pad(x+16+.08*y+a+3.6*sin(y*4),y-42,2.25,39,1)
+    network += pad(x-21-.04*y-a+5*sin(y*3.2),y-27,2.4,40,.75)
+    network += pad(x+1.5-.3*y+a+4*sin(5*y),y-39,2.05,27,.72)
+    network += pad(y-57+.41*x+.016*x*x+a,x+3,1.55,20,.7)
+    return network*smoothstep(3,14,z)
+fn skin_tone(x,y,z,cool,capillary,vascular):
+    cloud = .086*noise(x/10,y/12,z/9)+.056*noise(x/4,y/5,z/3)+.043*noise(x/1.53,y/1.6,z/1.2)
+    grain = noise(2*x,2*y,2*z)
+    back = smoothstep(-9,6,z)
+    inside = (1-back)*smoothstep(-23,12,y)*smoothstep(122,83,y)
+    tint = blood(x,y,z)+.29*noise(x/6,y/7,z/5)+.2*grain
+    lines = folds(x,y)*smoothstep(-2,-10,z)
+    return .725+inside*cool+cloud+.047*grain+capillary*tint-vascular*veins(x,y,z)-.23*lines
+fn red(x,y,z) = skin_tone(x*1000-96,y*1000,z*1000,.185,.088,.202)
+fn green(x,y,z) = skin_tone(x*1000-96,y*1000,z*1000,.21,-.254,.064)
+fn blue(x,y,z) = skin_tone(x*1000-96,y*1000,z*1000,.235,-.19,-.015)
+fn gloss(x,y,z) = .459+.048*noise(x*132,y*114,z*84)+.057*noise(x*780,y*773,z*842)
+fn wisps(x,y,z) = smoothstep(.001,.012,z)*smoothstep(.102,.068,y)*smoothstep(-.054,-.048,y)*(.15+.73*smoothstep(.04,-.032,y))
+fn fine(x,y,z) = .0018+.0023*smoothstep(.05,-.03,y)+.00067*noise(830*x,820*y,930*z)
+tissue = material("#e8a88c",.52,height_map="relief.png",normal_scale=1.86,albedo_map="epidermis.png").paint(red,green,blue,rough=gloss)
+    .strands(density=240000,length=fine,radius=.016mm,mask=wisps,flow=[-.28,-1,.3],lift=.28,curl=.36,jitter=.6,seed=921)

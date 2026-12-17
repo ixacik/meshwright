@@ -1,5 +1,7 @@
 # Repeated parts, assemblies and hinges
 
+Use [trailing defaults and collection operators](construction.md#reusable-recipes) to specialize a component or derive its list of stations. For scattered populations, [sample a surface or box](construction.md#stable-populations) first.
+
 One pitch controls all contacts below. Move the socket, and every contact follows it. The compiler expands these declarations to the same part and check records used by JSON. Picking a member returns its generated ID and the original declaration's source line.
 
 ```python

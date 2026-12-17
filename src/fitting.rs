@@ -192,6 +192,8 @@ pub(crate) fn insert(
             return Err("E420 region or split needs a patch or panel without legacy openings or whole-row panel tolerance. Keep independent joins off split hosts".into());
         }
     };
+    let fitted = regions::fit_panes(&p.regions, rows, back)?;
+    let rows = fitted.as_ref().map_or(rows, |f| &f.rows);
     // At the two unrolled shoulders, separately closed meshes have
     // one-sided face averages. Use the same design derivative on both
     // sides of each coincident rail so highlights cross it smoothly.
@@ -381,6 +383,9 @@ pub(crate) fn insert(
     let mut metric = None;
     for r in &p.regions {
         let mut check = json!({"region":r.name,"host":p.id,"method":"sampled on the untrimmed host and generated shells","depth_mm":1000.*r.depth});
+        if let Some(report) = fitted.as_ref().and_then(|f| f.reports.get(&r.name)) {
+            check["pane"] = report.clone();
+        }
         if let Some(cover) = result.parts.get(&format!("{}_cover", r.name)) {
             measure(
                 r,
@@ -480,6 +485,7 @@ fn measure(
     let mut min_thickness = lo;
     let count = cover.points.len() / 2;
     let [lo_uv, hi_uv] = r.domain();
+    let mut reflection = (0f32, Vec2::ZERO);
     let mut worst = 0f32;
     let mut at = Vec2::ZERO;
     for (i, t) in cover
@@ -506,6 +512,23 @@ fn measure(
                 + (hi_uv - lo_uv) * (uv[0] * weights.x + uv[1] * weights.y + uv[2] * weights.z);
             let (base, normal) = regions::sample(rows, back, q);
             let p = points[0] * weights.x + points[1] * weights.y + points[2] * weights.z;
+            if r.pane.is_some() && weights == Vec3::splat(1. / 3.) {
+                // Directional error of the actual faceted cover relative to
+                // the continuous design normal at this triangle's centroid.
+                let incident = back.normalize();
+                let ray = |n: Vec3| incident - 2. * n.dot(incident) * n;
+                let [a, b, c] = points;
+                let actual = ray((b - a).cross(c - a).normalize_or_zero());
+                let design = ray(normal);
+                let angle = actual
+                    .cross(design)
+                    .length()
+                    .atan2(actual.dot(design))
+                    .to_degrees();
+                if angle > reflection.0 {
+                    reflection = (angle, q);
+                }
+            }
             let flush = (p - base).dot(normal);
             lo = lo.min(flush);
             hi = hi.max(flush);
@@ -519,6 +542,10 @@ fn measure(
         min_thickness.is_finite() && min_thickness > 0.,
         "missing cover thickness",
     )?;
+    if r.pane.is_some() {
+        record["pane"]["max_facet_reflection_error_deg"] = json!(reflection.0);
+        record["pane"]["worst_reflection_host_uv"] = json!(reflection.1);
+    }
     record["signed_flush_mm"] = json!([1000. * lo, 1000. * hi]);
     record["max_deviation_mm"] = json!(1000. * worst);
     record["worst_host_uv"] = json!(at);
@@ -874,6 +901,13 @@ pub(crate) fn provenance(
         }
         info["host"] = json!(host.id);
         info["host_uv"] = json!(q);
+        if let Form::Implicit(field) = &host.form {
+            info["field"] = if host.modifiers.is_empty() && host.follow.is_none() {
+                field.program.trace(local)
+            } else {
+                json!({"unavailable":"post-extraction deformation changes field coordinates"})
+            };
+        }
         if let (Form::Patch(patch), Some(uv)) = (&host.form, q) {
             info["patch"] = crate::patch::provenance(patch, uv);
         }

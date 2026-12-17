@@ -57,6 +57,36 @@ fn unequal_vertex_counts_keep_original_corners() {
 }
 
 #[test]
+fn sampled_sweep_keeps_waypoints_section_keys_and_twist() {
+    let src = r#"
+asset Trim:
+    m = material()
+    path = [[0,0,0],[0,1,0],[0,2,0]]
+    rings = [[0,[1,1]],[0.25,[1,1]],[1,[1,1]]]
+    seal = profile_sweep(path,rings,steps=1).material(m)
+"#;
+    let scene = compile(&parse(src).unwrap(), 0).unwrap();
+    let mut sweep = json!({"profile_sweep":{
+        "path":[[0,0,0],[0,1,0],[0,2,0]],
+        "sections":[[0,[1,1]],[0.25,[1,1]],[1,[1,1]]],
+        "steps":1
+    }});
+    let points = &scene.parts["seal"].mesh.points;
+    assert_eq!(points.len(), 4 * 48);
+    assert_eq!(
+        points,
+        &solid(sweep.clone()).unwrap().parts["test"].mesh.points
+    );
+    sweep["profile_sweep"]["twist"] = json!(120);
+    let twisted = solid(sweep.clone()).unwrap();
+    assert_eq!(twisted.parts["test"].mesh.points.len(), 9 * 48);
+    for bad in [0, 17] {
+        sweep["profile_sweep"]["steps"] = json!(bad);
+        assert!(solid(sweep.clone()).err().unwrap().contains("steps"));
+    }
+}
+
+#[test]
 fn transported_profiles_export_at_all_lods() {
     let src = r##"
 asset Spoke:
@@ -127,18 +157,18 @@ fn invalid_sections_paths_and_frames_are_rejected() {
         ),
         (
             json!({"profile_loft":{"sections":[[0,[[0,0],[2,2],[0,2],[2,0]]],[1,[1,1]]]}}),
-            "simple loop",
+            "edges 0 and 2 intersect or overlap",
         ),
         (
             json!({"profile_loft":{"sections":[[0,[2,1,1]],[1,[1,1]]]}}),
-            "corner radius",
+            "corner radius must be positive and below both half-spans (section 0, station 0)",
         ),
         (
             json!({"profile_loft":{"sections":[
                 [0,[[1,1],[1,-1],[-1,-1],[-1,1]]],
                 [1,[[-1,-1],[-1,1],[1,1],[1,-1]]]
             ]}}),
-            "reverses",
+            "edge 0 reverses between samples 0 and 1 (stations 0 to 1)",
         ),
         (
             json!({"profile_sweep":{"path":[[0,0,0],[1,0,0]],"sections":[[0,[1,1]],[2,[1,1]]]}}),

@@ -10,12 +10,17 @@ use std::{
     path::Path,
 };
 
+mod appearance;
 mod composition;
+mod construction;
 mod curves;
+mod dimensions;
 mod eval_cache;
+mod fields;
 mod finishes;
 mod graphics;
 mod legends;
+pub mod signatures;
 pub use eval_cache::EvaluationCache;
 mod functions;
 mod grids;
@@ -27,11 +32,13 @@ type Vars = BTreeMap<String, Value>;
 struct Template {
     value: bool,
     params: Vec<String>,
+    defaults: Args,
     body: Vec<String>,
     locals: Vec<functions::Local>,
 }
 #[derive(Default)]
 struct Module {
+    units: Option<dimensions::Checker>,
     partition: Option<crate::team::Partition>,
     trace: Option<provenance::Trace>,
     functions: curves::Budget,
@@ -42,13 +49,20 @@ struct Module {
     assemblies: BTreeMap<String, std::rc::Rc<composition::Assembly>>,
     expanded: usize,
     materials: BTreeMap<String, Material>,
+    shots: BTreeMap<String, crate::appearance::Shot>,
+    studios: BTreeMap<String, Args>,
     parts: Vec<Part>,
     checks: Vec<Check>,
+    topology: Vec<crate::spec::Topology>,
+    sectors: Vec<crate::world::Sector>,
+    review: Args,
     names: BTreeSet<String>,
     dependencies: Vec<std::path::PathBuf>,
     imports: BTreeSet<std::path::PathBuf>,
+    include_preview: Option<(std::path::PathBuf, String)>,
     segments: Option<usize>,
     budget: Option<usize>,
+    silhouette: Option<crate::assembly::Silhouette>,
     visibility_lod: Option<usize>,
     lightmap: Option<usize>,
 }
@@ -63,6 +77,10 @@ struct Line {
 }
 
 fn lex(text: &str) -> Result<Vec<Line>> {
+    lex_with_tokens(text, |_, _, _| {})
+}
+
+fn lex_with_tokens(text: &str, mut visit: impl FnMut(usize, usize, &str)) -> Result<Vec<Line>> {
     let mut lines: Vec<Line> = vec![];
     let mut stack = vec![];
     for (i, s) in text.lines().enumerate() {
@@ -136,6 +154,11 @@ fn lex(text: &str) -> Result<Vec<Line>> {
             if &rest[..end] == "louvers" && line.tokens.last().is_some_and(|s| s == ".") {
                 line.louver_lines.push(n);
             }
+            visit(
+                n,
+                rest.as_ptr() as usize - text.as_ptr() as usize,
+                &rest[..end],
+            );
             line.tokens.push(rest[..end].to_owned());
             rest = rest[end..].trim_start();
         }
@@ -210,10 +233,17 @@ impl<'a> Parser<'a> {
             t.value
         } else {
             grids::known(s)
+                || construction::known(s)
                 || curves::known(s)
                 || matches!(
                     s,
-                    "range" | "enumerate" | "len" | "fair_network" | "legend_grid" | "legend_uv"
+                    "range"
+                        | "enumerate"
+                        | "len"
+                        | "fair_network"
+                        | "legend_grid"
+                        | "legend_uv"
+                        | "record"
                 )
         }
     }
@@ -289,6 +319,8 @@ impl<'a> Parser<'a> {
             let net: crate::patch::fair::Fair =
                 decode(Value::Object(args)).map_err(|e| format!("fair_network: {e}"))?;
             serde_json::to_value(net.solve()?).map_err(|e| e.to_string())?
+        } else if construction::known(s) {
+            construction::parse(self, s, depth)?
         } else if grids::known(s) {
             grids::parse(self, s, depth)?
         } else if curves::known(s) {
@@ -303,6 +335,25 @@ impl<'a> Parser<'a> {
         }
         let t = self.next()?;
         let mut lhs = match t {
+            "record" if self.peek() == "(" && !self.components.contains_key("record") => {
+                self.expect("(")?;
+                let mut fields = Args::new();
+                while !self.eat(")") {
+                    let name = self.name()?;
+                    self.expect("=")?;
+                    if fields
+                        .insert(name.into(), self.expr(0, depth + 1)?)
+                        .is_some()
+                    {
+                        return Err(format!("duplicate record key '{name}'"));
+                    }
+                    if !self.eat(",") {
+                        self.expect(")")?;
+                        break;
+                    }
+                }
+                Value::Object(fields)
+            }
             "[" => {
                 let mut a = vec![];
                 while !self.eat("]") {
@@ -331,6 +382,9 @@ impl<'a> Parser<'a> {
                         || matches!(
                             s,
                             "grid_sample"
+                                | "settle"
+                                | "scatter"
+                                | "scatter_box"
                                 | "fair_knots"
                                 | "fair_grid_knots"
                                 | "fair_sample"
@@ -402,13 +456,18 @@ impl<'a> Parser<'a> {
                             };
                             self.expect(")")?;
                             r = format!("{r}({name}{arg})");
-                        } else if key == "ink" {
-                            let a = self.args(&["u0", "v0", "u1", "v1", "threshold"])?;
-                            let nums = ["u0", "v0", "u1", "v1", "threshold"]
-                                .map(|k| {
+                        } else if matches!(key, "ink" | "ray") {
+                            let keys: &[&str] = if key == "ink" {
+                                &["u0", "v0", "u1", "v1", "threshold"]
+                            } else {
+                                &["x", "y", "z", "dx", "dy", "dz"]
+                            };
+                            let a = self.args(keys)?;
+                            let nums = keys
+                                .iter()
+                                .map(|&k| {
                                     scalar(a.get(k).unwrap_or(&Value::Null)).map(|n| n.to_string())
                                 })
-                                .into_iter()
                                 .collect::<Result<Vec<_>>>()?;
                             r = format!("{r}({})", nums.join(","));
                         } else if key == "edge" {
@@ -433,6 +492,7 @@ impl<'a> Parser<'a> {
                 let scale = match &s[end..] {
                     "" | "m" | "deg" => 1.,
                     "mm" => 0.001,
+                    "um" => 0.000001,
                     "cm" => 0.01,
                     unit => return Err(format!("unknown unit '{unit}'")),
                 };
@@ -529,7 +589,8 @@ impl<'a> Parser<'a> {
                 .iter()
                 .map(String::as_str)
                 .collect::<Vec<_>>();
-            let args = self.args(&keys)?;
+            let mut args = self.args(&keys)?;
+            composition::fill_defaults(&mut args, &component.defaults);
             if args.len() != keys.len() {
                 return Err(format!("{kind} expects {}", keys.join(", ")));
             }
@@ -558,81 +619,8 @@ impl<'a> Parser<'a> {
             );
             obj
         } else {
-            let keys: &[&str] = match kind {
-                "surface" => &[
-                    "front",
-                    "rear",
-                    "left",
-                    "right",
-                    "back",
-                    "symmetry",
-                    "fairness",
-                    "resolution",
-                    "relax",
-                    "continuity",
-                    "normal_offset",
-                    "tolerance",
-                ],
-                "network_surface" => &[
-                    "longitudinal",
-                    "transverse",
-                    "back",
-                    "symmetry",
-                    "continuity",
-                    "resolution",
-                    "reconcile",
-                    "normal_offset",
-                    "tolerance",
-                ],
-                "panel" => &[
-                    "rows",
-                    "back",
-                    "tolerance",
-                    "lod_error",
-                    "max_angle",
-                    "edge_radius",
-                    "edge_steps",
-                ],
-                "patch" => &[
-                    "rows",
-                    "back",
-                    "symmetry",
-                    "fairness",
-                    "resolution",
-                    "edges",
-                    "relax",
-                    "continuity",
-                    "normal_offset",
-                    "tolerance",
-                ],
-                "reflect" => &["source", "axis", "origin", "normal", "anchor"],
-                "plate" => &[
-                    "outline",
-                    "height",
-                    "cuts",
-                    "bevel",
-                    "detail_cuts",
-                    "detail_until_lod",
-                    "plane",
-                    "reverse",
-                    "auto_bevel",
-                ],
-                "profile_loft" => &["sections", "smooth", "lod_error"],
-                "profile_sweep" => &["path", "sections", "twist", "up", "smooth"],
-                "blend" => &["parts", "radius", "resolution", "operation"],
-                "sdf" => &["balls", "radius", "resolution", "operation"],
-                "bridge" => &["from", "to", "back", "continuity", "tension", "reverse"],
-                "box" => &["width", "height", "depth", "bevel"],
-                "ellipsoid" => &["radii"],
-                "cylinder" => &["radius", "height", "bevel", "sides"],
-                "ring" => &["inner", "outer", "height", "bevel"],
-                "revolve" => &["profile", "smooth"],
-                "loft" => &["sections", "smooth"],
-                "extrude" => &["polygon", "height", "plane", "reverse"],
-                "sweep" => &["path", "radius", "bend"],
-                "pipe" => &["from", "to", "radius", "bend", "lead"],
-                _ => return Err(format!("unknown shape or component '{kind}'")),
-            };
+            let keys = signatures::shape(kind)
+                .ok_or_else(|| format!("unknown shape or component '{kind}'. Run mw ops shape"))?;
             let mut obj = Args::new();
             let mut guides = Args::new();
             let mut args = self.args_with_source(keys, 0, |key, tokens| {
@@ -651,7 +639,26 @@ impl<'a> Parser<'a> {
                     );
                 }
             })?;
-            let shape = if kind == "network_surface" {
+            let shape = if kind == "implicit" {
+                let name = args
+                    .get("program")
+                    .and_then(Value::as_str)
+                    .ok_or("implicit requires a scalar function name as its first argument")?;
+                let program = self.field_program(name)?;
+                args.insert("program".into(), json!(program));
+                kind
+            } else if matches!(
+                kind,
+                "revolve_section" | "fill_section" | "fitted_handle" | "guided_loft"
+            ) {
+                args = construction::sections::build(kind, args, self.functions)
+                    .map_err(|e| format!("{kind}: {e}"))?;
+                "indexed"
+            } else if kind == "sheet" {
+                args =
+                    construction::sheet(args, self.functions).map_err(|e| format!("sheet: {e}"))?;
+                "indexed"
+            } else if kind == "network_surface" {
                 obj.insert("_guide_names".into(), Value::Object(guides));
                 let mut network = Args::new();
                 for name in ["longitudinal", "transverse", "reconcile"] {
@@ -712,6 +719,43 @@ impl<'a> Parser<'a> {
                     }
                     (method, Value::Object(args))
                 }
+                "slide" => (method, Value::Object(self.slide_args()?)),
+                "distribute" => (
+                    method,
+                    Value::Object(self.args(&[
+                        "count",
+                        "across",
+                        "axis",
+                        "margin",
+                        "gap",
+                        "interleave",
+                    ])?),
+                ),
+                "mount" => {
+                    let mut a = self.args(&["across", "gap", "margin"])?;
+                    a.insert("count".into(), json!(1));
+                    ("distribute", Value::Object(a))
+                }
+                "between" => (
+                    method,
+                    Value::Object(self.args(&[
+                        "from",
+                        "to",
+                        "gap",
+                        "start_offset",
+                        "end_offset",
+                    ])?),
+                ),
+                "band" => (method, Value::Object(self.args(&["host", "gap"])?)),
+                "reach" => (method, Value::Object(self.args(&["datum", "min", "max"])?)),
+                "joint" => (
+                    method,
+                    Value::Object(self.args(&["host", "depth", "axis"])?),
+                ),
+                "access" => (
+                    method,
+                    Value::Object(self.args(&["size", "depth", "offset", "against", "exclude"])?),
+                ),
                 "hinge" => (method, Value::Object(self.hinge_args()?)),
                 "rotate" | "offset" => (method, self.xyz()?),
                 "radial" => (
@@ -767,6 +811,27 @@ impl<'a> Parser<'a> {
                         .as_array_mut()
                         .unwrap()
                         .push(Value::Object(args));
+                    continue;
+                }
+                "pane" => {
+                    let mut design = self.args(&[
+                        "region",
+                        "center",
+                        "half_u",
+                        "half_v",
+                        "crown",
+                        "transition",
+                    ])?;
+                    let target = design.remove("region").ok_or("pane needs a region name")?;
+                    let region = part
+                        .get_mut("regions")
+                        .and_then(Value::as_array_mut)
+                        .and_then(|list| list.iter_mut().find(|r| r["name"] == target))
+                        .ok_or("pane must follow a named .region on the same host")?;
+                    if region.get("pane").is_some() {
+                        return Err("only one pane per region".into());
+                    }
+                    region["pane"] = Value::Object(design);
                     continue;
                 }
                 "louvers" => {
@@ -866,10 +931,47 @@ impl<'a> Parser<'a> {
                     (method, rpm)
                 }
                 "lod_material" => (method, Value::Object(self.args(&["material", "from_lod"])?)),
+                "rigid" => (
+                    method,
+                    Value::Object(self.args(&["tolerance", "landmarks"])?),
+                ),
+                "seat" => (
+                    method,
+                    Value::Object(self.args(&[
+                        "host",
+                        "radius",
+                        "gap",
+                        "compression",
+                        "angle",
+                        "samples",
+                        "outline",
+                        "origin",
+                        "normal",
+                        "right",
+                    ])?),
+                ),
+                "nest" => (
+                    method,
+                    Value::Object(self.args(&[
+                        "host",
+                        "depth",
+                        "gap",
+                        "at",
+                        "name",
+                        "clearance",
+                        "bevel",
+                    ])?),
+                ),
                 "fit_in" => (
                     method,
                     Value::Object(self.args(&["host", "pocket", "gap", "clearance"])?),
                 ),
+                "sampling" => {
+                    let mut a = self.args(&["error_px", "px_per_m"])?;
+                    let error = a.remove("error_px").ok_or("sampling needs error_px")?;
+                    let scale = a.remove("px_per_m").ok_or("sampling needs px_per_m")?;
+                    (method, json!([error, scale]))
+                }
                 "detail" => {
                     self.expect("(")?;
                     self.expect(")")?;
@@ -952,9 +1054,9 @@ impl<'a> Parser<'a> {
                     }
                     continue;
                 }
-                "crown" | "roll_edge" | "turn_edge" | "shoulder" | "section_profile" | "ridge"
-                | "groove" | "crease" | "pinch" | "inflate" | "depress" | "emboss" | "bulge"
-                | "inset" | "opening" | "intake" | "fair" | "relax" => {
+                "polish" | "crown" | "roll_edge" | "turn_edge" | "shoulder" | "section_profile"
+                | "ridge" | "groove" | "crease" | "pinch" | "inflate" | "depress" | "emboss"
+                | "bulge" | "inset" | "opening" | "intake" | "fair" | "relax" => {
                     let form = part.get_mut("form").unwrap();
                     let opening = matches!(method, "opening" | "intake");
                     let key = if opening && !form["panel"].is_null() {
@@ -982,6 +1084,7 @@ impl<'a> Parser<'a> {
                         continue;
                     }
                     let fields: &[&str] = match method {
+                        "polish" => &["center", "radii", "strength", "iterations", "protect"],
                         "crown" => &["height"],
                         "roll_edge" => &["edge", "toward", "radius"],
                         "turn_edge" => &["edge", "toward", "width", "setback"],
@@ -1207,18 +1310,116 @@ impl Module {
                 let full = path
                     .canonicalize()
                     .map_err(|e| format!("{}: {e}", path.display()))?;
-                if !self.imports.insert(full) {
+                if !self.imports.insert(full.clone()) {
                     return Err(format!("duplicate or cyclic include {}", path.display()));
                 }
                 if level >= 16 {
                     return Err("maximum include depth is 16".into());
                 }
-                let content = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+                let content = if self
+                    .include_preview
+                    .as_ref()
+                    .is_some_and(|(key, _)| key == &full)
+                {
+                    self.include_preview.take().unwrap().1
+                } else {
+                    std::fs::read_to_string(&path).map_err(|e| e.to_string())?
+                };
                 let start = self.parts.len();
                 self.read(&content, Some(&path), level + 1)?;
                 if let Some(team) = &mut self.partition {
                     team.label(&path, &self.parts[start..]);
                 }
+            }
+            "studio" if p.peek() != "=" => {
+                let id = p.name()?;
+                if !self.names.insert(id.to_owned()) {
+                    return Err(format!("duplicate name {id}"));
+                }
+                self.studios
+                    .insert(id.to_owned(), appearance::studio(&mut p)?);
+            }
+            "shot" if p.peek() != "=" => {
+                let id = p.name()?;
+                if self
+                    .shots
+                    .insert(id.into(), appearance::shot(&mut p, &self.studios)?)
+                    .is_some()
+                {
+                    return Err(format!("duplicate shot '{id}'"));
+                }
+            }
+            "sector" if p.peek() == "(" => {
+                self.sectors.push(decode(Value::Object(p.args(&[
+                    "name",
+                    "lo",
+                    "hi",
+                    "parts",
+                    "triangles",
+                ])?))?);
+                p.end()?;
+            }
+            "topology" if p.peek() == "(" => {
+                self.topology.push(decode(Value::Object(p.args(&[
+                    "part",
+                    "components",
+                    "genus",
+                ])?))?);
+                p.end()?;
+            }
+            "visible" if p.peek() == "(" => {
+                let mut a = p.args(&[
+                    "name",
+                    "part",
+                    "position",
+                    "target",
+                    "span",
+                    "width",
+                    "min_pixels",
+                ])?;
+                p.end()?;
+                let name = a.remove("name").ok_or("visible needs a name")?;
+                let part = a.remove("part").ok_or("visible needs a part")?;
+                let min_pixels = a.remove("min_pixels").unwrap_or(json!(1));
+                a.entry("width").or_insert(json!(65));
+                a.insert("projection".into(), json!("orthographic"));
+                let zone = json!({"name":name,"allow":[part],"view":a,"min_pixels":min_pixels});
+                self.review
+                    .entry("zones")
+                    .or_insert(json!([]))
+                    .as_array_mut()
+                    .ok_or("review zones must be an array")?
+                    .push(zone);
+            }
+            "review" if p.peek() == "(" => {
+                let rules = p.args(&[
+                    "contact",
+                    "separate",
+                    "no_self_intersections",
+                    "free_edges",
+                    "seams",
+                    "scan_geometry",
+                    "zones",
+                    "sections",
+                    "smooth",
+                    "profiles",
+                    "row_profiles",
+                    "access",
+                    "alignments",
+                    "rails",
+                    "sculpts",
+                    "bends",
+                    "depths",
+                    "clearance_groups",
+                    "contracts",
+                    "guides",
+                    "reference_plan",
+                    "region_contacts",
+                    "silhouettes",
+                    "finish_limits",
+                ])?;
+                p.end()?;
+                crate::review::merge(&mut self.review, rules)?;
             }
             "check" => {
                 self.checks.push(decode(Value::Object(p.args(&[
@@ -1235,7 +1436,7 @@ impl Module {
                     return Err(format!("duplicate name {id}"));
                 }
                 p.expect("(")?;
-                let params = p.params()?;
+                let (params, defaults) = p.params()?;
                 p.expect("=")?;
                 if p.tokens.is_empty() {
                     return Err("expected component or function body".into());
@@ -1245,6 +1446,7 @@ impl Module {
                     Template {
                         value: key == "fn",
                         params,
+                        defaults,
                         body: p.tokens.to_vec(),
                         locals: vec![],
                     },
@@ -1334,6 +1536,10 @@ impl Module {
                     ])?;
                     let mut masks = Vec::new();
                     while p.eat(".") {
+                        if matches!(p.peek(), "paint" | "strands") {
+                            appearance::lower(&mut p, &mut a)?;
+                            continue;
+                        }
                         if !matches!(p.peek(), "polygons" | "mask") {
                             finishes::lower(&mut p, &mut a)?;
                             continue;
@@ -1376,6 +1582,7 @@ impl Module {
                             "ink",
                             "font",
                             "inset",
+                            "offset",
                         ])?;
                         if group {
                             let name: String =
@@ -1458,7 +1665,11 @@ impl Module {
                         }
                     }
                     if let Some(Value::Array(stages)) = a.remove("_blend") {
-                        if a.contains_key("hinge") {
+                        if a.contains_key("hinge")
+                            || a.contains_key("slide")
+                            || a.contains_key("distribute")
+                            || a.contains_key("between")
+                        {
                             return Err("attach a hinge to a rigid part outside a blend".into());
                         }
                         for (index, stage) in stages.into_iter().enumerate() {
@@ -1539,6 +1750,7 @@ impl Module {
                     let val = p.expr(0, 0)?;
                     p.end()?;
                     match id {
+                        "silhouette" => self.silhouette = Some(decode(val)?),
                         "segments" => self.segments = Some(decode(val)?),
                         "lightmap" => self.lightmap = Some(decode(val)?),
                         "triangle_budget" => self.budget = Some(decode(val)?),
@@ -1579,6 +1791,21 @@ impl Module {
                 location(file, body[0].number)
             ));
         }
+        let body = if level == 0
+            && body
+                .first()
+                .is_some_and(|l| l.tokens == ["check_units", "(", ")"])
+        {
+            self.units = Some(dimensions::Checker::default());
+            if body.get(1).is_some_and(|l| l.indent != body[0].indent) {
+                return Err(
+                    "check_units() must be at the same indentation as the asset body".into(),
+                );
+            }
+            &body[1..]
+        } else {
+            body
+        };
         self.block(body, file, level, &composition::Scope::default())?;
         Ok(name)
     }
@@ -1630,6 +1857,7 @@ pub(crate) fn parse_incremental(
                 resolve(m, dir)
             }
         }
+        crate::seating::nests(&mut a.parts, a.segments.clamp(12, 240))?;
         return Ok(a);
     }
     let mut m = Module::default();
@@ -1645,21 +1873,27 @@ pub(crate) fn parse_incremental(
     if let (Some(c), Some(pass)) = (cache, m.functions.live.take()) {
         *c = pass.next.into_inner();
     }
-    Ok(m.into_asset(name))
+    m.into_asset(name)
 }
 
 impl Module {
-    fn into_asset(self, name: String) -> Asset {
-        Asset {
+    fn into_asset(mut self, name: String) -> Result<Asset> {
+        crate::seating::nests(&mut self.parts, self.segments.unwrap_or(48).clamp(12, 240))?;
+        Ok(Asset {
             name,
             materials: self.materials,
-            parts: self.parts,
+            shots: self.shots,
+            parts: crate::assembly::expand(self.parts)?,
+            silhouette: self.silhouette,
             checks: self.checks,
+            topology: self.topology,
+            sectors: self.sectors,
+            review: self.review,
             segments: self.segments.unwrap_or(48),
             triangle_budget: self.budget,
             visibility_lod: self.visibility_lod,
             lightmap: self.lightmap,
-        }
+        })
     }
 }
 
@@ -1674,5 +1908,5 @@ pub(crate) fn parse_section(
     };
     let name = m.read(&source, Some(path), 0)?;
     let partition = m.partition.take().unwrap();
-    Ok((m.into_asset(name), partition))
+    Ok((m.into_asset(name)?, partition))
 }

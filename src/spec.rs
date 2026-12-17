@@ -10,11 +10,20 @@ pub struct Asset {
     #[serde(default = "resolution")]
     pub segments: usize,
     pub materials: BTreeMap<String, Material>,
+    #[serde(default)]
+    pub shots: BTreeMap<String, crate::appearance::Shot>,
     #[serde(deserialize_with = "assembly_parts")]
     pub parts: Vec<Part>,
     #[serde(default)]
     pub checks: Vec<Check>,
+    #[serde(default)]
+    pub topology: Vec<Topology>,
+    #[serde(default)]
+    pub sectors: Vec<crate::world::Sector>,
+    #[serde(default)]
+    pub review: serde_json::Map<String, serde_json::Value>,
     pub triangle_budget: Option<usize>,
+    pub silhouette: Option<crate::assembly::Silhouette>,
     pub visibility_lod: Option<usize>,
     pub lightmap: Option<usize>,
 }
@@ -24,7 +33,20 @@ fn assembly_parts<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Vec<Part
         part.lower_follow()
             .map_err(|e| serde::de::Error::custom(format!("{}: {e}", part.id)))?;
     }
-    Ok(parts)
+    crate::assembly::expand(parts).map_err(serde::de::Error::custom)
+}
+
+#[derive(Deserialize, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Topology {
+    pub part: String,
+    #[serde(default = "one_component")]
+    pub components: usize,
+    #[serde(default)]
+    pub genus: usize,
+}
+fn one_component() -> usize {
+    1
 }
 
 fn resolution() -> usize {
@@ -47,7 +69,21 @@ fn tolerance() -> f32 {
 
 #[derive(Deserialize, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
+pub struct Brushing {
+    pub spacing: f32,
+    pub depth: f32,
+    #[serde(default)]
+    pub direction: f32,
+    #[serde(default)]
+    pub variation: f32,
+}
+
+#[derive(Deserialize, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct Material {
+    pub brushing: Option<Brushing>,
+    pub paint: Option<crate::appearance::Paint>,
+    pub strands: Option<crate::appearance::Strands>,
     pub color: String,
     pub roughness: f32,
     #[serde(default)]
@@ -173,7 +209,7 @@ fn texels() -> usize {
     512
 }
 
-#[derive(Default, Deserialize, Clone, Copy, PartialEq)]
+#[derive(Default, Deserialize, Clone, Copy, PartialEq, Debug)]
 #[serde(rename_all = "snake_case")]
 pub enum Finish {
     #[default]
@@ -225,6 +261,26 @@ impl Material {
         self.weather_edges() || self.spatial()
     }
     pub(crate) fn validate_optics(&self) -> crate::Result<()> {
+        if let Some(b) = &self.brushing {
+            if !(1e-6..=0.01).contains(&b.spacing)
+                || !(0.0..=b.spacing * 0.25).contains(&b.depth)
+                || !b.direction.is_finite()
+                || !(0.0..=1.0).contains(&b.variation)
+            {
+                return Err("brushing needs 1..10000 um spacing, 0..spacing/4 peak-to-valley depth, a finite direction and 0..1 variation".into());
+            }
+            if self.finish != Finish::Plain
+                || self.tile.is_some()
+                || self.orientation != 0.
+                || self.grain != 0.
+                || self.wear != 0.
+                || self.scratches.is_some()
+                || !self.masks.is_empty()
+                || self.size.is_some()
+            {
+                return Err("brushing defines its own finish, grain, metric tile and orientation. Place masks, scratches and wear on separate layers".into());
+            }
+        }
         for (name, factor) in [
             ("macro_noise", self.macro_noise),
             ("instance_phase", self.instance_phase),
@@ -468,16 +524,27 @@ pub enum Shading {
 
 #[derive(Deserialize, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
+pub struct Rigid {
+    pub tolerance: Option<f32>,
+    pub landmarks: Option<Vec<Vec3>>,
+}
+
+#[derive(Deserialize, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct Part {
+    pub rigid: Option<Rigid>,
     #[serde(default)]
     pub quality: Quality,
     #[serde(default)]
     pub shading: Shading,
+    pub seat: Option<crate::seating::Seat>,
+    pub nest: Option<crate::seating::Nest>,
     pub fit_in: Option<crate::warnings::Fit>,
     pub id: String,
     pub material: String,
     pub lod_material: Option<LodMaterial>,
     pub form: Form,
+    pub sampling: Option<[f32; 2]>,
     #[serde(default)]
     pub modifiers: Vec<crate::modifiers::Modifier>,
     pub on: Option<String>,
@@ -502,6 +569,13 @@ pub struct Part {
     pub split: Option<Split>,
     pub behind: Option<Mount>,
     pub spin: Option<f32>,
+    pub slide: Option<crate::articulation::Slide>,
+    pub distribute: Option<crate::assembly::Distribution>,
+    pub between: Option<crate::assembly::Span>,
+    pub band: Option<crate::assembly::Band>,
+    pub reach: Option<crate::assembly::Reach>,
+    pub joint: Option<crate::assembly::Joint>,
+    pub access: Option<crate::assembly::Access>,
     pub hinge: Option<crate::articulation::Hinge>,
     pub collision: Option<Collision>,
 }
@@ -532,11 +606,15 @@ pub struct Radial {
 pub enum Form {
     Reflect(crate::articulation::Reflect),
     Plate(crate::plate::Plate),
+    PrintOn(crate::printing::Print),
     ProfileLoft(crate::profiles::ProfileLoft),
     ProfileSweep(crate::profiles::ProfileSweep),
     Blend(crate::blend::Blend),
     Bridge(crate::bridge::Bridge),
     Sdf(crate::blend::Sdf),
+    Implicit(Box<crate::field::Implicit>),
+    Envelope(crate::blend::Envelope),
+    Indexed(crate::indexed::Indexed),
     Patch(Box<crate::patch::Patch>),
     Panel {
         #[serde(default)]

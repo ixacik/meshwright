@@ -41,7 +41,7 @@ Use metres in the [plan](depth.schema.json) and a unique name per depth check. T
 
 ## Reading the evidence
 
-`./mw review FILE` checks the selected LOD. A sibling plan runs during `./mw build FILE` on all three levels. Look in each `review-lod*/review.json` under `depths`. A checked result passes only when every sample agrees. The brief summary includes `depth_count`, `failed_depths` and `unchecked_depths`.
+`./mw review FILE` checks the selected LOD. A sibling plan runs during `./mw build FILE` at full detail by default or on all levels with `--all-lods`. Look in each `review-lod*/review.json` under `depths`. A checked result passes only when every sample agrees. The brief summary includes `depth_count`, `failed_depths` and `unchecked_depths`.
 
 | Evidence | Meaning |
 | --- | --- |

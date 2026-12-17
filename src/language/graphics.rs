@@ -17,7 +17,7 @@ pub(super) fn collect(p: &mut Parser, part: &mut Args, method: &str) -> Result<(
         _ => unreachable!(),
     };
     if matches!(method, "label" | "engrave") {
-        keys.extend(["font", "at", "align", "tracking", "rotate", "ink"]);
+        keys.extend(["font", "at", "align", "tracking", "rotate", "ink", "offset"]);
     }
     keys.extend([
         "color",
@@ -187,7 +187,19 @@ pub(super) fn lower(
         .and_then(|name| materials.get(name))
         .ok_or("graphics require a declared base material. Add .material(name) to the part")?;
     let mut material = base.clone();
+    let projection = part["form"].get("print_on").cloned();
     let mut dims = base.size.or_else(|| size(&part["form"]));
+    if let Some(project) = &projection {
+        let span: Vec2 = decode(project["span"].clone())?;
+        dims = Some(span);
+        material.tile = None;
+        material.orientation = 0.;
+        material.alpha_cutoff = Some(0.5);
+        material.masks.clear();
+        material.masks.push(decode(
+            json!({"id":"clear","rect":[[0,0],[1,1]],"alpha":0}),
+        )?);
+    }
     let mut signature = DefaultHasher::new();
     part["material"].hash(&mut signature);
     dims.map(|s| s.to_array().map(f32::to_bits))
@@ -265,9 +277,15 @@ pub(super) fn lower(
             }
             _ => unreachable!(),
         }
+        if projection.is_some() {
+            require(method != "perforate", "print_on supports text and decals")?;
+            a.insert("alpha".into(), json!(1.));
+        }
         material.masks.push(decode::<Mask>(Value::Object(a))?);
     }
-    part.entry("uv").or_insert(json!({"mapping":"top"}));
+    if projection.is_none() {
+        part.entry("uv").or_insert(json!({"mapping":"top"}));
+    }
     if let Some(index) = physical {
         let mut near = material.clone();
         near.masks.remove(index);

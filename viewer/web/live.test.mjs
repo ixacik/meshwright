@@ -3,6 +3,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { EventEmitter } from 'node:events';
 import { access, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -75,9 +76,10 @@ class Response extends EventEmitter {
   }
 }
 
-async function request(url, {headers={}, method='GET'}={}) {
+async function request(url, {headers={}, method='GET',body=''}={}) {
   const response = new Response();
-  await serve({url, method, headers:{host, ...headers}}, response);
+  const req = Object.assign(Readable.from([Buffer.from(body)]), {url,method,headers:{host,...headers}});
+  await serve(req,response);
   return response;
 }
 
@@ -144,11 +146,12 @@ test('loopback host, origin, methods, route allowlist and tab boundaries', async
   assert.deepEqual(tabs.json,['Body','Wheel']);
   assert.equal(tabs.headers['x-meshwright-source'],'1,0');
   assert.equal(tabs.headers['x-meshwright-inspection'],'1');
+  assert.equal(tabs.headers['x-meshwright-trial'],'1');
   assert.equal(tabs.headers['cache-control'],'no-store');
   assert.equal(tabs.headers['referrer-policy'],'no-referrer');
   assert.equal(tabs.headers['cross-origin-resource-policy'],'same-origin');
   assert.match(tabs.headers['content-security-policy'],/frame-ancestors 'none'/);
-  for (const route of ['', 'viewer.js','gpu.js','inspection.mjs']) assert.equal((await get(route)).status,200);
+  for (const route of ['', 'viewer.js','gpu.js','inspection.mjs','trial.mjs']) assert.equal((await get(route)).status,200);
   assert.equal((await get('tabs',{method:'POST'})).status,403);
   assert.equal((await get('tabs',{headers:{host:'example.org'}})).status,403);
   assert.equal((await get('tabs',{headers:{origin:'https://example.org'}})).status,403);
@@ -161,7 +164,23 @@ test('loopback host, origin, methods, route allowlist and tab boundaries', async
   assert.equal((await request('/'+randomBytes(16).toString('hex')+'/tabs')).status,404);
 });
 
+test('six concurrent live views yield a connection and replay the current revision', async t => {
+  const file = join(scratch, 'multiplex.mesh');
+  await save(file, 'asset Multi:\n    mat=material()\n    body=box(1,1,1).material(mat)\n');
+  const get = await session(t, [{file,name:'Multi'}]);
+  const first = await get('events');
+  const {revision} = await first.next('live');
+  for (let i=0; i<4; i++) await get('events');
+  assert.doesNotMatch(first.bytes.toString(), /event: yield/);
+  const last = await get('events');
+  assert.match(first.bytes.toString(), /event: yield/);
+  assert.equal((await last.next('live')).revision,revision);
+  assert.equal((await (await get('events')).next('live')).revision,revision);
+});
+
 test('cold start, missing and edited includes, failed saves, recovery and packet deltas', async t => {
+  const code = await readFile(new URL('./gpu.js', import.meta.url));
+  const { scene, changeList } = await import('data:text/javascript;base64,' + code.toString('base64'));
   const folder = await mkdtemp(join(scratch,'cold-'));
   const file = join(folder,'draft.mesh');
   const include = join(folder,'finish.mesh');
@@ -194,6 +213,10 @@ test('cold start, missing and edited includes, failed saves, recovery and packet
   assert.equal(Object.keys(delta.offsets).length,1);
   assert.ok(delta.offsets[delta.meshes[delta.nodes.find(n=>n.name==='wheel').mesh].key]);
   assert.deepEqual(delta.textures,frame.textures);
+  const old = scene(frame);
+  old.pose(0.25);
+  assert.deepEqual(changeList(old,scene(frame)),[]);
+  assert.deepEqual(changeList(old,scene(delta)).map(p=>[p.name,p.kinds]),[['wheel',['Geometry']]]);
 
   await save(file,'asset Draft:\n    wheel = cylinder(\n');
   const error = await stream.next('error');
@@ -213,6 +236,12 @@ test('cold start, missing and edited includes, failed saves, recovery and packet
   const material = await stream.next('live');
   const paint = decode(await get(data(material.revision,repaired.revision)));
   assert.deepEqual(paint.meshes,full.meshes);
+  assert.deepEqual(changeList(scene(delta),scene(full)).map(p=>p.name),['wheel']);
+  assert.deepEqual(changeList(scene(full),scene(paint)).map(p=>p.kinds),Array(3).fill(['Finish']));
+  assert.deepEqual(changeList(scene(full),scene({...paint,lod:1})),[]);
+  const moved = structuredClone(paint);
+  moved.nodes.find(n=>n.name==='stud').translation[1] += .02;
+  assert.deepEqual(changeList(scene(paint),scene(moved)).map(p=>[p.name,p.kinds]),[['stud',['Moved']]]);
   // Procedural finish color is baked into the base-color map.
   assert.notEqual(paint.textures[0],full.textures[0]);
   assert.deepEqual(Object.keys(paint.offsets), [paint.textures[0]]);
@@ -271,6 +300,8 @@ test('independent source tabs, session and LOD revisions, and review plan edits'
   assert.equal((await get(audit(original.revision))).status,409);
   const report = (await get(audit(edited.revision))).json;
   assert.equal(report.ok,false);
+  assert.match(report.review_plan_id,/^[0-9a-f]{64}$/);
+  assert.notEqual(report.review_plan_id,clean.json.review_plan_id);
   assert.equal(report.issues[0].part,'wheel');
   assert.equal(report.issues[0].zone,'Hub');
   assert.equal(report.issues.filter(i=>i.kind==='exposure').length,4);
@@ -471,4 +502,161 @@ test('viewer delivers the sculpt stream, matched camera and generated review evi
     assert.match(row.images[0].src,/^data:image\/png;base64,iVBOR/);
   }
   assert.ok(review.evidence.find(r=>r.holdout).worst.error_px<1);
+});
+
+test('slide uses the local axis, carries children and returns to the authored pose', async () => {
+  const file = join(scratch, 'slide.mesh');
+  await writeFile(file, `asset Slide:
+    m = material()
+    door = box(1,1,1).material(m).rotate(z=90).offset(y=2)
+        .slide("x", 3, duration=1, clip="open")
+    handle = box(.1,.1,.1).material(m).attach(door.origin).offset(x=.25)
+`);
+  const model = parseGlb(execFileSync(binary, ['live-glb', file]));
+  const { info } = indexModel(model);
+  const code = await readFile(new URL('./gpu.js', import.meta.url));
+  const { scene } = await import('data:text/javascript;base64,' + code.toString('base64'));
+  const view = scene(info);
+  assert.ok(view.animated);
+  for (const [time, y] of [[0,2],[0.5,3.5],[1,5],[2,2]]) {
+    view.pose(time);
+    for (const [i, offset] of [0,.25].entries()) {
+      const m = view.parts[i].matrix;
+      assert.ok(Math.abs(m[12]) < 1e-6 && Math.abs(m[13] - y - offset) < 1e-6);
+    }
+  }
+});
+
+test('live physical review distinguishes leads from fit failures and clears both on repair', async t => {
+  const folder = await mkdtemp(join(scratch, 'physical-'));
+  const file = join(folder, 'Bearing.mesh');
+  const model = (mount, x) => `asset Bearing:
+    m = material()
+    guard = box(40mm,2mm,25mm,.1mm).material(m)
+    head = cylinder(3mm,1.3mm,.08mm).material(m).${mount}.offset(x=${x}mm)
+`;
+  await save(file, model('attach(guard.top)', 18));
+  const get = await session(t, [{file,name:'Bearing'}]);
+  const stream = await get('events');
+  const next = async () => (await get(audit((await stream.next('live')).revision))).json;
+  const lead = await next();
+  assert.equal(lead.ok, true, JSON.stringify(lead));
+  assert.equal(lead.physical.findings[0].kind, 'partial_bearing');
+  const seat = 'seat(guard.top,radius=2.9mm)';
+  await save(file, model(seat, 18));
+  const bad = await next();
+  assert.equal(bad.ok, false, JSON.stringify(bad));
+  assert.equal(bad.coverage.fits.failed, 1);
+  assert.equal(bad.fit_examples.find(row => !row.ok).part, 'head');
+  await save(file, model(seat, 13));
+  const fixed = await next();
+  assert.equal(fixed.ok, true);
+  assert.equal(fixed.coverage.fits.state, 'passed');
+  assert.equal(fixed.physical.groups, 0);
+});
+
+test('trials are revision-bound, read-only and preserve the protected assembly', async t => {
+  const folder = await mkdtemp(join(scratch,"owner's model-"));
+  const file = join(folder,'Test.mesh');
+  const source = `asset Bearing:
+    shift = 12mm
+    m = material()
+    guard = box(40mm,2mm,25mm,.1mm).material(m)
+    head = cylinder(3mm,1.3mm,.08mm).material(m).seat(guard.top,radius=2.9mm).offset(x=shift)
+`;
+  await save(file,source);
+  const get = await session(t,[{file,name:'Bearing'}]);
+  const stream = await get('events');
+  const {revision} = await stream.next('live');
+  const route = 'trial?' + new URLSearchParams({tab:0,lod:0,revision});
+  const send = (payload,headers={}) => get(route,{
+    method:'POST',headers:{origin:'http://'+host,'content-type':'application/json',...headers},
+    body:JSON.stringify(payload),
+  });
+  const selected={part:'head'};
+  assert.equal((await get(route)).status,403);
+  assert.equal((await send(selected,{origin:'https://example.org'})).status,403);
+  assert.equal((await send(selected,{'content-type':'text/plain'})).status,403);
+  assert.equal((await send({...selected,out:'trash'})).status,400);
+  assert.equal((await send({...selected,point:[1,'--out',3]})).status,400);
+  const point=[0.015,0.002,0];
+  const local=(await send({...selected,point})).json;
+  assert.ok(local.witness_m.every((v,i)=>Math.abs(v-point[i])<1e-7));
+  assert.ok(Number.isFinite(local.controls[0].surface_gap_mm));
+  assert.equal((await send({part:'X'.repeat(9000)})).status,400);
+  const found=await send(selected);
+  assert.equal(found.status,200,found.bytes.toString().slice(0,200));
+  const [control]=found.json.controls;
+  assert.equal(control.name,'shift');
+  assert.equal(control.unit,'mm');
+  assert.ok(Math.abs(control.motion_mm-1)<0.001);
+  const trial={...selected,point,control:'shift',value:14,protect:['guard']};
+  const proposed=(await send(trial)).json;
+  assert.equal(proposed.blocked,false,proposed.error);
+  assert.match(proposed.sheet,/^data:image\/png;base64,iVBOR/);
+  assert.deepEqual(proposed.changed.parts,['head']);
+  assert.ok(proposed.command.includes("owner'\\''s model-"));
+  assert.ok(proposed.command.includes(proposed.source_revision));
+  assert.equal(proposed.committed,false);
+  assert.match(proposed.diff,/shift = 14mm/);
+  const blocked=(await send({...trial,value:18})).json;
+  assert.equal(blocked.blocked,true);
+  assert.equal(blocked.command,undefined);
+  assert.equal(blocked.failed_fits,1);
+  assert.equal((await send({...trial,protect:['head']})).status,400);
+  assert.equal((await send({...trial,value:1000})).status,400);
+  assert.equal((await send({...trial,control:'unknown'})).status,400);
+  assert.equal(await readFile(file,'utf8'),source);
+  await save(file,source.replace('12mm','11mm'));
+  assert.equal((await send(trial)).status,409);
+  await stream.next('live');
+  assert.equal((await send(trial)).status,409);
+});
+
+test('review separates a missed seat, blocked sightline and acknowledged geometric overlap', async t => {
+  const {rankLeads, acknowledgementKey, changeAcknowledgement, compareReviews} =
+    await import('./inspection.mjs');
+  const code = await readFile(new URL('./gpu.js', import.meta.url));
+  const {scene} = await import('data:text/javascript;base64,' + code.toString('base64'));
+  const folder = await mkdtemp(join(scratch, 'intent-'));
+  const file=join(folder,'Intent.mesh');
+  const build=(slide,screen,insert)=>`asset Intent:
+    m = material()
+    guard = box(40mm,2mm,25mm,.1mm).material(m)
+    head = cylinder(3mm,1.3mm,.08mm).material(m).seat(guard.top,radius=2.9mm).offset(x=${slide}mm)
+    screen = box(6mm,6mm,3mm).material(m).offset(x=${screen}mm,z=30mm)
+    sleeve = box(12mm,10mm,9mm).material(m).offset(x=55mm)
+    insert = cylinder(3mm,15mm).material(m).offset(x=${insert}mm)
+`;
+  await save(file,build(18,0,55));
+  const zone={name:'Opening',deny:['screen'],view:{width:65,projection:'orthographic',
+    position:[0,0.001,1],target:[0,0.001,0],crop:[32,32,1,1]}};
+  await save(join(folder,'Intent.review.json'),JSON.stringify({zones:[zone]}));
+  const get=await session(t,[{file,name:'Intent'}]);
+  const stream=await get('events');
+  const inspect=async previous=>{
+    const {revision}=await stream.next('live');
+    const model=scene(decode(await get(data(revision))));
+    const report=(await get(audit(revision))).json;
+    const fits=report.fit_examples.filter(f=>!f.ok);
+    const leads=rankLeads(report.physical,[]);
+    const history=compareReviews(previous,revision,report,fits,leads);
+    const overlap=leads.find(f=>[f.part,f.other].includes('insert') && [f.part,f.other].includes('sleeve'));
+    assert.ok(overlap,JSON.stringify(leads.map(f=>[f.part,f.kind,f.other])));
+    const key=acknowledgementKey(overlap,new Map(model.parts.map(p=>[p.name,p])),0);
+    assert.ok(key);
+    return {key,history,first:[...fits,...report.issues,...leads].slice(0,5),report};
+  };
+  const broken=await inspect();
+  assert.ok(broken.first.some(f=>f.part==='head' && f.missing>0));
+  assert.ok(broken.first.some(f=>f.part==='screen' && f.camera));
+  const notes=changeAcknowledgement(new Map(),broken.key,'Insert passes through sleeve');
+  assert.equal(broken.report.ok,false);
+  await save(file,build(12,9,55));
+  const fixed=await inspect(broken.history);
+  assert.equal(fixed.report.ok,true);
+  assert.equal(fixed.history.missing.filter(g=>g.state==='Resolved').length,2);
+  assert.ok(notes.has(fixed.key));
+  await save(file,build(12,9,56));
+  assert.equal(notes.has((await inspect(fixed.history)).key),false);
 });

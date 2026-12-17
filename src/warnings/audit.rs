@@ -33,7 +33,7 @@ fn edges(p: &[Vec2]) -> impl Iterator<Item = (Vec2, Vec2)> + '_ {
 
 // Project the whole insert through the narrowest section of the recess.
 // The convex hull also reserves the space between disconnected lobes.
-fn hull(mut v: Vec<Vec2>) -> Vec<Vec2> {
+pub(crate) fn hull(mut v: Vec<Vec2>) -> Vec<Vec2> {
     v.sort_unstable_by(|a, b| a.x.total_cmp(&b.x).then_with(|| a.y.total_cmp(&b.y)));
     v.dedup();
     let mut out: Vec<Vec2> = Vec::new();
@@ -121,6 +121,14 @@ struct Aperture {
 }
 
 impl Fit {
+    pub(crate) fn named(host: String, name: String, gap: f32, clearance: f32) -> Self {
+        Self {
+            host,
+            pocket: Pocket::Name(name),
+            gap,
+            clearance,
+        }
+    }
     fn aperture(&self, host: &Part, instance: &Instance, n: usize) -> Result<Aperture> {
         if self.gap < 0. || self.clearance < 0. {
             return Err("Fit gap and clearance must be nonnegative".into());
@@ -297,6 +305,31 @@ pub fn audit(asset: &Asset, scene: &Scene, lod: u8, compact: bool) -> Value {
     let n = (asset.segments >> lod.min(2)).max(12);
     let declarations: BTreeMap<_, _> = asset.parts.iter().map(|p| (p.id.as_str(), p)).collect();
     for part in &asset.parts {
+        if let Some(seat) = &part.seat
+            && !(lod == 2 && part.detail)
+        {
+            for j in 0..part.radial.as_ref().map_or(1, |r| r.count) {
+                let id = if part.radial.is_some() {
+                    format!("{}[{j}]", part.id)
+                } else {
+                    part.id.clone()
+                };
+                let mut row = scene
+                    .parts
+                    .get(&id)
+                    .ok_or_else(|| format!("missing insert {id}"))
+                    .and_then(|p| seat.measure(scene, p))
+                    .unwrap_or_else(|e| json!({"kind":"seat","ok":false,"error":e}));
+                count += 1;
+                row["part"] = json!(id);
+                row["source"] = json!(part.source);
+                let failed = row["ok"] != true;
+                failures += usize::from(failed);
+                if !compact || failed && fits.len() < 4 {
+                    fits.push(row);
+                }
+            }
+        }
         let Some(fit) = &part.fit_in else { continue };
         if lod == 2 && part.detail {
             continue;
@@ -333,6 +366,15 @@ pub fn audit(asset: &Asset, scene: &Scene, lod: u8, compact: bool) -> Value {
             if !compact || item["ok"] != true && fits.len() < 4 {
                 fits.push(item);
             }
+        }
+    }
+    let relationships = crate::review::assembly_checks(asset, scene);
+    for row in &relationships {
+        let failed = row["ok"] != true;
+        failures += usize::from(failed);
+        count += 1;
+        if !compact || failed && fits.len() < 4 {
+            fits.push(row.clone());
         }
     }
     let mut shading_count = 0;

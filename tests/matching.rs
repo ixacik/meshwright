@@ -171,7 +171,7 @@ fn cabinet_window_can_fail_a_peak_limit_while_outline_and_average_pass() {
             .arg("build")
             .arg(&file)
             .arg(root.join("proof"))
-            .arg("--strict")
+            .args(["--strict", "--all-lods"])
             .output()
             .unwrap()
     };

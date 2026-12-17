@@ -20,14 +20,45 @@ pub use clearance::ClearanceCache;
 mod depth;
 mod geometry;
 mod metrics;
+mod motion;
 mod optical;
+pub mod physical;
 mod probes;
+pub(crate) mod regions;
 mod sections_plot;
 mod stroke;
+
+pub(crate) fn merge(
+    dest: &mut serde_json::Map<String, Value>,
+    rules: serde_json::Map<String, Value>,
+) -> Result<()> {
+    for (name, value) in rules {
+        if let Some(old) = dest.get_mut(&name) {
+            match (old, value) {
+                (Value::Array(a), Value::Array(b)) => a.extend(b),
+                (Value::Object(a), Value::Object(b)) => merge(a, b)?,
+                (a, b) if *a == b => (),
+                _ => return Err(format!("conflicting review rule '{name}'")),
+            }
+        } else {
+            dest.insert(name, value);
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_inline(asset: &Asset) -> Result<()> {
+    if !asset.review.is_empty() {
+        serde_json::from_value::<Plan>(Value::Object(asset.review.clone()))
+            .map_err(|e| format!("inline review: {e}"))?;
+    }
+    Ok(())
+}
 
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Plan {
+    contracts: Vec<crate::matching::relations::Contract>,
     zones: Vec<Zone>,
     seams: Vec<[String; 2]>,
     sections: Vec<metrics::Section>,
@@ -41,6 +72,9 @@ struct Plan {
     row_profiles: Vec<probes::Row>,
     access: Vec<probes::Access>,
     alignments: Vec<optical::Alignment>,
+    region_contacts: Vec<regions::Contact>,
+    silhouettes: Vec<regions::Silhouette>,
+    finish_limits: Vec<regions::Finish>,
     contact: Vec<[String; 2]>,
     separate: Vec<[String; 2]>,
     no_self_intersections: Vec<String>,
@@ -580,16 +614,34 @@ fn outcome(failures: usize, unchecked: usize) -> &'static str {
 }
 
 const DIRECT_CHECKS: &[(&str, &str)] = &[
+    ("contracts", "contract"),
     ("profiles", "profile"),
     ("row_profiles", "row_profile"),
     ("access", "access"),
+    ("travel", "travel"),
+    ("joints", "joint"),
+    ("reach", "reach"),
     ("alignments", "alignment"),
     ("rails", "rail"),
+    ("region_contacts", "region_contact"),
+    ("silhouettes", "silhouette"),
+    ("finish_limits", "finish_limit"),
     ("contact", "contact"),
     ("separate", "separate"),
     ("smooth", "smooth"),
     ("no_self_intersections", "no_self_intersections"),
 ];
+
+/// Complete source seams only, without plan additions or free-edge exemptions.
+pub fn source_edges(scene: &Scene) -> Result<Value> {
+    let total = super::feedback::skin_edges(scene);
+    let unverified = if total == 0 {
+        0
+    } else {
+        metrics::boundaries(scene, &[])?.1.len()
+    };
+    Ok(json!({"skin_edges":total,"unverified":unverified}))
+}
 
 /// Return a complete list of review categories even if no review was run.
 pub fn empty_coverage() -> Value {
@@ -688,14 +740,79 @@ pub fn run_cached(
     source: Option<&Path>,
     cache: Option<&mut ClearanceCache>,
 ) -> Result<Value> {
-    let plan_dir = plan.and_then(Path::parent).unwrap_or(Path::new("."));
-    let mut plan: Plan = match plan {
-        Some(path) => {
-            serde_json::from_slice(&fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?)
-                .map_err(|e| format!("{}: {e}", path.display()))?
+    let (report, summary) = evaluate(asset, scene, lod, plan, output, source, cache)?;
+    save_report(output, &report)?;
+    Ok(summary)
+}
+
+fn save_report(output: &Path, report: &Value) -> Result<()> {
+    fs::write(
+        output.join("review.json"),
+        serde_json::to_vec_pretty(report).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())
+}
+
+/// Keep advisory discovery separate from blockers and include authored fits
+/// in both the persisted review and its bounded live-viewer summary.
+pub fn run_with_physical(
+    asset: &Asset,
+    scene: &Scene,
+    lod: u8,
+    plan: Option<&Path>,
+    output: &Path,
+    source: Option<&Path>,
+) -> Result<Value> {
+    let (mut full, mut brief) = evaluate(asset, scene, lod, plan, output, source, None)?;
+    let scan = physical::discover(asset, scene, &[]);
+    let audit = crate::warnings::audit(asset, scene, lod, true);
+    for report in [&mut full, &mut brief] {
+        report["coverage"]["fits"] =
+            json!({"tested":audit["fit_count"],"failed":audit["failed_fits"]});
+        mark_coverage(&mut report["coverage"]);
+        if let Some(n) = audit["failed_fits"].as_u64().filter(|n| *n > 0) {
+            report["ok"] = json!(false);
+            report["state"] = json!("failed");
+            for key in ["failures", "blockers"] {
+                report[key] = json!(report[key].as_u64().unwrap_or(0) + n);
+            }
         }
-        None => Plan::default(),
-    };
+    }
+    brief["physical"] = physical::brief(&scan, 8);
+    brief["fit_examples"] = audit["fits"].clone();
+    full["physical"] = scan;
+    full["audit"] = audit;
+    save_report(output, &full)?;
+    Ok(brief)
+}
+
+fn evaluate(
+    asset: &Asset,
+    scene: &Scene,
+    lod: u8,
+    plan: Option<&Path>,
+    output: &Path,
+    source: Option<&Path>,
+    cache: Option<&mut ClearanceCache>,
+) -> Result<(Value, Value)> {
+    let plan_dir = plan
+        .or(source)
+        .and_then(Path::parent)
+        .unwrap_or(Path::new("."));
+    let mut rules = asset.review.clone();
+    if let Some(path) = plan {
+        let bytes = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        merge(
+            &mut rules,
+            serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display()))?,
+        )?;
+    }
+    let mut plan: Plan = serde_json::from_value(Value::Object(rules)).map_err(|e| {
+        format!(
+            "{}: {e}",
+            plan.map_or("inline review".into(), |p| p.display().to_string())
+        )
+    })?;
     let automatic = plan.zones.is_empty();
     if automatic {
         plan.zones = exterior(scene, 512)?
@@ -759,7 +876,26 @@ pub fn run_cached(
         });
     }
     let mut audit = geometry::evaluate(scene, &plan, &seams, &mut unverified, cache)?;
+    let mut budget = 4096;
+    let mut names = BTreeSet::new();
+    for contract in &plan.contracts {
+        let checks = contract.evaluate(scene, budget)?;
+        let name = checks[0]["name"].as_str().unwrap();
+        if !names.insert(name.to_string()) {
+            return Err(format!("duplicate contract '{name}'"));
+        }
+        budget -= checks.len();
+        for check in checks {
+            if check["ok"] == false {
+                let part = |key: &str| check[key].as_str().unwrap().split_once('.').unwrap().0;
+                audit.push((scene,&plan),"contract",part("to"),Some(part("from")),check.clone(),"Inspect the anchors and measured residual. Reuse the contract with solve to test bounded edits.");
+            }
+            audit.check("contract", check);
+        }
+    }
+    relationships(asset, scene, &plan, &mut audit)?;
     probes::evaluate(asset, scene, &plan, &mut audit)?;
+    regions::evaluate(asset, scene, &plan, &mut audit)?;
     sections_plot::write(asset, scene, &mut audit, output)?;
     optical::evaluate(asset, scene, &plan, &mut audit, output)?;
     for check in &mut audit.checks {
@@ -886,12 +1022,8 @@ pub fn run_cached(
         "name":asset.name,"lod":lod,"failures":failures,"candidates":r.candidates,"depths":depths,"bends":bends,"sculpts":sculpts,
         "warnings":warnings,"views":r.views,"issues":r.issues,"sections":sections,"seams":seams,"unverified":unverified,
         "reference_views":reference_views,"budget":recommendations,"coverage":coverage,"edge_coverage":audit.coverage,"geometry_checks":audit.checks,"inferred_seams":audit.inferred});
-    fs::write(
-        &path,
-        serde_json::to_vec_pretty(&report).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())?;
-    Ok(
+    Ok((
+        report,
         json!({"ok":blockers==0,"state":state,"unchecked":unchecked,"blockers":blockers,
         "name":asset.name,"lod":lod,"failures":failures,"candidates":r.candidates,
         "warnings":warnings.iter().take(4).collect::<Vec<_>>(),"issues":brief,
@@ -904,7 +1036,7 @@ pub fn run_cached(
         "failed_references":brief_refs(&reference_views,"failed"),
         "unchecked_references":brief_refs(&reference_views,"unchecked"),
         "coverage":coverage,"edge_coverage":audit.coverage,"geometry_failures":audit.failures,"budget_candidates":recommendations.len(),"report":path}),
-    )
+    ))
 }
 
 /// Approximate visible features by equal-area discs, limiting projected
@@ -1003,4 +1135,60 @@ pub(crate) fn allocation(
     }
     allocation.retain(|_, count| *count < n);
     Ok(allocation)
+}
+
+fn relationships(
+    asset: &Asset,
+    scene: &Scene,
+    plan: &Plan,
+    out: &mut geometry::Audit,
+) -> Result<()> {
+    for p in &asset.parts {
+        if let Some(r) = &p.reach
+            && let Some(part) = scene.parts.get(&p.id)
+        {
+            if !(0. <= r.min && r.min <= r.max && r.max.is_finite()) {
+                return Err("reach needs nonnegative ordered height limits".into());
+            }
+            let point = part.anchor("top")?.p;
+            let height = point.y - scene.anchor(&r.datum)?.p.y;
+            let ok = height >= r.min - 1e-7 && height <= r.max + 1e-7;
+            let row = json!({"ok":ok,"part":p.id,"datum":r.datum,"height_mm":height*1000.,"limits_mm":[r.min*1000.,r.max*1000.],"position":point});
+            if !ok {
+                out.push(
+                    (scene, plan),
+                    "reach",
+                    &p.id,
+                    None,
+                    row.clone(),
+                    "Adjust height above the specified working surface.",
+                )
+            }
+            out.check("reach", row);
+        }
+        if let Some(a) = &p.access
+            && scene.parts.contains_key(&p.id)
+        {
+            probes::Access::inline(&p.id, a).evaluate(scene, plan, out)?;
+        }
+    }
+    motion::evaluate(asset, scene, plan, out)
+}
+
+/// Inline rules also run when there is no sibling review plan.
+pub fn assembly_checks(asset: &Asset, scene: &Scene) -> Vec<Value> {
+    let mut audit = geometry::Audit::default();
+    if let Err(e) = relationships(asset, scene, &Plan::default(), &mut audit) {
+        audit
+            .checks
+            .push(json!({"ok":false,"kind":"assembly","error":e}));
+    }
+    for row in &mut audit.checks {
+        if let Some(id) = row["part"].as_str()
+            && let Some(part) = scene.parts.get(id)
+        {
+            row["source"] = json!(part.source);
+        }
+    }
+    audit.checks
 }

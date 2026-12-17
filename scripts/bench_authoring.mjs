@@ -41,7 +41,7 @@ function measure(cli, name, file) {
     return performance.now() - start;
   };
   const check = timed(['check', file]);
-  const full = timed(['build', file, output]);
+  const full = timed(['build', file, output, '--all-lods']);
   const report = JSON.parse(readFileSync(join(output,'report.json')));
   const glbs = ['model','lod1','lod2'].map(stem => statSync(join(output,stem+'.glb')).size);
   return {check,full,glbs, triangles:[report.triangles,...report.lods.map(l=>l.triangles)],

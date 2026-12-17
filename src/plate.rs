@@ -56,7 +56,7 @@ pub struct Plate {
     pub(crate) reverse: bool,
     #[serde(default)]
     auto_bevel: bool,
-    outline: Profile,
+    pub(crate) outline: Profile,
     height: f32,
     #[serde(default)]
     cuts: Vec<(Vec2, Profile, f32, f32)>,
@@ -97,7 +97,7 @@ fn inside(p: Vec2, outline: &[Vec2]) -> bool {
         == 1
 }
 
-fn contour(shape: &Profile, n: usize) -> Result<Vec<Vec2>> {
+pub(crate) fn contour(shape: &Profile, n: usize) -> Result<Vec<Vec2>> {
     // Permit sharp corners and exact capsules here without changing the
     // vertex correspondence rules used by interpolated lofts.
     let Profile::Rounded([w, d, r]) = *shape else {
@@ -333,6 +333,43 @@ impl Wall {
         })
     }
 
+    // Split corresponding wall and mouth edges together before triangulating
+    // either cap. This preserves the miter and avoids T-junctions at the rim.
+    fn balance(&mut self, height: f32, remaining: &mut usize) {
+        if self.bevel <= 0.
+            || height - self.floor > self.bevel * 12.
+            || self.widths.iter().any(|&v| v != self.bevel)
+        {
+            return;
+        }
+        let step =
+            120. * (height - self.floor - self.bevel).min(self.bevel * std::f32::consts::SQRT_2);
+        if step <= 0. {
+            return;
+        }
+        let mut bottom = Vec::new();
+        let mut mouth = Vec::new();
+        for i in 0..self.bottom.len() {
+            let j = (i + 1) % self.bottom.len();
+            let length = self.bottom[i]
+                .distance(self.bottom[j])
+                .max(self.mouth[i].distance(self.mouth[j]));
+            let n = ((length / step).ceil() as usize).clamp(1, 64);
+            for k in 0..n {
+                let t = k as f32 / n as f32;
+                bottom.push(self.bottom[i].lerp(self.bottom[j], t));
+                mouth.push(self.mouth[i].lerp(self.mouth[j], t));
+            }
+            if bottom.len() > self.bottom.len() + *remaining {
+                return;
+            }
+        }
+        *remaining -= bottom.len() - self.bottom.len();
+        self.bottom = bottom;
+        self.mouth = mouth;
+        self.widths.resize(self.bottom.len(), self.bevel);
+    }
+
     fn emit(&self, mesh: &mut Mesh, height: f32, chart: u32) -> (Vec<usize>, Vec<usize>) {
         let ring = |mesh: &mut Mesh, pts: &[Vec2], y| {
             let start = mesh.points.len();
@@ -501,6 +538,11 @@ impl Plate {
             }
         }
         let mut mesh = Mesh::default();
+        let mut remaining = 4096usize.saturating_sub(count);
+        outer.balance(self.height, &mut remaining);
+        for cut in &mut cuts {
+            cut.balance(self.height, &mut remaining);
+        }
         let (bottom, top) = outer.emit(&mut mesh, self.height, 0);
         let mut holes = Vec::new();
         let mut bores = Vec::new();

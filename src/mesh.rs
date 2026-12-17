@@ -68,7 +68,10 @@ pub(crate) struct PocketFrame {
 pub struct Mesh {
     // Constant vertex colour. Remains unset on the shared validation mesh.
     pub(crate) instance_tint: Option<Vec3>,
+    /// Sparse by material. Indexed by welded vertex before UV or normal splits.
+    pub(crate) fields: crate::appearance::Samples,
     pub(crate) modifier_resolution: Option<(usize, usize)>,
+    pub(crate) slope_issues: Vec<(Vec3, String)>,
     pub deformation: Vec<serde_json::Value>,
     pub(crate) pockets: std::collections::BTreeMap<String, PocketFrame>,
     pub points: Vec<Vec3>,
@@ -93,6 +96,52 @@ pub struct Mesh {
 }
 
 impl Mesh {
+    /// Compiled meshes already have paired, oppositely wound edges. Count
+    /// welded vertices before UV splits. E = 3F/2 for closed triangle meshes.
+    pub(crate) fn topology(&self, rule: &crate::spec::Topology) -> Result<serde_json::Value> {
+        if self.open_perimeter {
+            return Err(format!("E401 {} has an open perimeter", rule.part));
+        }
+        let mut sets = Planes {
+            parent: (0..self.points.len()).collect(),
+            area: vec![1.; self.points.len()],
+        };
+        let mut used = vec![false; self.points.len()];
+        for &[a, b, c] in &self.triangles {
+            sets.join(a, b);
+            sets.join(b, c);
+            used[a] = true;
+            used[b] = true;
+            used[c] = true;
+        }
+        let components = sets
+            .parent
+            .iter()
+            .enumerate()
+            .filter(|&(i, p)| used[i] && *p == i)
+            .count();
+        let vertices = used.iter().filter(|&&b| b).count();
+        let faces = self.triangles.len();
+        let chi = vertices as i64 - (faces / 2) as i64;
+        let twice = 2 * components as i64 - chi;
+        if !faces.is_multiple_of(2) || twice < 0 || twice % 2 != 0 {
+            return Err(format!(
+                "E401 {} invalid closed surface Euler characteristic {chi}",
+                rule.part
+            ));
+        }
+        let genus = twice as usize / 2;
+        if components != rule.components || genus != rule.genus || components == 0 {
+            return Err(format!(
+                "E401 {} measured {components} components, genus {genus}, expected {} components, genus {}. Check gaps, blend widths and sampling near joins",
+                rule.part, rule.components, rule.genus
+            ));
+        }
+        Ok(
+            serde_json::json!({"topology":rule.part,"components":components,"genus":genus,"euler":chi,"vertices":vertices,"faces":faces}),
+        )
+    }
+
     pub(crate) fn report_bevels(&self, id: &str, warnings: &mut Vec<String>) {
         warnings.extend(
             self.bevel_adjustments

@@ -1,6 +1,7 @@
 //! Corresponding planar loops along a straight axis or a transported spline.
 //! Keep the 2D contours until the end so concave caps can be triangulated in
 //! their own planes, even on a twisted 3D path.
+mod landmarks;
 mod reduce;
 use crate::{Mesh, Result, geometry::require};
 use glam::{Quat, Vec2, Vec3};
@@ -23,21 +24,36 @@ fn smooth_default() -> bool {
 #[serde(deny_unknown_fields)]
 pub struct ProfileLoft {
     lod_error: Option<Vec<f32>>,
+    #[serde(default)]
+    slope_limits: Vec<(String, String, f32, f32, f32)>,
     sections: Vec<(f32, Profile)>,
     #[serde(default = "smooth_default")]
     smooth: bool,
+    #[serde(default)]
+    landmarks: landmarks::Marks,
+    #[serde(default)]
+    tangents: landmarks::Slopes,
+    #[serde(default)]
+    grain: bool,
 }
 
 #[derive(Deserialize, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct ProfileSweep {
     pub path: Vec<Vec3>,
+    steps: Option<usize>,
     sections: Vec<(f32, Profile)>,
     #[serde(default)]
     twist: f32,
     up: Option<Vec3>,
     #[serde(default = "smooth_default")]
     smooth: bool,
+    #[serde(default)]
+    landmarks: landmarks::Marks,
+    #[serde(default)]
+    tangents: landmarks::Slopes,
+    #[serde(default)]
+    grain: bool,
 }
 
 fn turn(a: Vec2, b: Vec2, c: Vec2) -> f64 {
@@ -47,12 +63,20 @@ fn turn(a: Vec2, b: Vec2, c: Vec2) -> f64 {
 // Reject non-neighbouring edge contacts as well as proper crossings.
 // Adjacent collinear edges are needed when matching dissimilar profiles.
 pub(crate) fn simple(p: &[Vec2]) -> bool {
+    loop_fault(p).is_none()
+}
+
+// Edges are indexed by their starting vertex. Report a degenerate edge twice.
+fn loop_fault(p: &[Vec2]) -> Option<(usize, usize)> {
     let n = p.len();
     for i in 0..n {
         let (a, b) = (p[i], p[(i + 1) % n]);
         let prev = p[(i + n - 1) % n];
-        if !a.is_finite() || a == b || (turn(prev, a, b) == 0. && (prev - a).dot(b - a) > 0.) {
-            return false;
+        if !a.is_finite() || a == b {
+            return Some((i, i));
+        }
+        if turn(prev, a, b) == 0. && (prev - a).dot(b - a) > 0. {
+            return Some(((i + n - 1) % n, i));
         }
         let (lo, hi) = (a.min(b), a.max(b));
         for j in i + 2..n {
@@ -64,11 +88,11 @@ pub(crate) fn simple(p: &[Vec2]) -> bool {
                 continue;
             }
             if turn(a, b, c) * turn(a, b, d) <= 0. && turn(c, d, a) * turn(c, d, b) <= 0. {
-                return false;
+                return Some((i, j));
             }
         }
     }
-    true
+    None
 }
 
 fn area(p: &[Vec2]) -> f64 {
@@ -193,11 +217,22 @@ impl Profile {
                 points.clone()
             }
         };
+        if let Some((i, j)) = loop_fault(&p) {
+            let issue = if i == j {
+                format!("invalid or zero-length edge {i}")
+            } else {
+                format!("edges {i} and {j} intersect or overlap")
+            };
+            return Err(format!(
+                "E200 profile must be a simple loop ({issue}). Omit the closing point"
+            ));
+        }
+        let signed_area = area(&p);
         require(
-            simple(&p) && area(&p) != 0.,
-            "profile must be a simple loop without repeated points. Omit the closing point",
+            signed_area != 0.,
+            "profile must be a simple loop with nonzero area",
         )?;
-        if area(&p) > 0. {
+        if signed_area > 0. {
             p[1..].reverse();
         }
         Ok(p)
@@ -213,13 +248,16 @@ fn lengths(p: &[Vec2]) -> Vec<f32> {
 }
 
 struct Sections {
+    grain: bool,
+    columns: std::collections::BTreeMap<String, usize>,
+    weights: Vec<Vec<f32>>,
     keys: Vec<f32>,
     rows: Vec<Vec<Vec2>>,
     rounded: Option<Vec<(Vec3, Vec3)>>,
 }
 
 impl Sections {
-    fn new(input: &[(f32, Profile)], n: usize) -> Result<Self> {
+    fn new(input: &[(f32, Profile)], n: usize, guided: bool) -> Result<Self> {
         require(
             (2..=128).contains(&input.len())
                 && input.iter().all(|(s, _)| s.is_finite())
@@ -229,9 +267,14 @@ impl Sections {
         let keys = input.iter().map(|s| s.0).collect();
         let mut rows = input
             .iter()
-            .map(|(_, profile)| profile.contour(n))
+            .enumerate()
+            .map(|(i, (at, profile))| {
+                profile
+                    .contour(n)
+                    .map_err(|e| format!("{e} (section {i}, station {at})"))
+            })
             .collect::<Result<Vec<_>>>()?;
-        if rows.iter().any(|r| r.len() != rows[0].len()) {
+        if !guided && rows.iter().any(|r| r.len() != rows[0].len()) {
             // Different vertex counts have no implicit correspondence. Split
             // at every authored perimeter fraction, retaining corner vertices.
             let mut breaks = vec![];
@@ -274,6 +317,9 @@ impl Sections {
             keys,
             rows,
             rounded: rounded_keys(input),
+            columns: Default::default(),
+            weights: vec![],
+            grain: false,
         })
     }
 
@@ -300,7 +346,7 @@ impl Sections {
                 }
                 // Scalar monotone cubic tangents avoid overshooting a narrow waist.
                 let slope = |i: usize| (at(i + 1) - at(i)) / (k[i + 1] - k[i]);
-                let tangent = |i: usize| {
+                let slope_at = |i: usize| {
                     if i == 0 {
                         return slope(0);
                     }
@@ -312,6 +358,7 @@ impl Sections {
                         |a: f32, b: f32| if a * b > 0. { 2. * a * b / (a + b) } else { 0. };
                     Vec2::new(harmonic(a.x, b.x), harmonic(a.y, b.y))
                 };
+                let tangent = |r: usize| slope_at(r) * self.weights.get(r).map_or(1., |row| row[v]);
                 at(i)
                     + (at(j) - at(i)) * t * t * (3. - 2. * t)
                     + h * t * (1. - t) * ((1. - t) * tangent(i) - t * tangent(j))
@@ -411,6 +458,14 @@ fn skin(sections: &Sections, stations: &[Station], smooth: bool) -> Result<Mesh>
         "oversized profile surface. Reduce segments or profile vertices",
     )?;
     let mut mesh = Mesh::default();
+    let grain = sections.grain.then(|| {
+        sections
+            .rows
+            .iter()
+            .map(|p| lengths(p))
+            .max_by(|a, b| a[n].total_cmp(&b[n]))
+            .unwrap()
+    });
     let mut last_u = vec![];
     let mut v = 0.;
     let start = stations[0].at;
@@ -440,7 +495,7 @@ fn skin(sections: &Sections, stations: &[Station], smooth: bool) -> Result<Mesh>
                 mesh.face(t.map(|i| base + i), uv);
             }
         }
-        let u = lengths(&row);
+        let u = grain.clone().unwrap_or_else(|| lengths(&row));
         if j > 0 {
             let prev = &stations[j - 1];
             let axis = st.tangent + prev.tangent;
@@ -470,10 +525,15 @@ fn skin(sections: &Sections, stations: &[Station], smooth: bool) -> Result<Mesh>
                 }
                 let ids = [here - n, next - n, next, here];
                 let [a, b, c, d] = ids.map(|k| mesh.points[k]);
-                require(
-                    (b - a).normalize().dot((c - d).normalize()) > -0.99999,
-                    "profile edge reverses between stations. Align the first vertices or add intermediate sections",
-                )?;
+                let alignment = (b - a).normalize().dot((c - d).normalize());
+                if !alignment.is_finite() || alignment <= -0.99999 {
+                    return Err(format!(
+                        "E200 profile edge {i} reverses between samples {} and {j} (stations {} to {}). Align the first vertices or add intermediate sections",
+                        j - 1,
+                        prev.at,
+                        st.at
+                    ));
+                }
                 let uv = [
                     Vec2::new(last_u[i], v),
                     Vec2::new(last_u[i + 1], v),
@@ -523,8 +583,19 @@ impl ProfileLoft {
             .find(|&level| self.error(level) < self.error(lod))
     }
     pub(crate) fn build_lod(&self, n: usize, lod: usize) -> Result<Mesh> {
-        let shapes = Sections::new(&self.sections, n)?;
+        let mut shapes = Sections::new(&self.sections, n, !self.landmarks.is_empty())?;
+        shapes.guided(
+            &self.sections,
+            &self.landmarks,
+            &self.tangents,
+            self.grain,
+            self.smooth,
+        )?;
         if let Some(errors) = &self.lod_error {
+            require(
+                self.landmarks.is_empty(),
+                "landmark lofts retain their named spans. Remove lod_error",
+            )?;
             require(
                 !self.smooth
                     && self
@@ -549,7 +620,7 @@ impl ProfileLoft {
     }
 
     fn skin(&self, shapes: &Sections, n: usize) -> Result<Mesh> {
-        let steps = if self.smooth && shapes.keys.len() > 2 {
+        let steps = if self.smooth && (shapes.keys.len() > 2 || !shapes.weights.is_empty()) {
             (n / 8).clamp(2, 16)
         } else {
             1
@@ -567,7 +638,49 @@ impl ProfileLoft {
             }
         }
         stations.push(station(*shapes.keys.last().unwrap()));
-        skin(shapes, &stations, self.smooth)
+        let mut mesh = skin(shapes, &stations, self.smooth)?;
+        let width = shapes.rows[0].len();
+        require(
+            self.slope_limits.len() <= 128,
+            "maximum 128 landmark slope limits",
+        )?;
+        for (name, axis, from, to, limit) in &self.slope_limits {
+            let col = *shapes
+                .columns
+                .get(name)
+                .ok_or_else(|| format!("unknown slope landmark {name}"))?;
+            let component = match axis.as_str() {
+                "x" => 0,
+                "z" => 2,
+                _ => return Err("slope axis must be x or z".into()),
+            };
+            require(
+                from < to
+                    && *from >= stations[0].at
+                    && *to <= stations.last().unwrap().at
+                    && (0.0..=90.).contains(limit),
+                "slope limits require an increasing interval inside the loft and 0..90 degrees",
+            )?;
+            let mut peak = (0., Vec3::ZERO);
+            for i in 1..stations.len() {
+                if stations[i].at <= *from || stations[i - 1].at >= *to {
+                    continue;
+                }
+                let a = mesh.points[(i - 1) * width + col];
+                let b = mesh.points[i * width + col];
+                let turn = (b[component] - a[component])
+                    .abs()
+                    .atan2(b.y - a.y)
+                    .to_degrees();
+                if turn > peak.0 {
+                    peak = (turn, (a + b) * 0.5);
+                }
+            }
+            if peak.0 > *limit {
+                mesh.slope_issues.push((peak.1,format!("{name} {axis} slope {:.2}° exceeds {limit}° at {:.3}mm. Lengthen the transition or adjust its tangents",peak.0,peak.1.y*1000.)));
+            }
+        }
+        Ok(mesh)
     }
 }
 
@@ -740,7 +853,14 @@ impl<'a> Route<'a> {
 
 impl ProfileSweep {
     pub fn build(&self, n: usize) -> Result<Mesh> {
-        let shapes = Sections::new(&self.sections, n)?;
+        let mut shapes = Sections::new(&self.sections, n, !self.landmarks.is_empty())?;
+        shapes.guided(
+            &self.sections,
+            &self.landmarks,
+            &self.tangents,
+            self.grain,
+            self.smooth,
+        )?;
         require(
             shapes.keys[0] == 0. && shapes.keys.last() == Some(&1.),
             "profile sweep stations are arc fractions. Start at 0 and end at 1",
@@ -775,7 +895,13 @@ impl ProfileSweep {
         let angular_steps = self.twist.abs() / 15.;
         // Dense inputs already carry sampled stations (e.g. a helix).
         // Keep the 300k vertex limit in skin and avoid multiplying samples.
-        let subdivisions = if self.path.len() > 128 {
+        let subdivisions = if let Some(steps) = self.steps {
+            require(
+                (1..=16).contains(&steps),
+                "profile_sweep steps must be 1..16",
+            )?;
+            steps
+        } else if self.path.len() > 128 {
             1
         } else if curve.chords.len() > 1 || (self.smooth && shapes.keys.len() > 2) {
             (n / 8).clamp(3, 16)
@@ -800,8 +926,8 @@ impl ProfileSweep {
 pub(crate) fn shade(form: &crate::spec::Form, mesh: &mut Mesh) {
     use crate::spec::Form;
     let sections = match form {
-        Form::ProfileSweep(s) if s.smooth => &s.sections,
-        Form::ProfileLoft(s) if s.smooth => &s.sections,
+        Form::ProfileSweep(s) if s.smooth && s.landmarks.is_empty() => &s.sections,
+        Form::ProfileLoft(s) if s.smooth && s.landmarks.is_empty() => &s.sections,
         _ => return,
     };
     let rounded = sections

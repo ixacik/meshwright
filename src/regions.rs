@@ -6,6 +6,9 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 
 mod louvers;
+mod pane;
+pub use pane::Pane;
+pub(crate) use pane::fit_panes;
 mod returns;
 mod trim;
 pub use louvers::Louvers;
@@ -42,6 +45,7 @@ pub struct Region {
     pub cover: Option<String>,
     pub baked: Option<String>,
     pub louvers: Option<Louvers>,
+    pub pane: Option<Pane>,
 }
 
 impl Region {
@@ -687,6 +691,8 @@ pub fn build(
     regions: &[Region],
     split: Option<[f32; 2]>,
 ) -> Result<Assembly> {
+    let fitted = fit_panes(regions, rows, back)?;
+    let rows = fitted.as_ref().map_or(rows, |f| &f.rows);
     build_with_width(rows, back, normal_thickness, regions, split, None)
 }
 

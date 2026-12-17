@@ -1,0 +1,19 @@
+{
+  "zones": [
+    {"name":"Headstock script","view":{"position":[0.032,0.876,0.2],"target":[0.032,0.876,0],"projection":"orthographic","span":0.008,"width":65},"allow":["guitar_neck_shaft","guitar_neck_script"]},
+    {"name":"Neck pickup between strings","view":{"position":[0,0.3126,0.2],"target":[0,0.3126,0],"projection":"orthographic","span":0.003,"width":65},"allow":["guitar_wiring_neck_cover"]},
+    {"name":"Treble tone knob","view":{"position":[0.13,0.134,0.2],"target":[0.13,0.134,0],"projection":"orthographic","span":0.007,"width":65},"allow":["guitar_wiring_lead_lid"]},
+    {"name":"Walnut stripe","view":{"position":[0,0.62,-0.2],"target":[0,0.62,0],"projection":"orthographic","span":0.003,"width":65},"allow":["guitar_neck_stripe"]},
+    {"name":"Square heel","view":{"position":[0.30,0.631,0.035],"target":[0.027,0.401,0.035],"projection":"orthographic","span":0.006,"width":65},"allow":["guitar_neck_shaft"]},
+    {"name":"Pocket below heel","view":{"position":[0.30,0.631,0.021],"target":[0.027,0.401,0.021],"projection":"orthographic","span":0.006,"width":65},"allow":["guitar_shell_alder"]},
+    {"name":"Neck plate","view":{"position":[0,0.37,-0.2],"target":[0,0.37,0],"projection":"orthographic","span":0.027,"width":65},"allow":["guitar_back_plate"]}
+  ],
+  "contact":[["guitar_shell_alder","guitar_shell_foundation"],["guitar_neck_shaft","guitar_shell_alder"],["guitar_output_lip","guitar_shell_alder"],["guitar_bridge_whammy","guitar_bridge_handle"],["guitar_shell_horn_button_felt","guitar_shell_alder"]],
+  "clearance_groups":[
+    {"name":"Neck pocket","parts":["guitar_neck_shaft"],"against":["guitar_shell_alder","guitar_shell_foundation","guitar_shell_ply","guitar_shell_scratchplate"]},
+    {"name":"String clearance above frets and pickups","parts":["guitar_strings_string_*"],"against":["guitar_neck_wire_*","guitar_wiring_*_cover","guitar_wiring_*_magnet_*"]},
+    {"name":"Tremolo arm above controls","parts":["guitar_bridge_whammy","guitar_bridge_handle"],"against":["guitar_wiring_volume_*","guitar_wiring_blade_*"]}
+  ],
+  "no_self_intersections":["guitar_shell_alder","guitar_neck_shaft"],
+  "sculpts":[{"part":"guitar_shell_alder","stroke":1,"min_displacement":0.012},{"part":"guitar_shell_alder","stroke":2,"min_displacement":0.011}]
+}

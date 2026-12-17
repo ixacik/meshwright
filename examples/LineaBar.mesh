@@ -1,0 +1,17 @@
+asset LineaBar:
+    include "materials/factory.mesh"
+    segments = 64
+    triangle_budget = 950000
+    satin = material("#D5D4D1",0.29,0.96,finish="brushed",grain=0.05,normal_scale=0.16,seed=82)
+    bright = material("#DEDDDA",0.165,0.97,grain=0.015,tile=[135mm,116mm],scratches=[110,22mm,0.18mm,0.005mm],resolution=1024,seed=5)
+    chrome = material("#EBEAE7",0.115,1)
+    rubber = material("#181615",0.59,grain=0.12)
+    phenol = material("#201F1D",0.32,clearcoat=0.21,grain=0.06)
+    powder = material("#292827",0.36,0.39,finish="paint",grain=0.12)
+    scarlet = material("#AE1116",0.25,clearcoat=0.7)
+    ivory = material("#FFF4DC",0.32)
+    include "linea/chassis.mesh"
+    include "linea/controls.mesh"
+    include "linea/brew.mesh"
+    include "linea/service.mesh"
+    include "linea/mill.mesh"

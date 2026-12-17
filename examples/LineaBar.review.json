@@ -1,0 +1,27 @@
+{
+  "zones": [
+    {"name":"Manometer glass","view":{"position":[0,0.363,0.9],"target":[0,0.363,0.24],"projection":"orthographic","span":0.04,"width":65},"allow":["gauge_glass"]},
+    {"name":"Tray emblem","view":{"position":[-0.201,0.065,0.9],"target":[-0.201,0.065,0.28],"projection":"orthographic","span":0.025,"width":65},"allow":["badge"]},
+    {"name":"Espresso surface","view":{"position":[0.179,0.6,0.379],"target":[0.179,0.04,0.379],"up":[0,0,-1],"projection":"orthographic","span":0.035,"width":65},"allow":["coffee"]}
+  ],
+  "region_contacts":[
+    {"part":"tablecup_ear","host":"tablecup_bowl","anchor":"start","radius_mm":2,"max_gap_mm":0.1,"max_embed_mm":2.5},
+    {"part":"tablecup_ear","host":"tablecup_bowl","anchor":"end","max_gap_mm":1,"max_embed_mm":2.5}
+  ],
+  "silhouettes":[
+    {"part":"grinder_case","axis":"x","tolerance_mm":1,"stations_mm":[[45,-80,80],[141,-74.5,74.5],[258,-63.5,63.5]]},
+    {"part":"grinder_case","axis":"z","tolerance_mm":1,"stations_mm":[[45,-97,97],[141,-90.5,90.5],[258,-76.5,76.5]]}
+  ],
+  "finish_limits":[
+    {"part":"grinder_case","max_ratio":2,"max_fraction":0.1,"max_roughness_span":0.12},
+    {"part":"flank_1","max_ratio":2,"max_fraction":0.02,"max_roughness_span":0.08,"max_repeat_mm":60,"max_peak_slope":0.1},
+    {"part":"frame","max_repeat_mm":60,"max_ratio":2,"max_fraction":0.02,"max_roughness_span":0.12}
+  ],
+  "contact":[["dish_base","tablecup_foot"],["rail_1","frontfoot_0"],["head_0_basket","head_0_handle_boss"],["knob","isolator"],["grinder_throat","grinder_hopper"],["jug_body","jug_handle"],["pull_0","shot"],["pull_1","shot"],["pull_0","head_0_hole_0"],["pull_1","head_0_hole_1"]],
+  "clearance_groups":[
+    {"name":"Cup under group","parts":["demi_*"],"against":["head_0_*","splash","wand_0"]},
+    {"name":"Steam tips and grate","parts":["nozzle_*","tip_*"],"against":["grate*"]},
+    {"name":"Warm cups and rails","parts":["warm*_*lip","warm*_*ear","warm*_*bowl"],"against":["rail_0","rail_1","spine_*"]},
+    {"name":"Grinder and shell","parts":["grinder_case","grinder_hopper","grinder_lid"],"against":["flank_0","endcap_0","wand_0"]}
+  ]
+}

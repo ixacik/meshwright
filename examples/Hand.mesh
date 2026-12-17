@@ -1,0 +1,152 @@
+asset Hand:
+    # Right hand. Wrist crease at y=0. Dorsal surface toward +Z.
+    # Work in mm inside the fields. Each fingertip is its own local origin.
+    triangle_budget = 600000
+    thumb_roll = -56
+    spread = 12
+    fn sq(a) = a*a
+    zero = 0
+    fn g(t,w) = gauss(t,zero,w)
+    fn pad(u,v,w,h,k) = gauss(u,zero,w)*gauss(v,zero,h)*k
+    fn palm(x,y,z):
+        # The metacarpal arch drops away to the ulnar edge.
+        fold = smoothstep(0,65,y)
+        arch = 2.8*fold-.0039*sq(x+7)*fold
+        width = 28.9+6.2*g(y+78,44)+1.1*g(y+1,9)+13.4*smoothstep(-1,66,y)
+        depth = 18.2+5*g(y+70,45)-5.9*smoothstep(0,65,y)
+        a = x-1.6+.023*y
+        b = z-arch
+        cap = y-87.5+.009*sq(x+8)
+        d = (pow(pow(abs(a)/width,2.65)+pow(abs(b)/depth,2.3)+sq(max(0,cap)/16),.435)-1)*depth
+        # Both eminences and the soft saddle across the thumb web.
+        thenar = egg(.85*(x+23)+.53*(y-31),.85*(y-31)-.53*(x+23),z+12,18,37,13)
+        heel = egg(x-24-.13*(y-38),y-37,z+9,15.2,39,11.3)
+        web = egg(.82*(x+36)+.57*(y-48),.82*(y-48)-.57*(x+36),z+9,13.3,25,8)
+        d = smin(smin(smin(d,thenar,10),heel,9),web,8)
+        return smax(d,-y-55,.95)
+    # PIP and DIP swellings, narrowing shafts and eccentric pulp.
+    ray = [[0,-96,-19,11.6],[0,-83,-15.4,11.02],[0,-71,-12.1,10.05],[0,-61,-9.6,9.48],
+           [0,-54,-7.8,9.26],[0,-49,-6.4,9.39],[0,-43,-5.1,9.03],[0,-34,-3.3,8.48],
+           [0,-29,-2.4,8.16],[0,-24,-1.7,8.23],[0,-19,-1,8.05],[0,-15,-.5,7.92],
+           [0,-9,-.35,8.03],[0,-7.58,-.34,7.86]]
+    # The bed follows the entire plate, then blends out beyond its perimeter.
+    fn plate_z(u,v) = 6.75-.067*sq(u)-.018*sq(v+10)
+    fn tip(u,v,w,d):
+        edge = smax(abs(u)-5.67,-15.58+.071*u*u-v,1.96)
+        bed = w-plate_z(u,v)
+        lip = .64*g(edge-.86,.69)*smoothstep(-2,-7,v)
+        frame = smax(bed-lip,max(edge-1.6,-v-17.5,v+4,3-w),.68)
+        limit = bed-lip-.34*sq(max(0,edge-.5))
+        return smax(smin(d,frame,.45),limit,.55)
+    fn digit(x,y,z,a,r,b,s,l):
+        v = (y*cos(a)-x*sin(a))/l
+        t = (x*cos(a)+y*sin(a))/s
+        h = (z+v*b)/s
+        u = t*cos(r)-h*sin(r)
+        w = h*cos(r)+t*sin(r)
+        # Coordinate compensation keeps the terminal phalanx nearly straight.
+        bend = smoothstep(-21,-97,v)
+        q = w+(2.6+.014*v)*bend
+        p = v+.073*u+.014*u*u
+        creases = g(p+24,.94)+g(p+48,1.05)+.48*g(p+51,1.05)+g(p+76,1.45)
+        side = q+.21*max(-v-18,0)
+        dorsal = smoothstep(-1,7,side)
+        joint = .78*g(v+49,5)+.57*g(v+24,4)
+        d = tube(u,v,q+.54*dorsal,ray)
+        d += creases*(.84*smoothstep(-3,-8,side)+.035*dorsal)-.39*joint*dorsal
+        d -= .45*(g(v+38,6)+g(v+64,8)+g(v+12,6))*smoothstep(-2,-6,side)
+        fp = p+.03*u*u
+        crimp = g(fp+48,.7)+.62*g(v+51-.019*u*u,.65)+.68*g(fp+24,.71)
+        d += dorsal*crimp*.32
+        return s*tip(u,v,w,d)
+    pollex = [[0,-60,-1,11.1],[0,-47,0,10.25],[0,-34,0,9.17],[0,-25,0,9.25],[0,-17,-.3,8.52],[0,-10,-.6,8.58],[0,-8,-.6,8.55]]
+    fn thumb(x,y,z):
+        t = (x*cos(34)+y*sin(34))/1.18
+        v = (y*cos(34)-x*sin(34))/1.14
+        h = (z+.12*v)/1.18
+        u = t*cos(thumb_roll)-h*sin(thumb_roll)
+        w = h*cos(thumb_roll)+t*sin(thumb_roll)
+        d = tube(u,v,w,pollex)+.56*g(v+25-.12*u,1.22)*smoothstep(5,-6,w)
+        return 1.18*tip(u,v,w,d-.54*g(v+6,3.6))
+    # Tendon paths fan out from the wrist toward the staggered heads.
+    fn knuckle(x,y,s):
+        k = pad(x,y,7.6,8.1,2.1)
+        line = x-s*y+.54*sin(6*y)
+        return k+pad(line,y+29,2.55,26,.87)+pad(line,y+29,5.1,32,1.16)
+    fn dorsum(x,y):
+        heads = knuckle(x+31,y-85,-.262)+knuckle(x+10,y-88,-.08)
+        heads += knuckle(x-11,y-82,.158)+knuckle(x-31,y-72,.326)
+        ulna = pad(x-24,y+1,6.6,10,2.3)
+        return heads+ulna+pad(x+26+.25*y,y-4,4.2,22,1.38)
+    # Major flexion lines radiate from the thumb-index saddle and the ulnar edge.
+    fn folds(x,y):
+        ripple = .22*sin(14*x)+.13*sin(26*x-8*y)
+        distal = y-71.4+.275*x+.0022*sq(x)+ripple
+        proximal = y-51+.525*x+.001*sq(x)-ripple
+        radial = x+4.2+.013*sq(y-27)-.26*sin(20*y)
+        wrist = y+.09*x-.002*sq(x)+.52*cos(10*x)
+        return pad(distal,x-15,1.22,26,.76)+pad(proximal,x+12,1.21,29,.66)+pad(radial,y-38,1.37,30,.73)+(.67*g(wrist,1.18)+.43*g(wrist+7.5+.11*x,1.12))*g(x,25)
+    fn volar(x,y):
+        flexors = pad(x+8+.04*y,y+23,4,36,1.84)+pad(x-1-.12*y,y+20,3.7,30,1.15)
+        mounts = pad(x+29,y-85,10,12,2.7)+pad(x+9,y-92,11,12,3.7)
+        mounts += pad(x-12,y-87,11,11,2.75)+pad(x-31,y-76,10,13,2.32)
+        return flexors+mounts-folds(x,y)-pad(x-3,y-45,17,28,2.45)
+    fn hand(x,y,z):
+        index = digit(x+43.5,y-184,z+6,8,-6,.245,.94,1.055)
+        middle = digit(x+11.5,y-196,z+9,1,1,.275,.961,1.14)
+        ring = digit(x-20.2,y-187,z+15,-5,6,.307,.901,1.085)
+        little = digit(x-47.6,y-160,z+20,-spread,13,.32,.774,.903)
+        # A flush palmar web ends further up the digits than the dorsal valley.
+        seam = 2.65+3.1*smoothstep(1,-10,z)
+        digits = smin(smin(index,middle,seam),smin(ring,little,seam),seam)
+        root = 10+4*smoothstep(8,-7,z)
+        base = smin(palm(x,y,z),thumb(x+78,y-111,z+21),25*smoothstep(108,53,y))
+        d = smin(base,digits,root)
+        return d-dorsum(x,y)*smoothstep(2,9,z)-volar(x,y)*smoothstep(-3,-10,z)*smoothstep(-55,-49,y)
+    # Move the skin to positive local X to give each side half the UV tile.
+    fn shape(x,y,z) = .001*hand(1000*x-96,1000*y,1000*z)
+    include "hand/skin.mesh"
+    skin = implicit(shape,[0,-.061,-.045],[.157,.204,.035],309,refine=[[.012,.093,-.025,.021,.104,-.015,.48mm]]).material(tissue).uv("box",[2.60416667,3.90625],[.5,.78515625]).offset(x=-96mm)
+    topology(skin,components=1,genus=0)
+
+    # Curved plates bedded beneath the lateral folds. Y remains local to each nail.
+    fn nail(u,v,r,b,s,l):
+        a = 2*u-1
+        i = a*(5.48-1.17*pow(1-v,11)-1.29*pow(v,11)+.13*sin(v*210))
+        j = mix(-15.53+.071*sq(i)+.023*i,-2.61-.056*sq(i)-.033*i+.076*sin(39*i),v)
+        w = plate_z(i,j)+.109-.039*pow(a,8)-.052*pow(1-v,5)+.008*sin(777*i+11*j)
+        return [s*(i*cos(r)+w*sin(r))*.001,l*j*.001,(s*(w*cos(r)-i*sin(r))-b*j)*.001]
+    fn white(x,y,z):
+        v = 1000*y
+        u = 1000*x
+        return smoothstep(-4.9,-4.08,v+.046*u*u+.045*u+.07*sin(62*u))+.24*smoothstep(-13.1,-14.8,v-.073*u*u)
+    fn pink(x,y,z) = .77+.184*white(x,y,z)+.048*noise(x*2500,y*103,z*74)-.051*gauss(y,-.0054,.0008)
+    fn cream(x,y,z) = .459+.36*white(x,y,z)+.046*noise(x*1900,y*116,z*60)+.072*noise(x*290,y*126,z*14)-.068*gauss(y,-.0054,.0008)
+    keratin = material("#e4b7aa",.3).paint(pink,cream,cream)
+    component shield(r,b,s,l) = sheet(grid_sample(nail,52,36,r,b,s,l),.49mm,subdivisions=1).material(keratin)
+    index_nail = shield(-6,.245,.94,1.055).rotate(z=8).offset(-43.5mm,184mm,-6mm)
+    middle_nail = shield(1,.275,.961,1.14).rotate(z=1).offset(-11.5mm,196mm,-9mm)
+    ring_nail = shield(6,.307,.901,1.085).rotate(z=-5).offset(20.2mm,187mm,-15mm)
+    little_nail = shield(13,.32,.774,.903).rotate(z=-spread).offset(47.6mm,160mm,-20mm)
+    thumbnail = shield(thumb_roll,.12,1.18,1.14).rotate(z=34).offset(-78mm,111mm,-21mm)
+    visible("Index plate",index_nail,[-.043,.174,.2],[-.043,.174,.003],3mm)
+    visible("Middle plate",middle_nail,[-.011,.186,.2],[-.011,.186,0],3mm)
+    visible("Ring plate",ring_nail,[.02,.177,.2],[.02,.177,-.007],3mm)
+    visible("Little plate",little_nail,[.046,.152,.2],[.046,.152,-.013],2.4mm)
+    visible("Thumb plate",thumbnail,[-.211,.006,.09],[-.077,.099,-.016],3mm)
+    visible("Thenar pad",skin,[-.024,.031,-.28],[-.024,.031,-.024],20mm)
+    review(contact=[[skin,index_nail],[skin,middle_nail],[skin,ring_nail],[skin,little_nail],[skin,thumbnail]],no_self_intersections=[skin,index_nail,middle_nail,ring_nail,little_nail,thumbnail])
+    studio soft(ground=[.043,.061,.082],roughness=.86,ambient=.16,floor_y=-.14)
+        .light([-.83,.56,.44],[.44,.78],15.7,[1,.92,.84])
+        .light([.8,.14,.53],[.5,.9],4.7,[.74,.84,1])
+        .light([.62,.47,-.58],[.39,.94],13,[1,.84,.68])
+        .light([-.62,-.13,-.65],[.6,.81],6,[.78,.86,1])
+        .light([-.19,.43,.83],[.11,.48],1.28,[1,.97,.94])
+        .finish("tissue",subsurface=.075,grain=.36mm,relief=31um,roughness_variation=.08)
+        .finish("keratin",subsurface=.035,coat=.19,coat_roughness=.235,grain=.19mm,relief=6um)
+    shot dorsal([-.126,.16,.563],[-.016,.091,-.004],lens=105,width=1280,height=1600,studio=soft)
+    shot palm([.084,.132,-.556],[-.015,.089,-.006],lens=105,width=1280,height=1600,studio=soft)
+    shot nails([-.061,.211,.299],[-.001,.166,-.005],lens=94,width=1344,height=1024,studio=soft)
+    shot thumb([-.24,.014,.112],[-.067,.095,-.02],lens=122,width=1056,height=1104,studio=soft)
+    shot edge([.186,.204,.123],[.02,.177,-.007],lens=129,width=1176,height=864,studio=soft)
+    shot profile([-.58,.113,.105],[-.01,.07,-.005],lens=120,width=920,height=1440,studio=soft)

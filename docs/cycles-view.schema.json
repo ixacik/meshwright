@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Meshwright live viewport for the Blender bridge",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["position","target","up","projection","width","viewport","exposure"],
+  "properties": {
+    "position": {"$ref":"#/$defs/xyz"},
+    "target": {"$ref":"#/$defs/xyz"},
+    "up": {"$ref":"#/$defs/xyz"},
+    "projection": {"enum":["perspective","orthographic"]},
+    "fov": {"type":"number","minimum":1,"maximum":170},
+    "span": {"type":"number","exclusiveMinimum":0},
+    "width": {"$ref":"#/$defs/dimension"},
+    "exposure": {"type":"number"},
+    "viewport": {
+      "type":"object",
+      "required":["height","pan"],
+      "additionalProperties":false,
+      "properties":{
+        "height":{"$ref":"#/$defs/dimension"},
+        "pan":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}}
+      }
+    }
+  },
+  "if":{"properties":{"projection":{"const":"perspective"}}},
+  "then":{"required":["fov"],"not":{"required":["span"]}},
+  "else":{"required":["span"],"not":{"required":["fov"]}},
+  "$defs":{
+    "xyz":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}},
+    "dimension":{"type":"integer","minimum":64,"maximum":16384}
+  }
+}

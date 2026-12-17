@@ -128,14 +128,19 @@ pub(super) fn evaluate(p: &mut Parser<'_>, name: &str, depth: usize) -> Result<V
         } else {
             3
         };
-        if function.params.len() < dim || args.len() != n + function.params.len() - dim {
+        if function.params.len() < dim
+            || args.len() < n
+            || !(function.params.len() - function.defaults.len()..=function.params.len())
+                .contains(&(args.len() - n + dim))
+        {
             return Err(format!(
                 "expected {n} controls and remaining parameters for {f}({})",
                 function.params.join(", ")
             ));
         }
         let params = &function.params;
-        let mut bindings: Args = params[dim..].iter().cloned().zip(args.drain(n..)).collect();
+        let mut bindings = function.defaults.clone();
+        bindings.extend(params[dim..].iter().cloned().zip(args.drain(n..)));
         if adaptive || matches!(name, "derivative" | "surface_normal" | "solve_root") {
             let mut at = |u: f64, v: f64| {
                 bindings.insert(params[0].clone(), number(u)?);
